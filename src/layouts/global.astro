@@ -1,36 +1,25 @@
 ---
 import "./global.css";
-// Imported after global.css so the theme's .hljs-* color rules land later in
-// the cascade and beat the prose plugin's .markdown :where(pre code) { color: inherit }.
-import "highlight.js/styles/atom-one-dark.css";
-import Subscribe from "@/components/subscribe.astro";
 
 // NOTE: This is magically used as the type for Astro.props
 interface Props {
 	title: string;
 	description: string;
-
-	// Show the signup form. Blog posts get it automatically; other pages opt in,
-	// since it has no business interrupting the demo and player pages.
-	subscribe?: boolean;
+	// The page draws its own layout instead of sitting in the reading column.
+	bare?: boolean;
 
 	frontmatter?: {
 		title: string;
 		date: string;
 		description: string;
+		author?: string;
 		cover?: string;
-		subscribe?: boolean;
 	};
 }
 
-let { title, frontmatter, description } = Astro.props;
-const { subscribe } = Astro.props;
+let { title, frontmatter, description, bare } = Astro.props;
 if (frontmatter?.title) title = frontmatter.title;
 if (frontmatter?.description) description = frontmatter.description;
-
-// `date` is what makes a page a blog post. An explicit flag, from either a prop
-// (.astro pages) or frontmatter (.mdx pages), wins over that default.
-const showSubscribe = subscribe ?? frontmatter?.subscribe ?? Boolean(frontmatter?.date);
 
 const siteUrl = Astro.site?.toString().replace(/\/$/, "") ?? "https://moq.dev";
 const pageUrl = new URL(Astro.url.pathname, siteUrl).toString();
@@ -38,14 +27,32 @@ const fullTitle = title ? `${title} - Media over QUIC` : "Media over QUIC";
 const fullDescription = description
 	? `Media over QUIC: ${description}`
 	: "Media over QUIC is a new live media protocol designed for simplicity and scale. It uses new browser technologies like WebTransport and WebCodecs to deliver media with latency that rivals WebRTC.";
-const ogImage = new URL(frontmatter?.cover ?? "/layout/icon.png", siteUrl).toString();
+// An SVG cover is served as the PNG that pages/og renders from it.
+const cover = frontmatter?.cover?.replace(/^(.*)\.svg$/, "/og$1.png");
+const ogImage = new URL(cover ?? "/layout/og.png", siteUrl).toString();
 
 // moq.wtf for staging builds, moq.pro for live (and local dev).
 const proUrl = import.meta.env.MODE === "staging" ? "https://moq.wtf" : "https://moq.pro";
+
+const path = Astro.url.pathname;
+const nav = [
+	{ href: "/demo", word: "Demos" },
+	{ href: "/blog", word: "Blog" },
+	{ href: "https://doc.moq.dev", word: "Docs" },
+	{ href: "/robotics", word: "Robotics" },
+];
+const date = frontmatter?.date
+	? new Date(frontmatter.date).toLocaleDateString("en-US", {
+			year: "numeric",
+			month: "long",
+			day: "numeric",
+			timeZone: "UTC",
+		})
+	: undefined;
 ---
 
 <!doctype html>
-<html lang="en" class="text-slate-100 sl-theme-dark">
+<html lang="en" class="sl-theme-dark">
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="description" content={fullDescription} />
@@ -62,9 +69,12 @@ const proUrl = import.meta.env.MODE === "staging" ? "https://moq.wtf" : "https:/
 		<meta property="og:description" content={fullDescription} />
 		<meta property="og:url" content={pageUrl} />
 		<meta property="og:site_name" content="Media over QUIC" />
+		<!-- No og:image:width/height: covers live in public/ at whatever size they
+		were drawn, so any hardcoded pair is a lie for most pages. Scrapers measure
+		the image themselves when the dimensions are absent; when they're present and
+		wrong they're believed, and a card claiming to be smaller than Twitter's
+		300x157 minimum gets downgraded to a thumbnail. -->
 		<meta property="og:image" content={ogImage} />
-		<meta property="og:image:width" content="163" />
-		<meta property="og:image:height" content="150" />
 
 		<!-- Twitter Card -->
 		<meta name="twitter:card" content="summary_large_image" />
@@ -75,64 +85,112 @@ const proUrl = import.meta.env.MODE === "staging" ? "https://moq.wtf" : "https:/
 		<!-- Theme color -->
 		<meta name="theme-color" content="#0f172a" />
 	</head>
-	<body class="min-h-screen bg-slate-900 flex justify-center">
-		<div class="flex flex-col md:flex-row gap-0 bg-slate-900 shadow-2xl max-w-6xl w-full min-w-0 p-4">
-			<nav class="flex flex-row items-center md:flex-col md:gap-12 gap-4 md:w-64 w-full p-4">
-				<div class="w-1/2 md:w-full flex justify-center">
-					<a href="/">
-						<img src="/layout/logo.svg" class="w-52" alt="Media over QUIC" />
+	<body class="relative flex min-h-screen flex-col">
+		<div class="grid-wash" aria-hidden="true"></div>
+
+		<header class="sticky top-0 z-20 border-b border-line bg-bg/85 backdrop-blur-md">
+			<div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 md:px-8">
+				<a href="/" class="shrink-0 transition-opacity hover:opacity-85" aria-label="Media over QUIC home">
+					<img src="/home/logo.svg" class="-mb-0.5 h-8 w-auto sm:h-9" alt="Media over QUIC" />
+				</a>
+
+				<nav class="flex items-center gap-1 text-[0.92rem] font-medium text-ink-2 sm:gap-2">
+					{
+						nav.map(({ href, word }) => (
+							<a
+								href={href}
+								class:list={[
+									"rounded-md px-2.5 py-1.5 transition-colors hover:bg-tint hover:text-ink",
+									word === "Robotics" && "hidden md:block",
+									(word === "Blog" || word === "Docs") && "hidden sm:block",
+									path.startsWith(href) && "text-ink underline decoration-accent decoration-2 underline-offset-[6px]",
+								]}
+							>
+								{word}
+							</a>
+						))
+					}
+				</nav>
+
+				<div class="flex items-center gap-3 sm:gap-4">
+					<a
+						href="https://github.com/moq-dev/moq"
+						class="hidden items-center gap-1.5 opacity-90 transition hover:-translate-y-px hover:opacity-100 md:flex"
+					>
+						<img src="/layout/github-icon.svg" class="h-7 w-auto" alt="GitHub" />
+						<span data-stat="stars" data-short class="font-mono text-[0.75rem] font-medium text-accent"></span>
+					</a>
+					<a
+						href="https://discord.moq.dev"
+						class="hidden items-center gap-1.5 opacity-90 transition hover:-translate-y-px hover:opacity-100 md:flex"
+					>
+						<img src="/layout/discord-icon.svg" class="h-7 w-auto" alt="Discord" />
+						<span data-stat="chatters" data-short class="font-mono text-[0.75rem] font-medium text-accent"></span>
+					</a>
+					<a href={proUrl} class="btn-line whitespace-nowrap px-3.5! py-2! text-[0.875rem]!">
+						<img src="/layout/pro-icon.svg" class="-my-1 -ml-1 h-5 w-auto" alt="" />
+						moq.pro <span class="hidden sm:inline" aria-hidden="true">→</span>
 					</a>
 				</div>
-				<div class="flex md:flex-col flex-row flex-wrap items-center justify-center gap-4 md:w-32 w-1/2">
-					<a href="/demo" class="group flex items-center gap-2 w-32">
-						<span class="flex w-9 justify-center shrink-0">
-							<img src="/layout/demo-icon.svg" class="h-9 transition-transform group-hover:-rotate-6" alt="" />
-						</span>
-						<img src="/layout/demo-word.svg" class="h-9 w-auto" alt="Demo" />
-					</a>
-					<a href="/blog" class="group flex items-center gap-2 w-32">
-						<span class="flex w-9 justify-center shrink-0">
-							<img src="/layout/blog-icon.svg" class="h-9 transition-transform group-hover:-rotate-6" alt="" />
-						</span>
-						<img src="/layout/blog-word.svg" class="h-9 w-auto" alt="Blog" />
-					</a>
-					<a href="https://doc.moq.dev" class="group flex items-center gap-2 w-32">
-						<span class="flex w-9 justify-center shrink-0">
-							<img src="/layout/docs-icon.svg" class="h-9 transition-transform group-hover:-rotate-6" alt="" />
-						</span>
-						<img src="/layout/docs-word.svg" class="h-9 w-auto" alt="Docs" />
-					</a>
-					<a href="https://github.com/moq-dev/moq" class="group flex items-center gap-2 w-32">
-						<span class="flex w-9 justify-center shrink-0">
-							<img src="/layout/github-icon.svg" class="h-9 transition-transform group-hover:-rotate-6" alt="" />
-						</span>
-						<img src="/layout/github-word.svg" class="h-9 w-auto" alt="GitHub" />
-					</a>
-					<a href="https://discord.moq.dev" class="group flex items-center gap-2 w-32">
-						<span class="flex w-9 justify-center shrink-0">
-							<img src="/layout/discord-icon.svg" class="h-9 transition-transform group-hover:-rotate-6" alt="" />
-						</span>
-						<img src="/layout/discord-word.svg" class="h-9 w-auto" alt="Discord" />
-					</a>
-					<a href={proUrl} class="group flex items-center gap-2 w-32">
-						<span class="flex w-9 justify-center shrink-0">
-							<img src="/layout/pro-icon.svg" class="h-9 transition-transform group-hover:-rotate-6" alt="" />
-						</span>
-						<img src="/layout/pro.svg" class="h-9 w-auto" alt="Pro" />
+			</div>
+		</header>
+
+		<main class="relative z-1 flex-1 overflow-x-clip">
+			{
+				bare ? (
+					<slot />
+				) : (
+					<article class="markdown mx-auto max-w-176 px-5 pb-24 pt-14 md:px-0">
+						{date && (
+							<p class="label mb-3!">
+								{date}
+								{frontmatter?.author && <> · {frontmatter.author}</>}
+							</p>
+						)}
+						<slot />
+					</article>
+				)
+			}
+		</main>
+
+		<footer class="relative z-1 border-t border-line bg-surface">
+			<div class="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-8">
+				<div class="flex flex-col gap-4">
+					<img src="/home/logo.svg" class="h-8 w-auto self-start" alt="Media over QUIC" />
+					<p class="max-w-xs text-[0.9rem] leading-relaxed text-ink-3">
+						Fork it, yoink it, make it your own. Just tell us what you build.
+					</p>
+				</div>
+				<div class="flex flex-col gap-2 text-[0.9rem] text-ink-2">
+					<span class="label mb-1">Project</span>
+					<a href="/demo" class="transition-colors hover:text-ink">Demos</a>
+					<a href="https://doc.moq.dev" class="transition-colors hover:text-ink">Documentation</a>
+					<a href="https://github.com/moq-dev/moq" class="transition-colors hover:text-ink">Source code</a>
+					<a href="https://datatracker.ietf.org/wg/moq/about/" class="transition-colors hover:text-ink">
+						IETF working group
 					</a>
 				</div>
-			</nav>
-			<article class="markdown p-4 flex-1 min-w-0">
-				{
-					frontmatter?.date && (
-						<p class="text-sm text-gray-400 text-right">
-							published {new Date(frontmatter.date).toLocaleDateString()}
-						</p>
-					)
-				}
-				<slot />
-				{showSubscribe && <Subscribe />}
-			</article>
-		</div>
+				<div class="flex flex-col gap-2 text-[0.9rem] text-ink-2">
+					<span class="label mb-1">Community</span>
+					<a href="/blog" class="transition-colors hover:text-ink">Blog</a>
+					<a href="/rss.xml" class="transition-colors hover:text-ink">RSS</a>
+					<a href="https://discord.moq.dev" class="transition-colors hover:text-ink">Discord</a>
+					<a href="https://x.com/kixelated" class="transition-colors hover:text-ink">X</a>
+					<a href="https://bsky.app/profile/kixel.me" class="transition-colors hover:text-ink">Bluesky</a>
+				</div>
+				<div class="flex flex-col gap-2 text-[0.9rem] text-ink-2">
+					<span class="label mb-1">Production</span>
+					<a href={proUrl} class="transition-colors hover:text-ink">moq.pro (managed CDN)</a>
+					<a href="https://doc.moq.dev/bin/relay/" class="transition-colors hover:text-ink">Self-host moq-relay</a>
+					<a href="mailto:me@kixel.me" class="transition-colors hover:text-ink">me@kixel.me</a>
+				</div>
+			</div>
+		</footer>
 	</body>
 </html>
+
+<script>
+	import { renderStats } from "@/stats";
+
+	renderStats();
+</script>

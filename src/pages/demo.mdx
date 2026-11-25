@@ -4,92 +4,102 @@ title: Demos
 description: Live demos of the MoQ protocol in action.
 ---
 
+import Cat from "@/components/voice/cat";
+
 # Demos
 
 Click on any of them. That's what they're here for. Everything is open source!
 
-<a href="/boy" class="!text-white no-underline">
-	<article class="p-4 rounded-lg grid grid-cols-3 gap-4 items-center hover:bg-blue-950 hover:scale-105 hover:translate-x-2 transition-all ease-in-out">
-		<div class="flex justify-center">
-			<img src="/demo/moqboy.svg" class="h-24" alt="MoQ Boy" />
+<div class="not-prose my-10 border-t border-line">
+	<a href="/boy" class="group grid grid-cols-[5.5rem_1fr_1.25rem] items-center gap-5 border-b border-line px-2 py-5 text-ink transition-colors hover:bg-tint sm:grid-cols-[7rem_1fr_1.5rem]">
+		<img src="/demo/moqboy.svg" class="boil mx-auto max-h-16 max-w-full object-contain" alt="MoQ Boy" />
+		<div>
+			<div class="text-lg font-semibold group-hover:text-accent-ink">MoQ Boy</div>
+			<div class="mt-1 text-sm leading-relaxed text-ink-3">Multiplayer (anarchy) Game Boy emulation on a remote server, using MoQ tracks for everything. Emulation and encoding only run when at least one viewer is watching.</div>
 		</div>
-		<div class="col-span-2 grid gap-2">
-			<div class="text-2xl">MoQ Boy</div>
-			<div class="text-sm font-light">
-				Multiplayer (anarchy) Game Boy emulation on a remote server, using MoQ tracks for everything. Emulation and encoding only run when at least one viewer is watching.
-			</div>
-		</div>
-	</article>
-</a>
+		<span class="font-mono text-sm text-accent transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
+	</a>
 
-<a href="/watch" class="!text-white no-underline">
-	<article class="p-4 rounded-lg grid grid-cols-3 gap-4 items-center hover:bg-blue-950 hover:scale-105 hover:translate-x-2 transition-all ease-in-out">
-		<div class="flex justify-center">
-			<img src="/demo/bunny.png" class="h-24" alt="BBB" />
+	<a href="/carla" class="group grid grid-cols-[5.5rem_1fr_1.25rem] items-center gap-5 border-b border-line px-2 py-5 text-ink transition-colors hover:bg-tint sm:grid-cols-[7rem_1fr_1.5rem]">
+		<img src="/demo/carla.svg" class="boil mx-auto max-h-16 max-w-full object-contain" alt="CARLA" />
+		<div>
+			<div class="text-lg font-semibold group-hover:text-accent-ink">CARLA</div>
+			<div class="mt-1 text-sm leading-relaxed text-ink-3">Steer simulated vehicles in CARLA over MoQ. Cameras stream on demand, with controls and telemetry on the same connection.</div>
 		</div>
-		<div class="col-span-2 grid gap-2">
-			<div class="text-2xl">B I G B U C K B U N N Y</div>
-			<div class="text-sm font-light">
-				Watch a "live" broadcast of everybody's favorite rodent friend.
-				The video player is available as a (tree-shakable) Javascript library or <code>\<moq-watch\></code> web component.
-			</div>
-		</div>
-	</article>
-</a>
+		<span class="font-mono text-sm text-accent transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
+	</a>
 
-<a href="https://hang.live" rel="noreferrer" target="_blank" class="!text-white no-underline">
-	<article class="p-4 rounded-lg grid grid-cols-3 gap-4 items-center hover:bg-blue-950 hover:scale-105 hover:translate-x-2 transition-all ease-in-out">
-		<div class="flex justify-center">
-			<img src="/hang.svg" class="h-24" alt="hang.live" />
+	<a href="/watch?project=demo&name=bbb.hang" class="group grid grid-cols-[5.5rem_1fr_1.25rem] items-center gap-5 border-b border-line px-2 py-5 text-ink transition-colors hover:bg-tint sm:grid-cols-[7rem_1fr_1.5rem]">
+		<img src="/demo/bunny.svg" class="boil mx-auto max-h-20 max-w-full object-contain" alt="BBB" />
+		<div>
+			<div class="text-lg font-semibold group-hover:text-accent-ink">B I G B U C K B U N N Y</div>
+			<div class="mt-1 text-sm leading-relaxed text-ink-3">Watch a "live" broadcast of everybody's favorite rodent friend. The video player is available as a (tree-shakable) Javascript library or <code class="rounded-sm bg-surface-2 px-1 py-0.5 font-mono text-xs text-ink">&lt;moq-watch&gt;</code> web component.</div>
 		</div>
-		<div class="col-span-2 grid gap-2">
-			<div class="text-2xl">hang.live</div>
-			<div class="text-sm font-light">
-				A full-blown conferencing app built entirely on MoQ. Includes custom WebGL rendering, WebAudio panning, markdown chat, dank memes, you name it. You'll need a friend though, or at least another tab (I won't judge).
-			</div>
-		</div>
-	</article>
-</a>
+		<span class="font-mono text-sm text-accent transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
+	</a>
 
-<a href="/publish" class="!text-white no-underline">
-	<article class="p-4 rounded-lg grid grid-cols-3 gap-4 items-center hover:bg-blue-950 hover:scale-105 hover:translate-x-2 transition-all ease-in-out">
+	<a href="/voice" class="group grid grid-cols-[5.5rem_1fr_1.25rem] items-center gap-5 border-b border-line px-2 py-5 text-ink transition-colors hover:bg-tint sm:grid-cols-[7rem_1fr_1.5rem]">
 		<div class="flex justify-center">
-			<img src="/layout/publish.svg" class="h-24" alt="Publish" />
+			<Cat client:visible babble class="h-20 w-20" />
 		</div>
-		<div class="col-span-2 grid gap-2">
-			<div class="text-2xl">Publish</div>
-			<div class="text-sm font-light">
-				Go live! Share your camera, microphone, or screen with the world. Just keep in mind that all test streams are <b>public</b>... please don't do anything stupid.
-			</div>
+		<div>
+			<div class="text-lg font-semibold group-hover:text-accent-ink">Voice AI</div>
+			<div class="mt-1 text-sm leading-relaxed text-ink-3">Talk to a Pipecat voice agent over MoQ, with a live transcript of both sides. It sends its reply faster than real-time, and you can interrupt it whenever.</div>
 		</div>
-	</article>
-</a>
+		<span class="font-mono text-sm text-accent transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
+	</a>
+
+	<a href="https://hang.live" rel="noreferrer" target="_blank" class="group grid grid-cols-[5.5rem_1fr_1.25rem] items-center gap-5 border-b border-line px-2 py-5 text-ink transition-colors hover:bg-tint sm:grid-cols-[7rem_1fr_1.5rem]">
+		<img src="/hang.svg" class="boil mx-auto max-h-16 max-w-full object-contain" alt="hang.live" />
+		<div>
+			<div class="text-lg font-semibold group-hover:text-accent-ink">hang.live</div>
+			<div class="mt-1 text-sm leading-relaxed text-ink-3">A full-blown conferencing app built entirely on MoQ. Includes custom WebGL rendering, WebAudio panning, markdown chat, dank memes, you name it. You'll need a friend though, or at least another tab (I won't judge).</div>
+		</div>
+		<span class="font-mono text-sm text-accent transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
+	</a>
+
+	<a href="/publish" class="group grid grid-cols-[5.5rem_1fr_1.25rem] items-center gap-5 border-b border-line px-2 py-5 text-ink transition-colors hover:bg-tint sm:grid-cols-[7rem_1fr_1.5rem]">
+		<img src="/demo/publish.svg" class="boil mx-auto max-h-16 max-w-full object-contain" alt="Publish" />
+		<div>
+			<div class="text-lg font-semibold group-hover:text-accent-ink">Publish</div>
+			<div class="mt-1 text-sm leading-relaxed text-ink-3">Go live! Share your camera, microphone, or screen with anyone you give the watch link to. Browser demos use a private broadcast in the try project.</div>
+		</div>
+		<span class="font-mono text-sm text-accent transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
+	</a>
+</div>
 
 ## Build Your Own
 
 Want something you can run from a terminal? These copy-paste examples use the same MoQ stack as the browser demos.
 
-<div class="not-prose grid gap-4 sm:grid-cols-3 my-8">
-	<a href="#cli" class="group rounded-lg border border-slate-700 bg-slate-800/40 p-5 text-white no-underline transition-all hover:-translate-y-1 hover:border-green-500 hover:bg-blue-950">
-		<img src="https://moq.pro/icons/box.svg" class="mb-3 h-16 transition-transform group-hover:-rotate-3" alt="Hand-drawn box" />
-		<div class="mb-2 text-xl font-semibold">MoQ CLI</div>
-		<div class="text-sm font-light text-slate-300">Pull a live broadcast out of MoQ and play it with ffplay.</div>
+<div class="not-prose my-8 border-t border-line">
+	<a href="#cli" class="group grid grid-cols-[3rem_1fr_1.25rem] items-center gap-4 border-b border-line px-2 py-4 text-ink transition-colors hover:bg-tint">
+		<img src="https://moq.pro/icons/box.svg" class="boil mx-auto h-10 w-10 object-contain" alt="Hand-drawn box" />
+		<div>
+			<div class="font-semibold group-hover:text-accent-ink">MoQ CLI</div>
+			<div class="text-sm text-ink-3">Pull a live broadcast out of MoQ and play it with ffplay.</div>
+		</div>
+		<span class="font-mono text-sm text-accent" aria-hidden="true">↓</span>
 	</a>
 
-	<a href="#ffmpeg" class="group rounded-lg border border-slate-700 bg-slate-800/40 p-5 text-white no-underline transition-all hover:-translate-y-1 hover:border-green-500 hover:bg-blue-950">
-		<img src="https://moq.pro/icons/rocket.svg" class="mb-3 h-16 transition-transform group-hover:-rotate-3" alt="Hand-drawn rocket" />
-		<div class="mb-2 text-xl font-semibold">FFmpeg</div>
-		<div class="text-sm font-light text-slate-300">Encode a test pattern, webcam, or screen and publish it live.</div>
+	<a href="#ffmpeg" class="group grid grid-cols-[3rem_1fr_1.25rem] items-center gap-4 border-b border-line px-2 py-4 text-ink transition-colors hover:bg-tint">
+		<img src="https://moq.pro/icons/rocket.svg" class="boil mx-auto h-10 w-10 object-contain" alt="Hand-drawn rocket" />
+		<div>
+			<div class="font-semibold group-hover:text-accent-ink">FFmpeg</div>
+			<div class="text-sm text-ink-3">Encode a test pattern, webcam, or screen and publish it live.</div>
+		</div>
+		<span class="font-mono text-sm text-accent" aria-hidden="true">↓</span>
 	</a>
 
-	<a href="#gstreamer" class="group rounded-lg border border-slate-700 bg-slate-800/40 p-5 text-white no-underline transition-all hover:-translate-y-1 hover:border-green-500 hover:bg-blue-950">
-		<img src="https://moq.pro/icons/puzzle.svg" class="mb-3 h-16 transition-transform group-hover:-rotate-3" alt="Hand-drawn puzzle piece" />
-		<div class="mb-2 text-xl font-semibold">GStreamer</div>
-		<div class="text-sm font-light text-slate-300">Drop <code>moqsrc</code> and <code>moqsink</code> into a media pipeline.</div>
+	<a href="#gstreamer" class="group grid grid-cols-[3rem_1fr_1.25rem] items-center gap-4 border-b border-line px-2 py-4 text-ink transition-colors hover:bg-tint">
+		<img src="https://moq.pro/icons/puzzle.svg" class="boil mx-auto h-10 w-10 object-contain" alt="Hand-drawn puzzle piece" />
+		<div>
+			<div class="font-semibold group-hover:text-accent-ink">GStreamer</div>
+			<div class="text-sm text-ink-3">Drop <code class="rounded-sm bg-surface-2 px-1 py-0.5 font-mono text-xs text-ink">moqsrc</code> and <code class="rounded-sm bg-surface-2 px-1 py-0.5 font-mono text-xs text-ink">moqsink</code> into a media pipeline.</div>
+		</div>
+		<span class="font-mono text-sm text-accent" aria-hidden="true">↓</span>
 	</a>
 </div>
-
-> **Everything under `/anon` is public and ephemeral.** Pick a unique broadcast name, do not publish anything private, and stop the command when you're done.
 
 ## CLI
 
@@ -107,7 +117,7 @@ cargo install moq-cli
 Then pull the always-on Big Buck Bunny broadcast out as fragmented MP4 and pipe it directly into `ffplay`:
 
 ```bash
-moq --client-connect https://cdn.moq.pro/demo \
+moq --connect https://cdn.moq.pro/demo \
   --broadcast bbb.hang export fmp4 \
   | ffplay -
 ```
@@ -125,15 +135,15 @@ ffmpeg -re \
   -c:v libx264 -preset veryfast -tune zerolatency -g 60 \
   -c:a aac \
   -f mp4 \
-  -movflags cmaf+separate_moof+delay_moov+skip_trailer+frag_every_frame - \
-  | moq --client-connect https://cdn.moq.pro/anon \
+  -movflags cmaf+separate_moof+delay_moov+skip_trailer -frag_duration 1000 - \
+  | moq --connect https://cdn.moq.pro/anon \
       --broadcast YOUR_NAME.hang import fmp4
 ```
 
-While it is running, open `/watch?name=YOUR_NAME.hang` on this site, or play it in another terminal:
+While it is running, open `/watch?project=anon&name=YOUR_NAME.hang` on this site, or play it in another terminal:
 
 ```bash
-moq --client-connect https://cdn.moq.pro/anon \
+moq --connect https://cdn.moq.pro/anon \
   --broadcast YOUR_NAME.hang export fmp4 \
   | ffplay -
 ```
@@ -186,7 +196,7 @@ nix shell github:moq-dev/moq#moq-gst --command gst-launch-1.0 -v -e \
   moqsink name=mux url=https://cdn.moq.pro/anon broadcast=YOUR_NAME.hang
 ```
 
-Open `/watch?name=YOUR_NAME.hang` while the pipeline is running. For a webcam or screen share, swap `videotestsrc` for your platform's source element such as `avfvideosrc`, `v4l2src`, `ximagesrc`, or `d3d11screencapturesrc`.
+Open `/watch?project=anon&name=YOUR_NAME.hang` while the pipeline is running. For a webcam or screen share, swap `videotestsrc` for your platform's source element such as `avfvideosrc`, `v4l2src`, `ximagesrc`, or `d3d11screencapturesrc`.
 
 ### Next Steps
 
