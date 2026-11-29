@@ -24,8 +24,8 @@ Decided 2026-11-28 (maintainer, `/quest-plan`):
 - ✅ Cloudflare Search for Agents stays off for now (rejected: turning it on
   as an experiment). moq.dev is about 45 pages, all listed in `/llms.txt`.
   Mainstream agents search their own index and then fetch pages rather than
-  call a site's `/.well-known/search`, and its Markdown front matter needs the
-  Markdown for Agents toggle that was rejected on 2026-11-21.
+  call a site's `/.well-known/search`, and its Markdown front matter needs
+  Cloudflare's Markdown for Agents toggle, which the zone's Free plan lacks.
   [Agent traffic](/quest/m2/agent-traffic.md) watches for requests to that
   path, which would be the trigger to revisit.
 

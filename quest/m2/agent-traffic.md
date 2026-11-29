@@ -23,7 +23,12 @@ dimensions. It prints:
   ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, bingbot, Googlebot
 - each bot's requests by edge response status, where any 403 or challenge is a
   finding
-- requests to `/llms.txt`, `/sitemap.xml`, and `/.well-known/search`
+- requests to `/llms.txt`, `/sitemap.xml`, and `/.well-known/search`, and,
+  once [agent Markdown](/quest/m2/agent-markdown.md) ships, Markdown
+  responses (`.md` paths and `text/markdown` content type)
+- the Worker's daily request count against the Workers Free cap of 100k,
+  which page views count toward once Markdown negotiation runs the Worker
+  first
 - whether Crawler Hints is still on, from
   `GET /zones/{zone}/flags/products/cache/changes` with
   `cloudflare-admin-token`
