@@ -67,4 +67,3 @@ run records them.
 ## Related
 
 - [Structured data](/quest/m2/structured-data.md) - JSON-LD whose effect later runs can watch for
-- [Crawler Hints](/quest/m2/crawler-hints.md) - the setting each run confirms
