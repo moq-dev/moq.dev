@@ -5,6 +5,7 @@
 import type { Element, Nodes, Root } from "hast";
 import { fromHtml } from "hast-util-from-html";
 import { toMdast } from "hast-util-to-mdast";
+import type { Nodes as MdNodes } from "mdast";
 import { gfmToMarkdown } from "mdast-util-gfm";
 import { toMarkdown } from "mdast-util-to-markdown";
 
@@ -19,14 +20,20 @@ export function markdown(html: string, url: URL): string {
 	prune(main, url);
 
 	const root: Root = { type: "root", children: [main] };
-	const text = toMarkdown(toMdast(root), { extensions: [gfmToMarkdown()] }).trim();
+	const doc = toMdast(root);
+	const text = toMarkdown(doc, { extensions: [gfmToMarkdown()] }).trim();
 	if (!text) throw new Error(`markdown: ${url.pathname} has no text`);
 
 	// A page without its own heading still gets one, from the document title.
-	if (/^# /m.test(text)) return `${text}\n`;
 	const title = find(tree, (el) => el.tagName === "title")?.children[0];
 	const heading = title?.type === "text" ? title.value.trim() : "";
-	return heading ? `# ${heading}\n\n${text}\n` : `${text}\n`;
+	if (titled(doc) || !heading || doc.type !== "root") return `${text}\n`;
+	doc.children.unshift({ type: "heading", depth: 1, children: [{ type: "text", value: heading }] });
+	return `${toMarkdown(doc, { extensions: [gfmToMarkdown()] }).trim()}\n`;
+}
+
+function titled(node: MdNodes): boolean {
+	return (node.type === "heading" && node.depth === 1) || ("children" in node && node.children.some(titled));
 }
 
 function find(node: Nodes, match: (el: Element) => boolean): Element | undefined {
@@ -60,6 +67,16 @@ function prune(el: Element, url: URL) {
 	});
 	for (const child of el.children) if (child.type === "element") prune(child, url);
 	el.children = el.children.filter((child) => child.type !== "element" || child.tagName !== "a" || !empty(child));
+
+	// Markdown puts a link on one line, so the parts inside it, such as a card's heading and text
+	// or items spaced by CSS, need a space between them or their words run together.
+	if (el.tagName === "a") {
+		el.children = el.children.flatMap((child, i) =>
+			i > 0 && child.type === "element" && el.children[i - 1]?.type === "element"
+				? [{ type: "text" as const, value: " " }, child]
+				: [child],
+		);
+	}
 
 	for (const attr of URLS[el.tagName] ?? []) {
 		const value = el.properties[attr];

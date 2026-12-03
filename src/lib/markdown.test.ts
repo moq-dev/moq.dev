@@ -34,6 +34,16 @@ test("titles a page without a heading", () => {
 	expect(markdown(page("<p>text</p>", "Watch - Media over QUIC"), url)).toBe("# Watch - Media over QUIC\n\ntext\n");
 });
 
+test("titles a page whose only `# ` line is code", () => {
+	const md = markdown(page("<pre><code># install deps</code></pre>", "Watch - Media over QUIC"), url);
+	expect(md.startsWith("# Watch - Media over QUIC\n")).toBe(true);
+});
+
+test("separates the parts of a link", () => {
+	const md = markdown(page('<h1>Post</h1><a href="/r"><span>In prod</span><span>Boats</span></a>'), url);
+	expect(md).toContain("[In prod Boats](https://moq.dev/r)");
+});
+
 test("rejects a page without content", () => {
 	expect(() => markdown("<html><body><p>no main</p></body></html>", url)).toThrow();
 	expect(() => markdown(page('<div aria-hidden="true">only decoration</div>'), url)).toThrow();
