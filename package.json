@@ -39,24 +39,24 @@
 		"@moq/json": "workspace:*",
 		"@moq/publish": "workspace:*",
 		"@moq/watch": "workspace:*",
-		"astro": "^7.4.11",
+		"astro": "^7.4.13",
 		"highlight.js": "^11.12.0",
 		"solid-js": "^1.9.19"
 	},
 	"devDependencies": {
-		"@astrojs/mdx": "8.1.5",
+		"@astrojs/mdx": "8.1.6",
 		"@astrojs/rss": "^4.0.19",
-		"@astrojs/solid-js": "7.1.5",
+		"@astrojs/solid-js": "7.1.6",
 		"@astrojs/ts-content-mapper": "^0.2.0",
-		"@biomejs/biome": "^2.6.7",
-		"@microsoft/api-extractor": "7.60.1",
+		"@biomejs/biome": "^2.6.9",
 		"@moq/hang": "workspace:*",
+		"@microsoft/api-extractor": "7.60.1",
 		"@tailwindcss/forms": "^0.5.11",
 		"@tailwindcss/typography": "^0.5.20",
 		"@tailwindcss/vite": "^4.3.5",
-		"@types/bun": "^1.4.3",
+		"@types/bun": "^1.4.5",
 		"@types/hast": "^3.0.5",
-		"@types/node": "^26.6.6",
+		"@types/node": "^26.6.11",
 		"hast-util-from-html": "^2.1.0",
 		"hast-util-to-mdast": "^10.1.4",
 		"mdast-util-gfm": "^3.1.0",
@@ -66,8 +66,8 @@
 		"shiki": "^4.6.0",
 		"tailwindcss": "^4.3.5",
 		"typescript": "7.1.0-beta",
-		"vite": "^8.3.8",
-		"wrangler": "^4.161.0"
+		"vite": "^8.4.0",
+		"wrangler": "^4.168.0"
 	},
 	"overrides": {
 		"@emnapi/runtime": "1.11.3"
