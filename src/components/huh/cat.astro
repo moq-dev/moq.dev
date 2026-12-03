@@ -1,7 +1,7 @@
 ---
 // The huh? cat that follows you down /huh: confused by each section until you poke its diagram, then enlightened.
 // Click it to cycle its poses. It waits off screen while the page header (and its own cat) is in view, and only
-// shows when the gutter beside the 56rem content column fits it, so it never covers a diagram.
+// shows when the gutter beside the content column fits it, so it never covers a diagram.
 const POSES = ["away", "turn", "huh", "lean", "oh"] as const;
 ---
 
@@ -76,8 +76,10 @@ const POSES = ["away", "turn", "huh", "lean", "oh"] as const;
 	@reference "../../layouts/global.css";
 
 	.huh-cat {
-		/* 72rem = the 52rem column inside max-w-4xl's padding, plus a 10rem gutter (w-36 and right-4) on each side. */
-		@apply fixed bottom-4 right-4 z-10 hidden w-36 cursor-pointer transition-[translate,opacity] duration-300 min-[72rem]:block;
+		/* The 832px column inside max-w-4xl's padding, a 160px gutter (w-36 and right-4) on each side, and room for a
+		   classic scrollbar. In px, since the root font size is fixed at 16px but a rem media query follows the
+		   browser's default. */
+		@apply fixed bottom-4 right-4 z-10 hidden w-36 cursor-pointer transition-[translate,opacity] duration-300 min-[1176px]:block;
 		aspect-ratio: 896 / 784;
 
 		@variant still {

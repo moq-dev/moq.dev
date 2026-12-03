@@ -111,6 +111,26 @@ describe("Sim", () => {
 		expect(sim.groups.some((g) => g.dropped === "evicted")).toBe(false);
 	});
 
+	test("lowering Publisher Max Age drops the backlog it no longer keeps before sending more of it", () => {
+		const sim = new Sim(
+			VIEWERS.map((v) => ({ ...v })),
+			30,
+		);
+		run(sim, 5);
+		sim.congest();
+		run(sim, CONGESTION);
+		// Superseded long enough ago that a 2 s retention no longer keeps them.
+		const stale = sim.groups.filter((g) => !g.dropped && g.sent < GROUP && g.sequence + 1 < sim.t - 2.5);
+		expect(stale.length).toBeGreaterThan(0);
+		const sent = stale.map((g) => g.sent);
+		sim.retention = 2;
+		sim.step(1); // enough uplink to finish every one of them
+		stale.forEach((g, i) => {
+			expect(g.dropped).toBe("evicted");
+			expect(g.sent).toBe(sent[i]);
+		});
+	});
+
 	test("the uplink sends each media second once, however many viewers", () => {
 		const sim = scenario(VIEWERS, 5);
 		for (const g of sim.groups) expect(g.sent).toBeLessThanOrEqual(GROUP + 1e-9);

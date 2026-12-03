@@ -111,7 +111,23 @@ export class Sim {
 		return out;
 	}
 
+	// The publisher gives up on what it no longer keeps, or what nobody downstream would take. A group the uplink
+	// already finished is whole at the relay, so it stays.
+	private drop() {
+		const pub = this.atPublisher();
+		const wanted = this.upstream();
+		for (const g of this.groups) {
+			if (g.dropped || g.sent >= GROUP - 1e-9) continue;
+			if (expiry(pub, g.sequence, this.t, this.retention)) g.dropped = "evicted";
+			else if (expiry(pub, g.sequence, this.t, wanted)) g.dropped = "unwanted";
+		}
+	}
+
 	step(dt: number) {
+		// Drop at the last tick's time, under the current settings, before sending more: a group that expired by then
+		// gets nothing more, while one the uplink finishes during this tick, as its successor starts, was finished in
+		// time.
+		this.drop();
 		this.t += dt;
 		while (this.groups.length === 0 || this.groups[this.groups.length - 1].sequence * GROUP + GROUP <= this.t) {
 			const sequence = this.groups.length
@@ -131,16 +147,6 @@ export class Sim {
 			g.sent += n;
 			g.arrived ??= this.t;
 			budget -= n;
-		}
-
-		// Then the publisher gives up on what it no longer keeps, or what nobody downstream would take. A group the
-		// uplink just finished is whole at the relay, so it is kept even at a budget of zero.
-		const pub = this.atPublisher();
-		const wanted = this.upstream();
-		for (const g of this.groups) {
-			if (g.dropped || g.sent >= GROUP - 1e-9) continue;
-			if (expiry(pub, g.sequence, this.t, this.retention)) g.dropped = "evicted";
-			else if (expiry(pub, g.sequence, this.t, wanted)) g.dropped = "unwanted";
 		}
 
 		// The relay serves each viewer on its own budget.
