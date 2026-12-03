@@ -19,9 +19,10 @@ prints, for the 7 days before today (UTC; pass an end date to shift the
 window, which the GraphQL Analytics API keeps for 31 days):
 
 - requests per bot, zone-wide and on moq.dev, doc.moq.dev, and new.moq.dev
-- bot errors other than 404, and every security action on a bot user agent
-  with its path: a block on a real page is a finding, a scanner spoofing a
-  bot to probe `/wp-config.php` is not
+- bot errors other than 404, and the security actions on bot user agents with
+  their paths (adaptive analytics is sampled, so a rare one can be missed): a
+  block on a real page is a finding, a scanner spoofing a bot to probe
+  `/wp-config.php` is not
 - moq.dev requests to `/llms.txt`, `/sitemap.xml`, and `/robots.txt`,
   requests to `/.well-known/search` by user agent, and `text/markdown`
   responses, which stay 0 until
@@ -59,7 +60,7 @@ parentheses, zone-wide, 2026-11-21 to 2026-11-28):
 | bingbot | 643 (1,009) | 330 | 289 | 22 |
 | Googlebot | 2,717 (3,789) | 1,456 | 864 | 341 |
 
-- No blocks on real pages: the only bot 403s were `firewallManaged` blocks of
+- No blocks on real pages observed: the only bot 403s were `firewallManaged` blocks of
   `/wp-config.php` probes under spoofed ChatGPT-User and Googlebot agents.
 - GPTBot and ClaudeBot fell by more than half, mostly on doc.moq.dev and
   new.moq.dev, with no errors behind it; training crawls are bursty, so the
