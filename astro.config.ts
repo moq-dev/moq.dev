@@ -56,7 +56,7 @@ export default defineConfig({
 						if (path === "/404/") continue;
 						const html = await readFile(new URL(`.${path}index.html`, dir), "utf8");
 						const md = markdownPath(path);
-						if (!html.includes(`<link rel="alternate" type="text/markdown" href="${SITE}${md}">`)) {
+						if (!html.includes(`<link rel="alternate" type="text/markdown" href="${md}">`)) {
 							throw new Error(`markdown: ${path} does not link ${md} from its head`);
 						}
 						await writeFile(new URL(`.${md}`, dir), markdown(html, new URL(path, SITE)));

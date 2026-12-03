@@ -58,10 +58,13 @@ function quality(accept: string, type: string, wildcards: boolean): number {
 	const [group] = type.split("/");
 	let best = { rank: -1, q: 0 };
 	for (const item of accept.split(",")) {
-		const [range, ...params] = item.trim().toLowerCase().split(";");
+		const [range, ...params] = item
+			.toLowerCase()
+			.split(";")
+			.map((part) => part.trim());
 		const rank = range === type ? 2 : !wildcards ? -1 : range === `${group}/*` ? 1 : range === "*/*" ? 0 : -1;
 		if (rank <= best.rank) continue;
-		const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+		const q = params.find((p) => p.startsWith("q="));
 		best = { rank, q: q === undefined ? 1 : Number(q.slice(2)) || 0 };
 	}
 	return best.q;

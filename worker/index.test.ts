@@ -83,6 +83,7 @@ describe("prefersMarkdown", () => {
 	test("needs Markdown named, at least as high as HTML", () => {
 		expect(prefersMarkdown("text/markdown")).toBe(true);
 		expect(prefersMarkdown("text/markdown, text/html;q=0.9")).toBe(true);
+		expect(prefersMarkdown("text/markdown ;q=1, text/html;q=0.5")).toBe(true);
 		expect(prefersMarkdown("text/html, text/markdown")).toBe(true);
 		expect(prefersMarkdown("text/markdown;q=0.5, text/html")).toBe(false);
 		expect(prefersMarkdown("text/markdown;q=0, */*")).toBe(false);

@@ -1,5 +1,11 @@
 ---
 import WatchEmbed from "@/components/watch-embed.tsx";
+
+// The snippet needs the broadcast from the URL, so the build renders a generic one in its place,
+// which the page's Markdown version carries.
+const example = `<iframe src="${import.meta.env.PUBLIC_WATCH_URL.replace(/\/$/, "")}/<project>/<broadcast>" allow="autoplay; fullscreen" style="border:0;width:100%;aspect-ratio:16/9"></iframe>`;
 ---
 
-<WatchEmbed client:only="solid-js" />
+<WatchEmbed client:only="solid-js">
+	<pre slot="fallback"><code class="language-html">{example}</code></pre>
+</WatchEmbed>
