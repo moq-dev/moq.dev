@@ -22,8 +22,9 @@ window, which the GraphQL Analytics API keeps for 31 days):
 - bot errors other than 404, and every security action on a bot user agent
   with its path: a block on a real page is a finding, a scanner spoofing a
   bot to probe `/wp-config.php` is not
-- moq.dev requests to `/llms.txt`, `/sitemap.xml`, `/robots.txt`, and
-  `/.well-known/search`, and `text/markdown` responses, which stay 0 until
+- moq.dev requests to `/llms.txt`, `/sitemap.xml`, and `/robots.txt`,
+  requests to `/.well-known/search` by user agent, and `text/markdown`
+  responses, which stay 0 until
   [agent Markdown](/quest/m2/agent-markdown.md) ships
 - the `moq-dev` Worker's daily requests; the account is on Workers Paid, so
   this is a cost signal, not a cap

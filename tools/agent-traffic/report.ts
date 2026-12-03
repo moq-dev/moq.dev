@@ -29,8 +29,8 @@ const BOTS = [
 	"Googlebot",
 ];
 
-// Fetched by answer engines on moq.dev; `/.well-known/search` is Cloudflare Search for Agents.
-const PATHS = ["/llms.txt", "/sitemap.xml", "/robots.txt", "/.well-known/search"];
+// Fetched by answer engines on moq.dev.
+const PATHS = ["/llms.txt", "/sitemap.xml", "/robots.txt"];
 
 const env = (name: string) => {
 	const value = process.env[name];
@@ -80,6 +80,9 @@ const zone = (
 	}
 	blocked: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, securityAction_neq: "unknown", OR: ${bots} }) {
 		count dimensions { clientRequestHTTPHost clientRequestPath securityAction securitySource userAgent }
+	}
+	search: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, clientRequestPath: "/.well-known/search" }) {
+		count dimensions { clientRequestHTTPHost edgeResponseStatus userAgent }
 	}
 	markdown: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, clientRequestHTTPHost: "moq.dev", edgeResponseContentTypeName: "md" }) {
 		count
@@ -141,6 +144,19 @@ paths.sort(
 for (const { count, dimensions: d } of paths) {
 	out.push(`| \`${d.clientRequestPath}\` | ${d.edgeResponseStatus} | ${fmt(count)} |`);
 }
+// Who asks for Cloudflare Search for Agents: an answer engine here, not a readiness scanner or
+// curl, is the signal to reconsider it.
+out.push("", "## `/.well-known/search` by user agent", "");
+const search: Group[] = zone.search;
+if (search.length) {
+	out.push("| Host | Status | User agent | Requests |", "| --- | ---: | --- | ---: |");
+	for (const { count, dimensions: d } of search.sort((a, b) => b.count - a.count)) {
+		out.push(`| ${d.clientRequestHTTPHost} | ${d.edgeResponseStatus} | \`${d.userAgent}\` | ${fmt(count)} |`);
+	}
+} else {
+	out.push("None.");
+}
+
 const markdown: Group[] = zone.markdown;
 out.push("", `Markdown (\`text/markdown\`) responses: ${fmt(sum(markdown))}`);
 
