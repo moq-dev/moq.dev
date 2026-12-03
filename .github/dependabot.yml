@@ -39,6 +39,9 @@ updates:
     ignore:
       - dependency-name: "typescript"
         versions: [">=7.1.0-dev, <7.1.0"]
+      # Solid 2 is a rewrite the @moq/* packages (peer solid-js ^1.9) don't support yet.
+      - dependency-name: "solid-js"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "nix"
     directory: "/"

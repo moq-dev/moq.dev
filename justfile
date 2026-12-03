@@ -6,16 +6,9 @@
 default:
   just --list
 
-# Run the checks. No CI runs on pull requests, so run this, `just test`, and
-# `just build` before pushing.
+# Run the checks.
 check:
-	# The committed lockfile, as the deploy installs it.
 	bun install --frozen-lockfile
-
-	# This revision's dev shell, whose evaluation checks the Nix and package.json
-	# Bun pins, even from a shell entered at an older revision. Evaluating the
-	# Linux shell builds nothing, so it works from any host.
-	nix eval --raw .#devShells.x86_64-linux.default.drvPath > /dev/null
 
 	# Lint the JS packages
 	bunx biome check
@@ -25,6 +18,17 @@ check:
 
 	# Validate the quest tree
 	quest check
+
+# Run before every push (the pre-push hook does): no CI runs on pull requests.
+# The checks and tests, a live build with its social cards checked, and the dev shell's pins.
+ci: check test
+	bun astro build --mode live
+	bun scripts/check-og.ts
+
+	# This revision's dev shell, whose evaluation checks the Nix and package.json
+	# Bun pins, even from a shell entered at an older revision. Evaluating the
+	# Linux shell builds nothing, so it works from any host, Intel Macs included.
+	nix eval --raw .#devShells.x86_64-linux.default.drvPath > /dev/null
 
 # Automatically fix some issues.
 fix:
