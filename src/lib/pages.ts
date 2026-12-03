@@ -2,7 +2,6 @@
 // pages and a new one lands in both without an edit here. URLs end in a slash, as the layout declares them canonical.
 
 import { parseFrontmatter } from "astro/markdown";
-import { day } from "./schema";
 import { SITE, SITE_DESCRIPTION } from "./site";
 
 const sources = import.meta.glob<string>("../pages/**/*.{astro,mdx}", {
@@ -23,9 +22,10 @@ export interface Page {
 }
 
 // An optional frontmatter value, which must be a string or, for dates, a YAML date.
+// A date keeps its full timestamp so same-day posts still sort by time; outputs trim it to the day.
 function text(value: unknown): string | undefined {
 	if (value === undefined || value === null || value === "") return undefined;
-	if (value instanceof Date) return day(value);
+	if (value instanceof Date) return value.toISOString();
 	if (typeof value !== "string") throw new Error(`pages: expected a string, got ${JSON.stringify(value)}`);
 	return value;
 }
