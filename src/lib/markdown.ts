@@ -12,7 +12,7 @@ import { toMarkdown } from "mdast-util-to-markdown";
 // Attributes holding a URL, resolved against the page so the Markdown reads the same at its own URL.
 const URLS: Record<string, string[]> = { a: ["href"], img: ["src"], video: ["src", "poster"], source: ["src"] };
 
-/** The page's `<main>` as Markdown, with links made absolute against `url`. */
+/** The page's `<main>` as Markdown, with links made absolute against `url` (section links root-relative). */
 export function markdown(html: string, url: URL): string {
 	const tree = fromHtml(html);
 	const main = find(tree, (el) => el.tagName === "main");
@@ -80,7 +80,10 @@ function prune(el: Element, url: URL) {
 
 	for (const attr of URLS[el.tagName] ?? []) {
 		const value = el.properties[attr];
-		if (typeof value === "string" && value) el.properties[attr] = new URL(value, url).toString();
+		if (typeof value !== "string" || !value) continue;
+		// A section link stays on the host that served the Markdown, which for an unreleased page
+		// is staging's preview: the page isn't on https://moq.dev yet.
+		el.properties[attr] = value.startsWith("#") ? `${url.pathname}${value}` : new URL(value, url).toString();
 	}
 }
 

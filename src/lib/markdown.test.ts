@@ -15,6 +15,10 @@ test("resolves links and images against the page", () => {
 	expect(md).toContain("![A cat](https://moq.dev/blog/post/cat.svg)");
 });
 
+test("keeps section links on the serving host", () => {
+	expect(markdown(page('<h1>Post</h1><a href="#quic">QUIC</a>'), url)).toContain("[QUIC](/blog/post/#quic)");
+});
+
 test("drops controls, decorations, hidden elements, and comments", () => {
 	const md = markdown(
 		page(
