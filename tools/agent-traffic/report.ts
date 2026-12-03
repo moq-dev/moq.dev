@@ -1,0 +1,168 @@
+// Prints AI crawler and agent traffic to the moq.dev zone as Markdown, for the monthly check in
+// quest/m2/agent-traffic.md. Reads two Cloudflare tokens from the environment (`just agent-traffic`
+// fills them from bws):
+//
+//   CLOUDFLARE_OBSERVABILITY_TOKEN  GraphQL Analytics: requests, statuses, paths, Worker invocations
+//   CLOUDFLARE_ADMIN_TOKEN          the zone's Crawler Hints flag
+//
+//   bun tools/agent-traffic/report.ts [end]   7 days before `end` (YYYY-MM-DD, UTC), default today
+export {};
+
+const ZONE = "6e4171f84c4faa5bb2c9549723eda5d7";
+const ACCOUNT = "dd618f5dbd5da77b8296f1613c301f5c";
+const WORKER = "moq-dev";
+const DAYS = 7;
+
+// The zone also serves doc.moq.dev, apt.moq.dev, and others; these are the sites the check is for.
+const HOSTS = ["moq.dev", "doc.moq.dev", "new.moq.dev"];
+
+// Matched as user-agent substrings. The `*-User` agents fetch while answering a person, so they
+// are the closest proxy for citations.
+const BOTS = [
+	"GPTBot",
+	"OAI-SearchBot",
+	"ChatGPT-User",
+	"ClaudeBot",
+	"Claude-User",
+	"PerplexityBot",
+	"bingbot",
+	"Googlebot",
+];
+
+// Fetched by answer engines on moq.dev; `/.well-known/search` is Cloudflare Search for Agents.
+const PATHS = ["/llms.txt", "/sitemap.xml", "/robots.txt", "/.well-known/search"];
+
+const env = (name: string) => {
+	const value = process.env[name];
+	if (!value) throw new Error(`${name} is not set; run \`just agent-traffic\``);
+	return value;
+};
+
+async function cloudflare(path: string, token: string, init: RequestInit = {}) {
+	const res = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
+		...init,
+		headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+	});
+	const body = await res.json();
+	if (!res.ok || body.errors?.length) throw new Error(`${path}: ${res.status} ${JSON.stringify(body.errors)}`);
+	return body;
+}
+
+type Group = { count: number; dimensions: Record<string, string | number> };
+
+async function graphql(query: string) {
+	const body = await cloudflare("/graphql", env("CLOUDFLARE_OBSERVABILITY_TOKEN"), {
+		method: "POST",
+		body: JSON.stringify({ query: `{ viewer ${query} }` }),
+	});
+	return body.data.viewer;
+}
+
+const endArg = process.argv[2];
+if (endArg && !/^\d{4}-\d{2}-\d{2}$/.test(endArg)) throw new Error(`end must be YYYY-MM-DD, got ${endArg}`);
+const end = new Date(`${endArg ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+const start = new Date(end.getTime() - DAYS * 86_400_000);
+const day = (d: Date) => d.toISOString().slice(0, 10);
+const range = `datetime_geq: "${start.toISOString()}", datetime_lt: "${end.toISOString()}"`;
+
+const bots = `[${BOTS.map((bot) => `{ userAgent_like: "%${bot}%" }`).join(", ")}]`;
+
+// One adaptive-groups query per bot, by host and status, plus the paths and Markdown responses.
+const zone = (
+	await graphql(`{ zones(filter: { zoneTag: "${ZONE}" }) {
+	${BOTS.map(
+		(bot, i) => `bot${i}: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, userAgent_like: "%${bot}%" }) {
+		count dimensions { clientRequestHTTPHost edgeResponseStatus }
+	}`,
+	).join("\n")}
+	paths: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, clientRequestHTTPHost: "moq.dev", clientRequestPath_in: ${JSON.stringify(PATHS)} }) {
+		count dimensions { clientRequestPath edgeResponseStatus }
+	}
+	blocked: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, securityAction_neq: "unknown", OR: ${bots} }) {
+		count dimensions { clientRequestHTTPHost clientRequestPath securityAction securitySource userAgent }
+	}
+	markdown: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, clientRequestHTTPHost: "moq.dev", edgeResponseContentTypeName: "md" }) {
+		count
+	}
+} }`)
+).zones[0];
+
+const sum = (groups: Group[], keep: (g: Group) => boolean = () => true) =>
+	groups.filter(keep).reduce((n, g) => n + g.count, 0);
+const fmt = (n: number) => n.toLocaleString("en-US");
+
+const out: string[] = [`# Agent traffic, ${day(start)} to ${day(end)} (UTC, end exclusive)`, ""];
+
+out.push("## Requests per bot", "");
+out.push(`| Bot | Zone | ${HOSTS.join(" | ")} |`, `| --- | ---: | ${HOSTS.map(() => "---:").join(" | ")} |`);
+BOTS.forEach((bot, i) => {
+	const groups: Group[] = zone[`bot${i}`];
+	const hosts = HOSTS.map((h) => fmt(sum(groups, (g) => g.dimensions.clientRequestHTTPHost === h)));
+	out.push(`| ${bot} | ${fmt(sum(groups))} | ${hosts.join(" | ")} |`);
+});
+
+// 404s are mostly stale links and probes; any other error is worth a look.
+out.push("", "## Bot errors other than 404", "");
+const errors: string[] = [];
+BOTS.forEach((bot, i) => {
+	const groups: Group[] = zone[`bot${i}`];
+	for (const { count, dimensions: d } of groups) {
+		const status = Number(d.edgeResponseStatus);
+		if (status < 400 || status === 404) continue;
+		errors.push(`| ${bot} | ${d.clientRequestHTTPHost} | ${status} | ${fmt(count)} |`);
+	}
+});
+if (errors.length) out.push("| Bot | Host | Status | Requests |", "| --- | --- | ---: | ---: |", ...errors.sort());
+else out.push("None.");
+
+// A block on a real page is a finding; scanners spoofing a bot's user agent to probe paths like
+// /wp-config.php are not.
+out.push("", "## Security actions on bot user agents", "");
+const blocked: Group[] = zone.blocked;
+if (blocked.length) {
+	out.push("| Host | Path | Action | Source | User agent | Requests |", "| --- | --- | --- | --- | --- | ---: |");
+	for (const { count, dimensions: d } of blocked.sort((a, b) => b.count - a.count)) {
+		const bot = BOTS.find((b) => String(d.userAgent).includes(b));
+		out.push(
+			`| ${d.clientRequestHTTPHost} | \`${d.clientRequestPath}\` | ${d.securityAction} | ${d.securitySource} | ${bot} | ${fmt(count)} |`,
+		);
+	}
+} else {
+	out.push("None.");
+}
+
+out.push("", "## moq.dev paths", "", "| Path | Status | Requests |", "| --- | ---: | ---: |");
+const paths: Group[] = zone.paths;
+paths.sort(
+	(a, b) =>
+		PATHS.indexOf(String(a.dimensions.clientRequestPath)) - PATHS.indexOf(String(b.dimensions.clientRequestPath)) ||
+		Number(a.dimensions.edgeResponseStatus) - Number(b.dimensions.edgeResponseStatus),
+);
+for (const { count, dimensions: d } of paths) {
+	out.push(`| \`${d.clientRequestPath}\` | ${d.edgeResponseStatus} | ${fmt(count)} |`);
+}
+const markdown: Group[] = zone.markdown;
+out.push("", `Markdown (\`text/markdown\`) responses: ${fmt(sum(markdown))}`);
+
+// The Worker runs on Workers Paid, so the daily count is a cost signal rather than a cap.
+const account = (
+	await graphql(`{ accounts(filter: { accountTag: "${ACCOUNT}" }) {
+	workersInvocationsAdaptive(limit: 100, filter: { scriptName: "${WORKER}", date_geq: "${day(start)}", date_lt: "${day(end)}" }, orderBy: [date_ASC]) {
+		sum { requests } dimensions { date }
+	}
+} }`)
+).accounts[0];
+out.push("", `## ${WORKER} Worker requests per day`, "", "| Date | Requests |", "| --- | ---: |");
+for (const { sum, dimensions } of account.workersInvocationsAdaptive) {
+	out.push(`| ${dimensions.date} | ${fmt(sum.requests)} |`);
+}
+
+// An unset flag reads back as an empty list.
+const hints = (await cloudflare(`/zones/${ZONE}/flags/products/cache/changes`, env("CLOUDFLARE_ADMIN_TOKEN"))).result;
+let crawlerHints: boolean;
+if (Array.isArray(hints) && hints.length === 0) crawlerHints = false;
+else if (typeof hints?.crawlhints_enabled === "boolean") crawlerHints = hints.crawlhints_enabled;
+else throw new Error(`unexpected Crawler Hints flag: ${JSON.stringify(hints)}`);
+out.push("", `Crawler Hints: ${crawlerHints ? "on" : "off"}`);
+
+console.log(out.join("\n"));
