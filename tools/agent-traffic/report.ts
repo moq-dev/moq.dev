@@ -121,12 +121,11 @@ const sampled = Math.max(
 	...Object.values(zone).flatMap((groups) => (groups as Group[]).map((g) => g.avg.sampleInterval)),
 );
 const out: string[] = [`# Agent traffic, ${day(start)} to ${day(end)} (UTC, end exclusive)`, ""];
-if (sampled > 1.5) {
-	out.push(
-		`Sampled at up to 1 in ${Math.round(sampled)} requests: counts are estimates and rare events can be missing.`,
-		"",
-	);
-}
+// Each group reports its average interval, so a group mixing sampled and unsampled traffic understates it.
+out.push(
+	`Sampled: the largest group average is 1 in ${Math.round(sampled)} requests, so counts are estimates and rare events can be missing.`,
+	"",
+);
 
 out.push("## Requests per bot", "");
 out.push(`| Bot | Zone | ${HOSTS.join(" | ")} |`, `| --- | ---: | ${HOSTS.map(() => "---:").join(" | ")} |`);

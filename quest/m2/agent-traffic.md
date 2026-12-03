@@ -47,7 +47,9 @@ It replaces the previous run below with the run's numbers and checks m2's
 drops AEO tracking, or when an automated alert replaces it.
 
 Previous run, 2026-11-26 to 2026-12-03 (the 2026-11-28 planning baseline in
-parentheses, zone-wide, 2026-11-21 to 2026-11-28):
+parentheses, zone-wide, 2026-11-21 to 2026-11-28, from an earlier query; this
+report on that window gives GPTBot 222 and ClaudeBot 448, so their drop is
+not a measurement change):
 
 | Bot | Zone | moq.dev | doc.moq.dev | new.moq.dev |
 | --- | ---: | ---: | ---: | ---: |

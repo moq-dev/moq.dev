@@ -52,5 +52,5 @@ Recommendations:
 
 ## Related
 
-- [Agent traffic](/quest/m2/agent-traffic.md) - counts `.md` requests once this ships
+- [Agent traffic](/quest/m2/agent-traffic.md) - counts Markdown responses once this ships
 - [moq-dev/moq: doc.moq.dev answers agents in Markdown](https://github.com/moq-dev/moq/blob/main/quest/m3/release/doc-markdown.md) - the docs half
