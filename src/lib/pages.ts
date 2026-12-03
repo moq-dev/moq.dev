@@ -15,6 +15,8 @@ export interface Page {
 	description?: string;
 	/** Publication date, used to order blog posts. */
 	date?: string;
+	/** Frontmatter `updated:`, set when a post was meaningfully revised. */
+	updated?: string;
 	blog: boolean;
 }
 
@@ -49,6 +51,7 @@ export function pages(): Page[] {
 				title,
 				description: (mdx ? frontmatter(source, "description") : prop(source, "description")) || undefined,
 				date: mdx ? frontmatter(source, "date") : undefined,
+				updated: mdx ? frontmatter(source, "updated") : undefined,
 				blog: path.startsWith("/blog/") && path !== "/blog/index",
 			},
 		];
