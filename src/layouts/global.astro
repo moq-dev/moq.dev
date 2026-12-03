@@ -66,7 +66,8 @@ const schema = jsonLd(
 				image: ogImage,
 				author: frontmatter.author ?? "",
 				date: frontmatter.date,
-				updated: frontmatter.updated,
+				// A blank `updated:` parses as null; treat it as unset, as the sitemap does.
+				updated: frontmatter.updated || undefined,
 			}
 		: undefined,
 );
