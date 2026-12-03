@@ -25,8 +25,10 @@ dimensions. It prints:
   finding
 - requests to `/llms.txt`, `/sitemap.xml`, and `/.well-known/search`, and
   Markdown responses (`.md` paths and `text/markdown` content type)
-- the Worker's daily request count, a cost signal on Workers Paid, which page
-  views count toward since Markdown negotiation runs the Worker first
+- the Worker's daily request count, which page views count toward since
+  Markdown negotiation runs the Worker first: a cost signal, not a cap, since
+  the account is on Workers Paid (its Workers served 1.2M–1.3M requests a day
+  from 2026-11-30 to 2026-12-02, over Workers Free's 100k account-wide cap)
 - whether Crawler Hints is still on, from
   `GET /zones/{zone}/flags/products/cache/changes` with
   `cloudflare-admin-token`

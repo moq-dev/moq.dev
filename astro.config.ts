@@ -54,6 +54,8 @@ export default defineConfig({
 					for (const { pathname } of pages) {
 						const path = `/${pathname}`;
 						if (path === "/404/") continue;
+						// wrangler.jsonc keeps dotted paths off the Worker, so such a page would never negotiate.
+						if (path.includes(".")) throw new Error(`markdown: ${path} has a dot, so wrangler.jsonc skips its Worker`);
 						const html = await readFile(new URL(`.${path}index.html`, dir), "utf8");
 						const md = markdownPath(path);
 						if (!html.includes(`<link rel="alternate" type="text/markdown" href="${md}">`)) {
