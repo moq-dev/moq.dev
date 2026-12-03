@@ -1,8 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import worker from "./index";
+import worker, { prefersMarkdown } from "./index";
 
-/** A stand-in for the static assets, recording what the Worker asked it for. */
+/** A stand-in for the static assets: the pages and Markdown versions below, recording what the Worker asked for. */
 const assets = () => {
+	const files: Record<string, [string, string]> = {
+		"/": ["<h1>home</h1>", "text/html"],
+		"/index.md": ["# home", "text/markdown"],
+		"/blog/": ["<h1>blog</h1>", "text/html"],
+		"/blog.md": ["# blog", "text/markdown"],
+		"/404": ["missing", "text/html"],
+		"/huh/": ["<h1>no markdown</h1>", "text/html"],
+	};
 	const seen: string[] = [];
 	return {
 		seen,
@@ -10,7 +18,9 @@ const assets = () => {
 			fetch: async (request: Request) => {
 				const { pathname } = new URL(request.url);
 				seen.push(pathname);
-				return new Response(pathname);
+				const file = files[pathname];
+				if (!file) return new Response("not found", { status: 404 });
+				return new Response(file[0], { headers: { "content-type": file[1] } });
 			},
 		},
 	};
@@ -21,6 +31,8 @@ type Env = Parameters<typeof worker.fetch>[1];
 const send = (url: string, env: ReturnType<typeof assets>, init?: RequestInit) =>
 	worker.fetch(new Request(url, init), env as unknown as Env);
 
+const markdown = { headers: { Accept: "text/markdown" } };
+
 describe("fetch", () => {
 	test("serves a vanity import path", async () => {
 		const env = assets();
@@ -29,11 +41,53 @@ describe("fetch", () => {
 		expect(env.seen).toEqual([]);
 	});
 
-	test("answers a missing asset with the 404 page", async () => {
+	test("answers a missing page with the 404 page", async () => {
 		const env = assets();
-		const res = await send("https://moq.dev/_astro/missing.js", env);
+		const res = await send("https://moq.dev/missing", env);
 		expect(res.status).toBe(404);
-		expect(await res.text()).toBe("/404");
-		expect(env.seen).toEqual(["/404"]);
+		expect(await res.text()).toBe("missing");
+		expect(env.seen).toEqual(["/missing", "/404"]);
+	});
+
+	test("serves HTML by default", async () => {
+		for (const accept of [undefined, "*/*", "text/html,application/xhtml+xml,*/*;q=0.8"]) {
+			const res = await send("https://moq.dev/blog/", assets(), accept ? { headers: { Accept: accept } } : undefined);
+			expect(await res.text()).toBe("<h1>blog</h1>");
+			expect(res.headers.get("vary")).toBe("Accept");
+		}
+	});
+
+	test("serves Markdown to a request asking for it", async () => {
+		for (const path of ["/blog/", "/blog"]) {
+			const res = await send(`https://moq.dev${path}`, assets(), markdown);
+			expect(res.headers.get("content-type")).toBe("text/markdown");
+			expect(await res.text()).toBe("# blog");
+			expect(res.headers.get("vary")).toBe("Accept");
+		}
+		expect(await (await send("https://moq.dev/", assets(), markdown)).text()).toBe("# home");
+	});
+
+	test("falls back to HTML for a page without Markdown", async () => {
+		const res = await send("https://moq.dev/huh/", assets(), markdown);
+		expect(await res.text()).toBe("<h1>no markdown</h1>");
+	});
+
+	test("serves Markdown only to reads", async () => {
+		const env = assets();
+		await send("https://moq.dev/blog/", env, { method: "POST", ...markdown });
+		expect(env.seen).toEqual(["/blog/"]);
+	});
+});
+
+describe("prefersMarkdown", () => {
+	test("needs Markdown named, at least as high as HTML", () => {
+		expect(prefersMarkdown("text/markdown")).toBe(true);
+		expect(prefersMarkdown("text/markdown, text/html;q=0.9")).toBe(true);
+		expect(prefersMarkdown("text/html, text/markdown")).toBe(true);
+		expect(prefersMarkdown("text/markdown;q=0.5, text/html")).toBe(false);
+		expect(prefersMarkdown("text/markdown;q=0, */*")).toBe(false);
+		expect(prefersMarkdown("text/*")).toBe(false);
+		expect(prefersMarkdown("*/*")).toBe(false);
+		expect(prefersMarkdown("")).toBe(false);
 	});
 });
