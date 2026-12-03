@@ -120,15 +120,6 @@ export class Sim {
 			this.groups.push({ sequence, sent: 0, fates: this.viewers.map(() => ({ state: "pending", received: 0 })) });
 		}
 
-		// The publisher gives up on what it no longer keeps, or what nobody downstream would take.
-		const pub = this.atPublisher();
-		const wanted = this.upstream();
-		for (const g of this.groups) {
-			if (g.dropped || g.sent >= GROUP) continue;
-			if (expiry(pub, g.sequence, this.t, this.retention)) g.dropped = "evicted";
-			else if (expiry(pub, g.sequence, this.t, wanted)) g.dropped = "unwanted";
-		}
-
 		// The uplink sends the newest group first, then fills in older ones with what's left. One copy, however many
 		// viewers.
 		let budget = (this.congested() ? CONGESTED : NORMAL) * dt;
@@ -142,6 +133,16 @@ export class Sim {
 			budget -= n;
 		}
 
+		// Then the publisher gives up on what it no longer keeps, or what nobody downstream would take. A group the
+		// uplink just finished is whole at the relay, so it is kept even at a budget of zero.
+		const pub = this.atPublisher();
+		const wanted = this.upstream();
+		for (const g of this.groups) {
+			if (g.dropped || g.sent >= GROUP - 1e-9) continue;
+			if (expiry(pub, g.sequence, this.t, this.retention)) g.dropped = "evicted";
+			else if (expiry(pub, g.sequence, this.t, wanted)) g.dropped = "unwanted";
+		}
+
 		// The relay serves each viewer on its own budget.
 		const relay = this.atRelay();
 		for (const g of this.groups) {
@@ -152,11 +153,14 @@ export class Sim {
 					g.fates[i] = { state: "lost", why: g.dropped };
 					return;
 				}
+				// A group that arrived whole was forwarded whole, whatever its successor's arrival now expires.
+				if (g.sent >= GROUP - 1e-9) {
+					g.fates[i] = { state: "done", at: this.t, late: this.t - (g.sequence + 1) * GROUP > 0.25 };
+					return;
+				}
 				const clock = g.arrived === undefined ? undefined : expiry(relay, g.sequence, this.t, v.maxAge);
 				if (clock) g.fates[i] = { state: "skipped", clock };
-				else if (g.sent >= GROUP - 1e-9) {
-					g.fates[i] = { state: "done", at: this.t, late: this.t - (g.sequence + 1) * GROUP > 0.25 };
-				} else fate.received = g.sent;
+				else fate.received = g.sent;
 			});
 		}
 

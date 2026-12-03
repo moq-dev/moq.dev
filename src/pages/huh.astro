@@ -232,8 +232,9 @@ const [quic, congestion, groups, tracks, discovery, routing, timestamps, maxAge]
 		<p>
 			That makes switching renditions clean. To go from 480p to 1080p at <code>t</code>, subscribe to 1080p
 			at <code>Time(t)</code>: it starts from the keyframe of the group containing <code>t</code>, so the player can
-			decode up to <code>t</code> and show 1080p from exactly that frame, with no jump forward or back. Drag the
-			anchor.
+			decode up to <code>t</code> and show 1080p from exactly that frame, with no jump forward or back. <code>Start</code>
+			is only a floor, though: the subscription's <code>Subscriber Max Age</code> has to reach back to that group, and
+			the publisher has to still hold it, or delivery starts at a later group. Drag the anchor.
 		</p>
 		<p class="text-[0.92rem] text-ink-3">
 			With end-to-end encryption (<code>moq-e2ee</code>, a separate project draft), payloads are ciphertext and

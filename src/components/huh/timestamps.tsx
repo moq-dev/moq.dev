@@ -20,7 +20,8 @@ const H = PLAYER_Y + ROW_H + 8;
 
 const [P480, P1080] = TRACKS;
 const x = (s: number) => LEFT + (s - FROM) * PXS;
-const clamp = (s: number) => Math.min(FROM + SPAN - 0.05, Math.max(FROM, s));
+const MAX = FROM + SPAN - 0.1; // the last tenth of a second the timeline draws
+const clamp = (s: number) => Math.min(MAX, Math.max(FROM, s));
 const khz = (t: Track) => (t.timescale >= 1_000_000 ? `${t.timescale / 1_000_000} MHz` : `${t.timescale / 1000} kHz`);
 const digits = (n: number) => n.toLocaleString("en-US").replaceAll(",", " ");
 
@@ -53,7 +54,7 @@ export default function TimestampsDiagram() {
 	const drag = (e: PointerEvent) => {
 		const box = svg.getBoundingClientRect();
 		const vx = ((e.clientX - box.left) / box.width) * W;
-		setAt(Math.round(clamp(FROM + (vx - LEFT) / PXS) * 10) / 10);
+		setAt(clamp(Math.round((FROM + (vx - LEFT) / PXS) * 10) / 10));
 	};
 
 	const label =
@@ -67,7 +68,7 @@ export default function TimestampsDiagram() {
 					<Slider
 						label="Time(t)"
 						min={FROM}
-						max={FROM + SPAN - 0.1}
+						max={MAX}
 						step={0.1}
 						value={at()}
 						text={`${at().toFixed(1)} s`}

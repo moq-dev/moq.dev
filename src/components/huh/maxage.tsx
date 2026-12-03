@@ -49,10 +49,10 @@ export default function MaxAgeDiagram() {
 		onCleanup(() => clock?.stop());
 	});
 
-	// With motion paused, play a change out at once so its effect shows.
+	// With motion paused, play a change out at once so its effect shows, and redraw even when there's nothing to play.
 	const settle = (seconds: number) => {
-		if (clock?.live()) redraw();
-		else advance(seconds, tick);
+		if (!clock?.live()) advance(seconds, tick);
+		redraw();
 	};
 
 	const view = createMemo(() => {

@@ -1,7 +1,7 @@
 ---
 // The huh? cat that follows you down /huh: confused by each section until you poke its diagram, then enlightened.
-// Click it to cycle its poses. It waits off screen while the page header (and its own cat) is in view, and stays
-// out of the way on narrow screens, where it would cover the diagrams' controls.
+// Click it to cycle its poses. It waits off screen while the page header (and its own cat) is in view, and only
+// shows when the gutter beside the 56rem content column fits it, so it never covers a diagram.
 const POSES = ["away", "turn", "huh", "lean", "oh"] as const;
 ---
 
@@ -76,7 +76,8 @@ const POSES = ["away", "turn", "huh", "lean", "oh"] as const;
 	@reference "../../layouts/global.css";
 
 	.huh-cat {
-		@apply fixed bottom-4 right-4 z-10 hidden w-32 cursor-pointer transition-[translate,opacity] duration-300 md:block lg:w-36;
+		/* 72rem = the 52rem column inside max-w-4xl's padding, plus a 10rem gutter (w-36 and right-4) on each side. */
+		@apply fixed bottom-4 right-4 z-10 hidden w-36 cursor-pointer transition-[translate,opacity] duration-300 min-[72rem]:block;
 		aspect-ratio: 896 / 784;
 
 		@variant still {

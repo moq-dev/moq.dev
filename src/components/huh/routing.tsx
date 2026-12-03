@@ -75,14 +75,17 @@ export default function RoutingDiagram() {
 		const c = call();
 		for (const r of c.routes.values()) {
 			if (!r) continue;
+			// Through the SFU, every route starts with the speaker's one upload to the server.
+			const upload = mode() === "sfu" ? r.path.indexOf(SFU) : r.path.length;
 			r.path.slice(1).forEach((to, i) => {
 				const from = r.path[i];
 				const k = key(from, to);
 				const ms = ALL.find((l) => linkKey(l) === k)?.ms ?? 0;
-				// The mesh sends one copy per link, so a hop shared by several routes is drawn once.
+				// The mesh sends one copy per link, and the SFU receives one upload, so a hop shared by several routes is
+				// drawn once; only the SFU's downlinks carry a copy per listener.
 				const dir = `${from}>${to}`;
 				const n = seen.get(dir) ?? 0;
-				if (mode() === "moq" && n > 0) return;
+				if (i < upload && n > 0) return;
 				seen.set(dir, n + 1);
 				out.push({ from, to, ms, copy: n, copies: 0 });
 			});
@@ -93,31 +96,38 @@ export default function RoutingDiagram() {
 
 	const longHaul = (c: Call) =>
 		[...c.load].reduce((sum, [k, n]) => sum + (LINKS.find((l) => linkKey(l) === k)?.kind === "mesh" ? n : 0), 0);
-	const slowest = (c: Call) => Math.max(...[...c.routes.values()].map((r) => r?.ms ?? 0));
-	const via = (r: Route | undefined) => (r ? r.path.join(" → ") : "unreachable");
+	const via = (r: Route) => r.path.join(" → ");
 
+	const summary = (c: Call) => {
+		const reached = [...c.routes.values()].filter((r) => r !== undefined);
+		if (!reached.length) return "no listener can be reached";
+		const lost = [...c.routes].filter(([, r]) => !r).map(([p]) => p);
+		const slowest = Math.max(...reached.map((r) => r.ms));
+		const out = `the farthest listener hears ${speaker()} after ${slowest} ms, with ${longHaul(c)} copies crossing long-haul links`;
+		return lost.length ? `${out}, and ${lost.join(" and ")} can't be reached` : out;
+	};
 	const describe = (what: string) => {
 		const c = calls();
-		const lost = [...c.moq.routes].filter(([, r]) => !r).map(([p]) => p);
-		const reach = lost.length ? ` ${lost.join(" and ")} can't be reached.` : "";
-		setNews(
-			`${what} Over the relay mesh the farthest listener hears ${speaker()} after ${slowest(c.moq)} ms, with ${longHaul(c.moq)} copies crossing long-haul links; through the SFU, ${slowest(c.sfu)} ms and ${longHaul(c.sfu)} copies.${reach}`,
-		);
+		setNews(`${what} Over the relay mesh, ${summary(c.moq)}. Through the SFU, ${summary(c.sfu)}.`);
 	};
 
 	const toggleCut = (l: Link) => {
 		const k = linkKey(l);
-		const before = calls().moq.routes;
+		const before = call().routes;
 		const next = new Set(cut());
 		const now = !next.has(k);
 		if (now) next.add(k);
 		else next.delete(k);
 		setCut(next);
-		const moved = [...calls().moq.routes]
-			.filter(([p, r]) => r && before.get(p) && r.path.join() !== before.get(p)?.path.join())
-			.map(([p, r]) => `${p} now via ${via(r)} (${r?.ms} ms)`);
+		// What changed for the drawn mode's listeners.
+		const changed = [...call().routes].flatMap(([p, r]) => {
+			const was = before.get(p);
+			if (!r) return was ? [`${p} can't be reached`] : [];
+			if (!was) return [`${p} is back via ${via(r)} (${r.ms} ms)`];
+			return r.path.join() !== was.path.join() ? [`${p} now via ${via(r)} (${r.ms} ms)`] : [];
+		});
 		describe(
-			`${now ? "Cut" : "Restored"} ${l.a}–${l.b}.${moved.length ? ` Rerouted: ${moved.join("; ")}.` : " No route used it."}`,
+			`${now ? "Cut" : "Restored"} ${l.a}–${l.b}.${changed.length ? ` ${changed.join("; ")}.` : " No route used it."}`,
 		);
 	};
 
@@ -327,8 +337,11 @@ export default function RoutingDiagram() {
 
 					<Index each={copies()}>
 						{(c) => {
-							const [a, b] = c().k.split("|");
-							const m = () => along(a, b, 0.62, 0);
+							// `Index` reuses this label for whichever link now sits at its position, so read the link each time.
+							const m = () => {
+								const [a, b] = c().k.split("|");
+								return along(a, b, 0.62, 0);
+							};
 							return (
 								<text
 									x={m().x + 7}

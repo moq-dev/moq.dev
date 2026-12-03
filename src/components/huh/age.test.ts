@@ -66,11 +66,14 @@ const count = (sim: Sim, viewer: number, test: (f: Fate) => boolean) =>
 	sim.groups.filter((g) => test(g.fates[viewer])).length;
 
 describe("Sim", () => {
-	test("without congestion every viewer gets every group on time", () => {
-		const sim = new Sim(VIEWERS, 5);
-		run(sim, 10);
-		for (const g of sim.groups.slice(0, -1)) {
-			for (const f of g.fates) expect(f).toMatchObject({ state: "done", late: false });
+	test("without congestion every viewer gets every group on time, even at a budget of zero", () => {
+		for (const viewers of [VIEWERS, VIEWERS.map((v) => ({ ...v, maxAge: 0 }))]) {
+			const sim = new Sim(viewers, 5);
+			run(sim, 10);
+			for (const g of sim.groups.slice(0, -1)) {
+				expect(g.dropped).toBeUndefined();
+				for (const f of g.fates) expect(f).toMatchObject({ state: "done", late: false });
+			}
 		}
 	});
 
