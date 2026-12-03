@@ -23,12 +23,12 @@ dimensions. It prints:
   ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, bingbot, Googlebot
 - each bot's requests by edge response status, where any 403 or challenge is a
   finding
-- requests to `/llms.txt`, `/sitemap.xml`, and `/.well-known/search`, and,
-  once [agent Markdown](/quest/m2/agent-markdown.md) ships, Markdown
-  responses (`.md` paths and `text/markdown` content type)
-- the Worker's daily request count against the Workers Free cap of 100k,
-  which page views count toward once Markdown negotiation runs the Worker
-  first
+- requests to `/llms.txt`, `/sitemap.xml`, and `/.well-known/search`, and
+  Markdown responses (`.md` paths and `text/markdown` content type)
+- the Worker's daily request count, which page views count toward since
+  Markdown negotiation runs the Worker first: a cost signal, not a cap, since
+  the account is on Workers Paid (its Workers served 1.2M–1.3M requests a day
+  from 2026-11-30 to 2026-12-02, over Workers Free's 100k account-wide cap)
 - whether Crawler Hints is still on, from
   `GET /zones/{zone}/flags/products/cache/changes` with
   `cloudflare-admin-token`
