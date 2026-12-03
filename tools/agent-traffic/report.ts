@@ -12,6 +12,8 @@ const ZONE = "6e4171f84c4faa5bb2c9549723eda5d7";
 const ACCOUNT = "dd618f5dbd5da77b8296f1613c301f5c";
 const WORKER = "moq-dev";
 const DAYS = 7;
+// Row limit for every grouped query; a query that fills it is truncated, so the report fails.
+const LIMIT = 1000;
 
 // The zone also serves doc.moq.dev, apt.moq.dev, and others; these are the sites the check is for.
 const HOSTS = ["moq.dev", "doc.moq.dev", "new.moq.dev"];
@@ -58,6 +60,16 @@ async function graphql(query: string) {
 	return body.data.viewer;
 }
 
+// Throws when any grouped query in `scope` returned LIMIT rows, since its counts would be partial.
+function complete<T extends Record<string, unknown>>(scope: T): T {
+	for (const [name, rows] of Object.entries(scope)) {
+		if (Array.isArray(rows) && rows.length >= LIMIT) {
+			throw new Error(`${name} returned ${rows.length} rows, the ${LIMIT}-row limit; the report would be incomplete`);
+		}
+	}
+	return scope;
+}
+
 const endArg = process.argv[2];
 if (endArg && !/^\d{4}-\d{2}-\d{2}$/.test(endArg)) throw new Error(`end must be YYYY-MM-DD, got ${endArg}`);
 const end = new Date(`${endArg ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`);
@@ -68,27 +80,32 @@ const range = `datetime_geq: "${start.toISOString()}", datetime_lt: "${end.toISO
 const bots = `[${BOTS.map((bot) => `{ userAgent_like: "%${bot}%" }`).join(", ")}]`;
 
 // One adaptive-groups query per bot, by host and status, plus the paths and Markdown responses.
-const zone = (
-	await graphql(`{ zones(filter: { zoneTag: "${ZONE}" }) {
+const zone = complete(
+	(
+		await graphql(`{ zones(filter: { zoneTag: "${ZONE}" }) {
 	${BOTS.map(
-		(bot, i) => `bot${i}: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, userAgent_like: "%${bot}%" }) {
+		(
+			bot,
+			i,
+		) => `bot${i}: httpRequestsAdaptiveGroups(limit: ${LIMIT}, filter: { ${range}, userAgent_like: "%${bot}%" }) {
 		count dimensions { clientRequestHTTPHost edgeResponseStatus }
 	}`,
 	).join("\n")}
-	paths: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, clientRequestHTTPHost: "moq.dev", clientRequestPath_in: ${JSON.stringify(PATHS)} }) {
+	paths: httpRequestsAdaptiveGroups(limit: ${LIMIT}, filter: { ${range}, clientRequestHTTPHost: "moq.dev", clientRequestPath_in: ${JSON.stringify(PATHS)} }) {
 		count dimensions { clientRequestPath edgeResponseStatus }
 	}
-	blocked: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, securityAction_neq: "unknown", OR: ${bots} }) {
+	blocked: httpRequestsAdaptiveGroups(limit: ${LIMIT}, filter: { ${range}, securityAction_neq: "unknown", OR: ${bots} }) {
 		count dimensions { clientRequestHTTPHost clientRequestPath securityAction securitySource userAgent }
 	}
-	search: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, clientRequestPath: "/.well-known/search" }) {
+	search: httpRequestsAdaptiveGroups(limit: ${LIMIT}, filter: { ${range}, clientRequestPath: "/.well-known/search" }) {
 		count dimensions { clientRequestHTTPHost edgeResponseStatus userAgent }
 	}
-	markdown: httpRequestsAdaptiveGroups(limit: 1000, filter: { ${range}, clientRequestHTTPHost: "moq.dev", edgeResponseContentTypeName: "md" }) {
+	markdown: httpRequestsAdaptiveGroups(limit: ${LIMIT}, filter: { ${range}, clientRequestHTTPHost: "moq.dev", edgeResponseContentTypeName: "md" }) {
 		count
 	}
 } }`)
-).zones[0];
+	).zones[0],
+);
 
 const sum = (groups: Group[], keep: (g: Group) => boolean = () => true) =>
 	groups.filter(keep).reduce((n, g) => n + g.count, 0);
@@ -151,7 +168,9 @@ const search: Group[] = zone.search;
 if (search.length) {
 	out.push("| Host | Status | User agent | Requests |", "| --- | ---: | --- | ---: |");
 	for (const { count, dimensions: d } of search.sort((a, b) => b.count - a.count)) {
-		out.push(`| ${d.clientRequestHTTPHost} | ${d.edgeResponseStatus} | \`${d.userAgent}\` | ${fmt(count)} |`);
+		out.push(
+			`| ${d.clientRequestHTTPHost} | ${d.edgeResponseStatus} | \`${String(d.userAgent).replaceAll("|", "\\|")}\` | ${fmt(count)} |`,
+		);
 	}
 } else {
 	out.push("None.");
@@ -161,13 +180,15 @@ const markdown: Group[] = zone.markdown;
 out.push("", `Markdown (\`text/markdown\`) responses: ${fmt(sum(markdown))}`);
 
 // The Worker runs on Workers Paid, so the daily count is a cost signal rather than a cap.
-const account = (
-	await graphql(`{ accounts(filter: { accountTag: "${ACCOUNT}" }) {
-	workersInvocationsAdaptive(limit: 100, filter: { scriptName: "${WORKER}", date_geq: "${day(start)}", date_lt: "${day(end)}" }, orderBy: [date_ASC]) {
+const account = complete(
+	(
+		await graphql(`{ accounts(filter: { accountTag: "${ACCOUNT}" }) {
+	workersInvocationsAdaptive(limit: ${LIMIT}, filter: { scriptName: "${WORKER}", date_geq: "${day(start)}", date_lt: "${day(end)}" }, orderBy: [date_ASC]) {
 		sum { requests } dimensions { date }
 	}
 } }`)
-).accounts[0];
+	).accounts[0],
+);
 out.push("", `## ${WORKER} Worker requests per day`, "", "| Date | Requests |", "| --- | ---: |");
 for (const { sum, dimensions } of account.workersInvocationsAdaptive) {
 	out.push(`| ${dimensions.date} | ${fmt(sum.requests)} |`);
