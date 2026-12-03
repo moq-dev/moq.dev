@@ -1,0 +1,138 @@
+import { describe, expect, test } from "bun:test";
+import { CONGESTION, expiry, type Fate, GROUP, type Present, Sim, type Viewer } from "./age";
+
+const at = (sequence: number, arrived: number, newest = sequence + 0.9): Present => ({
+	sequence,
+	arrived,
+	first: sequence,
+	newest,
+});
+
+describe("expiry", () => {
+	test("the latest group never expires, even at a budget of zero", () => {
+		expect(expiry([at(3, 3)], 3, 100, 0)).toBeUndefined();
+	});
+
+	test("a budget of zero expires any superseded group", () => {
+		expect(expiry([at(3, 3), at(4, 4, 4)], 3, 4, 0)).toBe("timestamp");
+	});
+
+	test("an age equal to the budget expires", () => {
+		// Group 3 reaches up to 4; the newest frame at 6 puts it exactly 2 behind.
+		expect(expiry([at(3, 3), at(4, 4), at(5, 5, 6)], 3, 5.5, 2)).toBe("timestamp");
+		expect(expiry([at(3, 3), at(4, 4), at(5, 5, 5.99)], 3, 5.5, 2)).toBeUndefined();
+	});
+
+	test("a burst still reads as its true age, so catching up doesn't reset the clock", () => {
+		// Groups 3 and 4 arrive together long after they were made: just arrived, but 6 s of media old.
+		expect(expiry([at(3, 10), at(4, 10), at(9, 9.5, 10)], 3, 10, 4)).toBe("timestamp");
+	});
+
+	test("arrival age bounds what stalled timestamps can't", () => {
+		// The successor arrived 5 s ago but the newest timestamp has barely moved past where it starts.
+		expect(expiry([at(3, 3), at(4, 4, 4.1)], 3, 9, 4)).toBe("arrival");
+	});
+
+	test("the successor is the next group that actually arrived", () => {
+		// Group 4 never arrived, so group 5 bounds group 3.
+		expect(expiry([at(3, 3), at(5, 5, 7)], 3, 7, 2)).toBe("timestamp");
+		expect(expiry([at(3, 3), at(5, 5, 6.5)], 3, 6, 2)).toBeUndefined();
+	});
+});
+
+const VIEWERS: Viewer[] = [
+	{ name: "operator", maxAge: 0.5 },
+	{ name: "couch", maxAge: 4 },
+	{ name: "archive", maxAge: 30 },
+];
+
+const run = (sim: Sim, seconds: number, dt = 1 / 30) => {
+	for (let t = 0; t < seconds; t += dt) sim.step(dt);
+};
+
+// A full outage scenario: settle, congest, recover, settle.
+function scenario(viewers: Viewer[], retention: number) {
+	const sim = new Sim(
+		viewers.map((v) => ({ ...v })),
+		retention,
+	);
+	run(sim, 5);
+	sim.congest();
+	run(sim, CONGESTION + 15);
+	return sim;
+}
+
+const count = (sim: Sim, viewer: number, test: (f: Fate) => boolean) =>
+	sim.groups.filter((g) => test(g.fates[viewer])).length;
+
+describe("Sim", () => {
+	test("without congestion every viewer gets every group on time, even at a budget of zero", () => {
+		for (const viewers of [VIEWERS, VIEWERS.map((v) => ({ ...v, maxAge: 0 }))]) {
+			const sim = new Sim(viewers, 5);
+			run(sim, 10);
+			for (const g of sim.groups.slice(0, -1)) {
+				expect(g.dropped).toBeUndefined();
+				for (const f of g.fates) expect(f).toMatchObject({ state: "done", late: false });
+			}
+		}
+	});
+
+	test("each viewer skips, buffers, or backfills on its own budget", () => {
+		const sim = scenario(VIEWERS, 5);
+		const [operator, couch, archive] = [0, 1, 2];
+		const skipped = (f: Fate) => f.state === "skipped";
+		const late = (f: Fate) => f.state === "done" && f.late;
+		expect(count(sim, operator, skipped)).toBeGreaterThan(count(sim, couch, skipped));
+		expect(count(sim, archive, skipped)).toBe(0);
+		expect(count(sim, archive, late)).toBeGreaterThan(count(sim, couch, late));
+		// The operator's congested groups expire on arrival age, since their timestamps lag the wall clock.
+		expect(sim.groups.some((g) => g.fates[operator].state === "skipped" && g.fates[operator].clock === "arrival")).toBe(
+			true,
+		);
+	});
+
+	test("a wider budget can't recover what the publisher already evicted", () => {
+		const narrow = scenario(VIEWERS, 5);
+		const wide = scenario(
+			VIEWERS.map((v) => (v.name === "archive" ? { ...v, maxAge: 300 } : v)),
+			5,
+		);
+		const got = (sim: Sim) => sim.groups.filter((g) => g.fates[2].state === "done").map((g) => g.sequence);
+		expect(got(wide)).toEqual(got(narrow));
+		expect(narrow.groups.some((g) => g.dropped === "evicted")).toBe(true);
+	});
+
+	test("nobody wanting old groups means the publisher never sends them", () => {
+		const sim = scenario(
+			VIEWERS.map((v) => ({ ...v, maxAge: 0.5 })),
+			30,
+		);
+		expect(sim.groups.some((g) => g.dropped === "unwanted")).toBe(true);
+		expect(sim.groups.some((g) => g.dropped === "evicted")).toBe(false);
+	});
+
+	test("lowering Publisher Max Age drops the backlog it no longer keeps before sending more of it", () => {
+		const sim = new Sim(
+			VIEWERS.map((v) => ({ ...v })),
+			30,
+		);
+		run(sim, 5);
+		sim.congest();
+		run(sim, CONGESTION);
+		// Superseded long enough ago that a 2 s retention no longer keeps them.
+		const stale = sim.groups.filter((g) => !g.dropped && g.sent < GROUP && g.sequence + 1 < sim.t - 2.5);
+		expect(stale.length).toBeGreaterThan(0);
+		const sent = stale.map((g) => g.sent);
+		sim.retention = 2;
+		sim.step(1); // enough uplink to finish every one of them
+		stale.forEach((g, i) => {
+			expect(g.dropped).toBe("evicted");
+			expect(g.sent).toBe(sent[i]);
+		});
+	});
+
+	test("the uplink sends each media second once, however many viewers", () => {
+		const sim = scenario(VIEWERS, 5);
+		for (const g of sim.groups) expect(g.sent).toBeLessThanOrEqual(GROUP + 1e-9);
+	});
+});

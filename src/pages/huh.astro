@@ -1,0 +1,306 @@
+---
+// The /huh explainer: how MoQ works, one interactive section at a time, each flagged as IETF standard or not.
+import Badge from "@/components/huh/badge.astro";
+import Cat from "@/components/huh/cat.astro";
+import Congestion from "@/components/huh/congestion";
+import Discovery from "@/components/huh/discovery";
+import MaxAge from "@/components/huh/maxage";
+import Routing from "@/components/huh/routing";
+import Section, { type Props as SectionProps } from "@/components/huh/section.astro";
+import Timeline from "@/components/huh/timeline";
+import Timestamps from "@/components/huh/timestamps";
+import Tracks from "@/components/huh/tracks";
+import Transport from "@/components/huh/transport";
+import MotionToggle from "@/components/motion-toggle.astro";
+import Layout from "@/layouts/global.astro";
+
+const standard = (text: string) => ({ text, kind: "standard" as const });
+const extension = (text: string) => ({ text, kind: "extension" as const });
+const sections: Omit<SectionProps, "n">[] = [
+	{ id: "quic", title: "QUIC & Multiple Streams", badges: [standard("Standard · RFC 9000")] },
+	{ id: "congestion", title: "Congestion & Prioritization", badges: [standard("Standard · QUIC / IETF")] },
+	{ id: "groups", title: "Frames & Groups", badges: [standard("Standard · IETF MoQ")] },
+	{
+		id: "tracks",
+		title: "Tracks: Media & Arbitrary Data on Demand",
+		badges: [standard("Standard · IETF MoQ"), extension("+ hang")],
+	},
+	{
+		id: "discovery",
+		title: "Broadcasts & Live Discovery",
+		badges: [standard("Standard · IETF MoQ"), extension("+ cluster")],
+	},
+	{ id: "routing", title: "Mesh Routing, Shortest Path & Failover", badges: [extension("Non-standard · moq-lite")] },
+	{ id: "timestamps", title: "Timestamp Addressing", badges: [extension("Non-standard · moq-lite-07")] },
+	{
+		id: "max-age",
+		title: "Max Age: Per-Subscriber Latency Budgets",
+		badges: [extension("Non-standard · moq-lite / moq-timestamp")],
+	},
+];
+const [quic, congestion, groups, tracks, discovery, routing, timestamps, maxAge] = sections.map((s, i) => ({
+	...s,
+	n: i + 1,
+}));
+---
+
+<Layout
+	title="Huh?"
+	description="An interactive explainer of how Media over QUIC works."
+	cover="/og/page/huh.png"
+	bare
+>
+	<header class="mx-auto max-w-4xl px-5 pb-12 pt-14 md:px-8 md:pt-20" data-huh-header>
+		<div class="flex items-end gap-4">
+			<h1 class="w-56 md:w-80">
+				<img src="/huh/huh.svg" alt="huh?" width="1100" height="300" class="block h-auto w-full" />
+			</h1>
+			<img src="/huh/cat-turn.svg" alt="" width="896" height="784" class="boil-always h-auto w-24 md:w-32" />
+		</div>
+		<p class="mt-4 max-w-2xl text-[1.1rem] leading-relaxed text-ink-2">
+			How Media over QUIC works, from the transport up. Every diagram runs in your browser, so poke at it.
+		</p>
+
+		<div class="mt-8 flex flex-wrap items-start justify-between gap-4">
+			<nav aria-label="Sections">
+				<ol class="flex flex-col gap-2">
+					{
+						sections.map((s, i) => (
+							<li>
+								<a href={`#${s.id}`} class="group flex flex-wrap items-center gap-x-3 gap-y-1">
+									<span class="label w-5">{String(i + 1).padStart(2, "0")}</span>
+									<span class="font-medium text-ink transition-colors group-hover:text-accent-ink">{s.title}</span>
+									{s.badges.map((b) => <Badge kind={b.kind}>{b.text}</Badge>)}
+								</a>
+							</li>
+						))
+					}
+				</ol>
+			</nav>
+			<MotionToggle />
+		</div>
+	</header>
+
+	<Section {...quic}>
+		<p>
+			HTTP/2 multiplexes many requests over one TCP connection, but TCP is a single ordered byte stream. When a packet
+			is lost, everything behind it waits for the retransmit, even data for unrelated requests. That's head-of-line
+			blocking.
+		</p>
+		<p>
+			QUIC (<a class="green-link" href="https://datatracker.ietf.org/doc/html/rfc9000">RFC 9000</a>), the transport
+			under HTTP/3 and WebTransport, gives each stream its own ordering. A lost packet only holds back the stream it
+			carried, and the rest keep flowing. Drop a packet and compare.
+		</p>
+		<Transport slot="figure" client:visible />
+	</Section>
+
+	<Section {...congestion}>
+		<p>
+			Every stream on a connection shares one congestion controller. Its congestion window (<code>cwnd</code>) caps
+			how many bytes can be in flight, so each round trip it sets how fast the connection can send. The diagram
+			simplifies that to a send rate. When the application writes faster, something has to wait.
+		</p>
+		<p>
+			QUIC lets the sender choose whose bytes go next. MoQ ranks streams: audio above video, the newest group above
+			older ones. Opening a stream costs no round trip, and a stream no longer worth finishing can be reset mid-flight
+			without disturbing the rest.
+		</p>
+		<p>
+			It starts a little congested, so the bottom stream is starving. Squeeze the window, rerank the streams, or reset
+			the one that's starving.
+		</p>
+		<Congestion slot="figure" client:visible />
+	</Section>
+
+	<Section {...groups}>
+		<p>
+			Video is mostly deltas. A keyframe (<code>I</code>) is a complete picture, and each delta frame (<code>P</code>)
+			encodes only what changed since the frame before it, so it's useless without every frame back to the keyframe.
+		</p>
+		<p>
+			MoQ calls a keyframe and its deltas a group, and sends each group on its own QUIC stream. Frames go out one by
+			one as the encoder produces them, in order within their group, and each group starts right where the last one
+			ended. Audio is ranked above video here, so it keeps up when video can't.
+		</p>
+		<p>
+			When the network falls behind, the newest group goes first, the old group's unsent tail is reset, and the
+			viewer skips ahead to the next keyframe instead of falling further behind. Turn skipping off to send video oldest
+			first instead, and old frames hold back new ones, as they do with RTMP, HLS, and SRT. (This simulation gives up and
+			skips ahead once it falls 10 seconds behind.)
+		</p>
+		<p class="text-[0.92rem] text-ink-3">
+			One stream per group is the single-subgroup case, which is all <code>moq-lite</code> sends (subgroup 0).
+			IETF <code>moq-transport</code> also lets a publisher split a group into several subgroups on separate streams.
+		</p>
+		<Timeline slot="figure" client:visible />
+	</Section>
+
+	<Section {...tracks}>
+		<p>
+			A broadcast is a bundle of named tracks: each video rendition, the audio, captions, and anything else your app
+			needs, like a <code>controls.json</code> track. Every track is the same sequence of groups, so a relay carries data
+			exactly like media.
+		</p>
+		<p>
+			Viewers pull. A relay forwards a track only to sessions subscribed to it, and merges duplicate subscriptions on
+			the way upstream, so a track nobody watches never leaves the publisher. A publisher that watches demand can go
+			further and leave that track's encoder idle: if nobody's on a big screen, nobody encodes 1080p.
+		</p>
+		<p>
+			To know what to ask for, a viewer first subscribes to <code>catalog.json</code>, a track
+			from <a class="green-link" href="https://doc.moq.dev/concept/hang">hang</a>, this project's media format. It lists every
+			rendition with its decoder config and updates live as tracks come and go. A second camera is its own
+			broadcast, listed under <code>contributions</code> and opened only when someone picks it.
+		</p>
+		<p>Pick a viewer or toggle tracks, and watch the uplink.</p>
+		<p class="text-[0.92rem] text-ink-3">
+			End-to-end encryption is a separate project draft, <code>moq-e2ee</code>, not part of hang or
+			IETF <code>moq-transport</code>. It swaps broadcast paths and track names for opaque ones and encrypts every payload,
+			so a relay routes ciphertext it can't read. Relays never parse payloads anyway; with E2EE they can't.
+		</p>
+		<Tracks slot="figure" client:visible />
+	</Section>
+
+	<Section {...discovery}>
+		<p>
+			Broadcasts are named by paths, like <code>room/alice</code> or <code>boat/cam-1</code>. A publisher announces its
+			path to its relay, and any session can ask for every announcement under a prefix like <code>room/</code>: what's
+			live now, then each change as it happens.
+		</p>
+		<p>
+			That's the whole discovery story. A room's roster is a prefix subscription: no room server, no polling, and no SDP
+			offer and answer. When Carol comes online, everyone watching <code>room/</code> hears about it as her announcement
+			crosses the relays, and when she leaves, the withdrawal follows the same way.
+		</p>
+		<p>
+			Sessions are bidirectional. Alice publishes <code>room/alice</code> and watches <code>room/</code> over the same
+			connection, so joining a call is one announcement plus one prefix subscription. Take people online and offline.
+		</p>
+		<p class="text-[0.92rem] text-ink-3">
+			IETF <code>moq-transport</code> calls these <code>PUBLISH_NAMESPACE</code> and <code>SUBSCRIBE_NAMESPACE</code>.
+			It doesn't say how to build a mesh of relays; the <code>cluster</code> project draft adds the hop lists that keep
+			announcements from looping. This diagram simplifies: each relay forwards only its own clients' announcements to
+			the others.
+		</p>
+		<Discovery slot="figure" client:visible />
+	</Section>
+
+	<Section {...routing}>
+		<p>
+			A call between four regions runs through relays in four regions, meshed together. Every announcement that
+			crosses the mesh lists the relays it has passed through, which catches loops, and carries a Route Cost: each
+			relay declares what sending through it costs, and every hop adds that to the total.
+		</p>
+		<p>
+			A relay subscribes along the route with the lowest total cost and only counts hops to break a tie. Here a
+			link's cost is its one-way latency in milliseconds, so US-West reaches the EU through US-East (72 ms) instead of
+			over the slower direct link (85 ms). Switch to 1 per hop, which is what you get when no relay declares a
+			cost, and routes take the direct links, slower or not.
+		</p>
+		<p>
+			A relay forwards one copy of a broadcast per link, however many subscribers sit behind it, and serves everyone
+			nearby from that copy, so the two callers in Tokyo hear each other through the Tokyo relay. A WebRTC SFU is
+			one server: every stream goes up to it and back down, Tokyo hears Tokyo by way of US-East, and the server sends
+			each listener a copy of their own.
+		</p>
+		<p>
+			A client can keep several connections open at once, to a CDN relay, a self-hosted <code>moq-relay</code>, or a
+			peer, and each broadcast takes whichever route is cheapest. Relays also keep the next-best route on hand, so
+			when a link dies, subscriptions fail over to it. Pick who's talking, then cut some links.
+		</p>
+		<p class="text-[0.92rem] text-ink-3">
+			Hop lists and Route Cost are part of <code>moq-lite</code>; the <code>cluster</code> project draft adds them to
+			IETF <code>moq-transport</code>, which doesn't say how to build a mesh. The latencies are illustrative. A
+			browser reaches a peer over WebRTC data channels, so that one path still needs the app's signaling and ICE.
+		</p>
+		<Routing slot="figure" client:visible />
+	</Section>
+
+	<Section {...timestamps}>
+		<p>
+			Group numbers are per track. A 480p rendition with 2-second groups, a 1080p rendition with 3-second groups, and
+			audio in 1-second groups are all at different group numbers at the same moment, so "group 122" means
+			nothing across tracks.
+		</p>
+		<p>
+			<code>moq-lite-07</code> puts time on the wire. Each track declares a <code>Timescale</code>, its timestamp
+			units per second, and every frame carries a <code>Timestamp</code> in those units. A subscription can then
+			start at a moment, <code>Start = Time(t)</code>, and the publisher resolves it to the group containing that
+			moment, on every track alike.
+		</p>
+		<p>
+			That makes switching renditions clean. To go from 480p to 1080p at <code>t</code>, subscribe to 1080p
+			at <code>Time(t)</code>: it starts from the keyframe of the group containing <code>t</code>, so the player can
+			decode up to <code>t</code> and show 1080p from exactly that frame, with no jump forward or back. <code>Start</code>
+			is only a floor, though: the subscription's <code>Subscriber Max Age</code> has to reach back to that group, and
+			the publisher has to still hold it, or delivery starts at a later group. Drag the anchor.
+		</p>
+		<p class="text-[0.92rem] text-ink-3">
+			With end-to-end encryption (<code>moq-e2ee</code>, a separate project draft), payloads are ciphertext and
+			names are opaque, but timestamps are transport fields outside the payload, so relays still
+			resolve <code>Time</code> anchors. They aren't authenticated. The <code>moq-timestamp</code> draft carries the
+			same <code>Timescale</code> and <code>Timestamp</code> for IETF <code>moq-transport</code>.
+		</p>
+		<Timestamps slot="figure" client:visible />
+	</Section>
+
+	<Section {...maxAge}>
+		<p>
+			Viewers of one broadcast want different things. Someone on a call would rather skip ahead than fall behind,
+			someone on the couch can buffer a few seconds, and a recorder wants every frame it can get. Each says so with
+			its own <code>Subscriber Max Age</code>: how far an old group may fall behind before it's dropped.
+		</p>
+		<p>
+			The newest group is never dropped. Once a newer one arrives, an old group expires when either of two clocks
+			reaches the budget: its timestamp age, how far its media trails the newest frame at that hop, or its arrival
+			age, how long ago its successor arrived there. Timestamps keep a late burst honest, since catching up never
+			resets the clock. Arrival age covers timestamps that stall, like frames trickling over a link slower than
+			real time.
+		</p>
+		<p>
+			The relay merges its viewers into one upstream subscription that asks for the widest budget, so the publisher
+			uploads each group once and the relay serves every viewer on its own budget. No budget can recover what the
+			publisher already threw away, though: its <code>Publisher Max Age</code> caps how long it keeps old groups,
+			whatever anyone asks for.
+		</p>
+		<p>
+			Trigger congestion: the operator skips, the couch viewer catches up late, and the recorder backfills whatever
+			the publisher kept. Each skipped group says which clock expired it.
+		</p>
+		<MaxAge slot="figure" client:visible />
+	</Section>
+
+	<section id="why" class="scroll-mt-20 border-t border-line">
+		<div class="mx-auto max-w-4xl px-5 py-14 md:px-8 md:py-18">
+			<h2 class="display text-[1.9rem] md:text-[2.3rem]"><a href="#why" class="hover:text-accent-ink">Why switch</a></h2>
+			<ul class="mt-6 grid gap-4 text-[1.02rem] leading-relaxed text-ink-2 md:grid-cols-3 [&_code]:font-mono [&_code]:text-ink">
+				<li class="card p-5">
+					<h3 class="mb-2 font-semibold text-ink">No STUN, TURN, or SDP</h3>
+					A client dials a relay by URL over QUIC or WebTransport, and QUIC keeps the connection when the network
+					changes. Only a browser's peer-to-peer path still uses WebRTC signaling and ICE, which the app provides.
+				</li>
+				<li class="card p-5">
+					<h3 class="mb-2 font-semibold text-ink">One protocol</h3>
+					The same broadcasts serve ingest, calls, and fan-out to millions, instead of RTMP or SRT in, WebRTC for
+					calls, and HLS out.
+				</li>
+				<li class="card p-5">
+					<h3 class="mb-2 font-semibold text-ink">One piece at a time</h3>
+					Publish from <a class="green-link" href="https://doc.moq.dev/bin/obs">OBS</a> or FFmpeg,
+					serve <a class="green-link" href="https://doc.moq.dev/bin/hls">HLS and DASH</a> to players that can't speak MoQ, and
+					bridge WebRTC with <a class="green-link" href="https://doc.moq.dev/bin/rtc">WHIP and WHEP</a>.
+				</li>
+			</ul>
+			<div class="mt-8 flex flex-wrap gap-3">
+				<a href="/demo" class="btn-green">Demos <span aria-hidden="true">→</span></a>
+				<a href="/voice" class="btn-line">Voice</a>
+				<a href="/boy" class="btn-line">moq-boy</a>
+				<a href="/carla" class="btn-line">CARLA</a>
+				<a href="https://doc.moq.dev" class="btn-line">Docs</a>
+			</div>
+		</div>
+	</section>
+
+	<Cat />
+</Layout>
