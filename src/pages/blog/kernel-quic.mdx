@@ -1,0 +1,101 @@
+---
+layout: "@/layouts/global.astro"
+title: "TODO: QUIC in the Linux kernel"
+author: kixelated
+description: "TODO: Linux is getting an in-kernel QUIC stack. Is it any good for real-time media?"
+cover: "/blog/quic-powers/vegeta.svg"
+date: 2026-12-02
+---
+
+import Author from "@/components/author.astro";
+
+# TODO: Title
+
+{/* SKELETON: headings are the outline, bullets are notes and facts to write from. Delete the bullets as you go.
+    Sources: lxin/quic a944c26 (2026-12-02), the v19 net-next series, and the moq bench/kernel-quic harness. Re-check before publishing.
+    TODO: cover art (this borrows the quic-powers cover). */}
+
+## Hook
+- News: Xin Long's (Red Hat) in-kernel QUIC applied to net-next on 2026-11-30, aimed at Linux 7.5 (merge window late Dec, release ~end of Feb)
+- 19 revisions, first RFC March 2024
+- The question: does MoQ want it? Gut feeling: fine for bulk transfer and maybe faster, not good enough for real-time. Then test the gut feeling.
+
+## What Actually Landed
+- `IPPROTO_QUIC` socket: TCP-like calls (bind/connect/listen/accept), with streams chosen per `sendmsg` through a `quic_stream_info` cmsg
+- TLS handshake stays in userspace (libquic + GnuTLS, or tlshd for kernel users), like kTLS
+- The motivating users are SMB (Samba) and NFS, then HTTP/3 (curl branch, httpd-portable)
+- Gotcha worth calling out: net-next only has part 1, "infrastructure and core subcomponents" (~8.6k lines)
+  - Frames, inqueue/outqueue, packet processing, and sendmsg/recvmsg are left for a later series
+  - In part 1, listen/getname are stubs returning `-EOPNOTSUPP`
+  - So 7.5 probably can't move a byte yet; the working stack is the out-of-tree module ([lxin/quic](https://github.com/lxin/quic), ~20k lines, builds on 6.1+)
+  - TODO: verify against the v19 cover letter / net-next tree before publishing
+- EXPERIMENTAL Kconfig, default n, so distros won't ship it soon
+
+## Why Put QUIC in the Kernel?
+- Their argument: kernel consumers (SMB/NFS), a familiar socket API, ALPN routing to processes, future NIC crypto offload
+- Counterpoint: QUIC lives in userspace on purpose. Each app ships its own congestion control and features and doesn't wait on kernel upgrades.
+- The kernel ossifies again, and RFC 9000 is the easy part; extensions are where the action is
+
+## Their Own Benchmarks
+- Their table, 100G NIC, iperf fork:
+  - MTU 1500, 64KB messages: QUIC ~3.8 vs kTLS ~8.0 Gbps
+  - With encryption off: QUIC ~6.9 vs plain TCP 16.2 Gbps
+- Their stated causes: no GSO, an extra copy on TX, header protection crypto, longer headers
+- They show no comparison against userspace QUIC ([LWN](https://lwn.net/Articles/1034269/) noticed this too)
+- So "kernel = faster" isn't a given; tuned userspace QUIC with GSO/GRO is a real contender
+
+## The Real-Time Checklist
+- Stream priority: none. One FIFO `stream_list` per connection, in sendmsg order (`outqueue.c`)
+  - MoQ needs "newest group first"; FIFO means old frames block new ones
+- Retransmissions are queued ahead of new data, so lost old data jumps the line
+- Congestion control: Reno and Cubic only. No BBR, and nothing delay-based (GCC, SCReAM).
+  - Has pacing (hrtimer) and ECN reaction
+- No RESET_STREAM_AT, no ACK_FREQUENCY, no multipath
+- DATAGRAM (RFC 9221) supported
+- The only escape hatch is resetting stale streams yourself (`QUIC_SOCKOPT_STREAM_RESET`), and data already in the outqueue still drains FIFO
+- Sendmsg/recvmsg are a single queue per socket, so the app can't choose which stream to read next
+- Contrast with kuic (our quinn-proto fork): per-stream priority scheduling, BBR3/Cubic/GCC/SCReAMv2, RESET_STREAM_AT, ACK frequency, io_uring driver (moq-uring)
+
+## Benchmarks
+- Setup: VM, two network namespaces, netem/tbf impairment, both stacks on the same path
+- Bulk throughput and CPU per byte (count softirq time, since kernel QUIC's work doesn't show up as process CPU)
+- Real-time: synthetic 30fps video, a new stream per group, bottleneck drop, then recovery
+  - Frame latency p50/p99, % of frames on time, time to recover
+- Isolate scheduler vs congestion control: also run kuic with Cubic
+- Give kernel QUIC its best shot: the variant where the app resets stale groups
+- Caveat: a VM on veth isn't a 100G NIC; only the relative results mean anything
+- Harness: moq `bench/kernel-quic` (`just bench-kernel-quic`, [moq#10356](https://github.com/moq-dev/moq/pull/10356)), lxin/quic pinned at a944c26 on kernel 7.3.5
+- First numbers (one run each, loaded host). TODO: rerun on a quiet host with repetitions before publishing.
+  - Bulk, MTU 1500: kernel 0.09–0.15 Gbit/s vs kuic 2.9–3.6 Gbit/s; CPU per GB 80–100 vs 4–5 CPU-s
+    - lxin's own perf_test agrees (87–529 Mbit/s across runs), so it isn't the harness
+  - Bulk, MTU 9000: kernel 0.4–0.5 vs kuic 1.1–1.4 Gbit/s (TODO: kuic slower at 9000 than at 1500? check)
+  - Media, same Cubic on both: kernel FIFO ≈ kuic with equal priorities (fairness check)
+    - 2 Mbit/s phase: every config fails, because media is 2x the link and there's no bitrate adaptation
+    - Recovery (after the link comes back), with stale groups reset:
+      - kernel: p50 757 ms, 19% of frames ≤150 ms
+      - kuic newest-first: p50 67 ms, 64% ≤150 ms
+      - kuic + BBR3: p50 28 ms, 87% ≤150 ms
+    - Kernel resets also deliver fewer frames overall (66% vs 78%): reset data stays queued until the RESET_STREAM is acked, so bandwidth goes to stale data
+  - Kernel reset detail: queued frames are purged only after the RESET_STREAM is acknowledged (`frame.c`), a full RTT plus queueing later
+  - TODO: charts (latency CDF per config, recovery timeline)
+  - Other gotchas we hit:
+    - TODO: libquic handshake finding, only after it's disclosed to the maintainer and fixed
+    - Without PLPMTUD, kernel QUIC uses the route MTU, like TCP
+    - ENOSPC from sendmsg means "blocked on flow control"
+
+## Verdict
+- TODO: fill in after the quiet-host rerun
+- Likely shape: good for SMB/NFS/bulk; not ready for real-time media without a priority API
+- Where it could go: a priority sockopt in [draft-lxin-quic-socket-apis](https://datatracker.ietf.org/doc/html/draft-lxin-quic-socket-apis), pluggable CC like TCP's `tcp_congestion_ops` (could BBR be shared?), GSO
+- Offer: we'd contribute or test? (TODO: decide tone)
+
+{/* Links to cite:
+    - https://github.com/lxin/quic
+    - https://lwn.net/Articles/1029851/
+    - https://lwn.net/Articles/1034269/
+    - https://www.phoronix.com/news/Linux-7.5-Networking-QUIC
+    - https://hwbusters.com/news/linux-7-5-is-getting-a-native-in-kernel-quic-stack-after-19-revisions/
+    - https://datatracker.ietf.org/doc/html/draft-lxin-quic-socket-apis
+    - Netdev 0x1A slides: https://netdevconf.info/0x1A/docs/netdev-0x1a-paper15-talk-slides/Netdev%200x1A%20Slides%20-%20Linux%20QUIC.pdf */}
+
+<Author />
