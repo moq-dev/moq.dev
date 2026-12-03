@@ -50,7 +50,7 @@ async function cloudflare(path: string, token: string, init: RequestInit = {}) {
 	return body;
 }
 
-type Group = { count: number; dimensions: Record<string, string | number> };
+type Group = { count: number; avg: { sampleInterval: number }; dimensions: Record<string, string | number> };
 
 async function graphql(query: string) {
 	const body = await cloudflare("/graphql", env("CLOUDFLARE_OBSERVABILITY_TOKEN"), {
@@ -80,6 +80,8 @@ const range = `datetime_geq: "${start.toISOString()}", datetime_lt: "${end.toISO
 const bots = `[${BOTS.map((bot) => `{ userAgent_like: "%${bot}%" }`).join(", ")}]`;
 
 // One adaptive-groups query per bot, by host and status, plus the paths and Markdown responses.
+// Adaptive groups are sampled, more so for older windows, so each query asks for its sample interval;
+// without it, the API also serves a coarser table that drops rare rows like `/.well-known/search`.
 const zone = complete(
 	(
 		await graphql(`{ zones(filter: { zoneTag: "${ZONE}" }) {
@@ -88,20 +90,20 @@ const zone = complete(
 			bot,
 			i,
 		) => `bot${i}: httpRequestsAdaptiveGroups(limit: ${LIMIT}, filter: { ${range}, userAgent_like: "%${bot}%" }) {
-		count dimensions { clientRequestHTTPHost edgeResponseStatus }
+		count avg { sampleInterval } dimensions { clientRequestHTTPHost edgeResponseStatus }
 	}`,
 	).join("\n")}
 	paths: httpRequestsAdaptiveGroups(limit: ${LIMIT}, filter: { ${range}, clientRequestHTTPHost: "moq.dev", clientRequestPath_in: ${JSON.stringify(PATHS)} }) {
-		count dimensions { clientRequestPath edgeResponseStatus }
+		count avg { sampleInterval } dimensions { clientRequestPath edgeResponseStatus }
 	}
 	blocked: httpRequestsAdaptiveGroups(limit: ${LIMIT}, filter: { ${range}, securityAction_neq: "unknown", OR: ${bots} }) {
-		count dimensions { clientRequestHTTPHost clientRequestPath securityAction securitySource userAgent }
+		count avg { sampleInterval } dimensions { clientRequestHTTPHost clientRequestPath securityAction securitySource userAgent }
 	}
 	search: httpRequestsAdaptiveGroups(limit: ${LIMIT}, filter: { ${range}, clientRequestPath: "/.well-known/search" }) {
-		count dimensions { clientRequestHTTPHost edgeResponseStatus userAgent }
+		count avg { sampleInterval } dimensions { clientRequestHTTPHost edgeResponseStatus userAgent }
 	}
 	markdown: httpRequestsAdaptiveGroups(limit: ${LIMIT}, filter: { ${range}, clientRequestHTTPHost: "moq.dev", edgeResponseContentTypeName: "md" }) {
-		count
+		count avg { sampleInterval }
 	}
 } }`)
 	).zones[0],
@@ -110,8 +112,21 @@ const zone = complete(
 const sum = (groups: Group[], keep: (g: Group) => boolean = () => true) =>
 	groups.filter(keep).reduce((n, g) => n + g.count, 0);
 const fmt = (n: number) => n.toLocaleString("en-US");
+// A peer-controlled value (path, user agent) as a code span in a table cell: a `|` would split the
+// cell and a backtick would end the span.
+const code = (v: string | number) => `\`${String(v).replaceAll("`", "'").replaceAll("|", "\\|")}\``;
 
+const sampled = Math.max(
+	1,
+	...Object.values(zone).flatMap((groups) => (groups as Group[]).map((g) => g.avg.sampleInterval)),
+);
 const out: string[] = [`# Agent traffic, ${day(start)} to ${day(end)} (UTC, end exclusive)`, ""];
+if (sampled > 1.5) {
+	out.push(
+		`Sampled at up to 1 in ${Math.round(sampled)} requests: counts are estimates and rare events can be missing.`,
+		"",
+	);
+}
 
 out.push("## Requests per bot", "");
 out.push(`| Bot | Zone | ${HOSTS.join(" | ")} |`, `| --- | ---: | ${HOSTS.map(() => "---:").join(" | ")} |`);
@@ -144,7 +159,7 @@ if (blocked.length) {
 	for (const { count, dimensions: d } of blocked.sort((a, b) => b.count - a.count)) {
 		const bot = BOTS.find((b) => String(d.userAgent).includes(b));
 		out.push(
-			`| ${d.clientRequestHTTPHost} | \`${d.clientRequestPath}\` | ${d.securityAction} | ${d.securitySource} | ${bot} | ${fmt(count)} |`,
+			`| ${d.clientRequestHTTPHost} | ${code(d.clientRequestPath)} | ${d.securityAction} | ${d.securitySource} | ${bot} | ${fmt(count)} |`,
 		);
 	}
 } else {
@@ -168,14 +183,13 @@ const search: Group[] = zone.search;
 if (search.length) {
 	out.push("| Host | Status | User agent | Requests |", "| --- | ---: | --- | ---: |");
 	for (const { count, dimensions: d } of search.sort((a, b) => b.count - a.count)) {
-		out.push(
-			`| ${d.clientRequestHTTPHost} | ${d.edgeResponseStatus} | \`${String(d.userAgent).replaceAll("|", "\\|")}\` | ${fmt(count)} |`,
-		);
+		out.push(`| ${d.clientRequestHTTPHost} | ${d.edgeResponseStatus} | ${code(d.userAgent)} | ${fmt(count)} |`);
 	}
 } else {
 	out.push("None.");
 }
 
+// Cloudflare names `text/markdown` "md", as doc.moq.dev's Markdown responses show.
 const markdown: Group[] = zone.markdown;
 out.push("", `Markdown (\`text/markdown\`) responses: ${fmt(sum(markdown))}`);
 
@@ -194,12 +208,13 @@ for (const { sum, dimensions } of account.workersInvocationsAdaptive) {
 	out.push(`| ${dimensions.date} | ${fmt(sum.requests)} |`);
 }
 
-// An unset flag reads back as an empty list.
-const hints = (await cloudflare(`/zones/${ZONE}/flags/products/cache/changes`, env("CLOUDFLARE_ADMIN_TOKEN"))).result;
-let crawlerHints: boolean;
-if (Array.isArray(hints) && hints.length === 0) crawlerHints = false;
-else if (typeof hints?.crawlhints_enabled === "boolean") crawlerHints = hints.crawlhints_enabled;
-else throw new Error(`unexpected Crawler Hints flag: ${JSON.stringify(hints)}`);
+// The zone's cache flags read back as a list of `{ feature, value }` entries; an unset flag has none.
+const flags = (await cloudflare(`/zones/${ZONE}/flags/products/cache/changes`, env("CLOUDFLARE_ADMIN_TOKEN"))).result;
+if (!Array.isArray(flags)) throw new Error(`unexpected cache flags: ${JSON.stringify(flags)}`);
+const hints = flags.filter((f) => f?.feature === "crawlhints_enabled");
+if (hints.length > 1 || hints.some((f) => typeof f.value !== "boolean"))
+	throw new Error(`unexpected Crawler Hints flag: ${JSON.stringify(hints)}`);
+const crawlerHints: boolean = hints[0]?.value ?? false;
 out.push("", `Crawler Hints: ${crawlerHints ? "on" : "off"}`);
 
 console.log(out.join("\n"));

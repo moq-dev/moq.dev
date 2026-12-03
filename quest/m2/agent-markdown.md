@@ -25,6 +25,11 @@ Decided 2026-11-28 (maintainer, `/quest-plan`):
   a traffic spike above the cap fails page loads until the daily reset. The
   maintainer accepted that risk.
 
+Correction 2026-12-03 ([agent traffic](/quest/m2/agent-traffic.md)): the
+account is already on Workers Paid. Its Workers served 1.2 to 1.5 million
+requests a day in late November 2026, far above Free's 100k account-wide cap,
+so the cap and its risk don't apply.
+
 Recommendations:
 
 - Convert the built HTML in `dist/` to Markdown after `astro build`, rather
