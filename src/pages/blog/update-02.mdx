@@ -34,7 +34,8 @@ import Author from "@/components/author.astro";
 sup nerds.
 I've been vibe slopping and it's time to make a stable release.
 
-**This is huge turning point for this project.**
+**This is huge turning point for this project.** (foreshadowing)
+
 Here be why.
 
 
@@ -53,6 +54,8 @@ But, ugh it's so annoying.
 All applications MoQ have to implement it themselves, and all relays see is a lousy `Group ID` in unknown units.
 
 So fuck it, **timestamps part of the transport layer now**.
+
+(time meme)
 
 ---
 
@@ -73,27 +76,17 @@ So fuck it, **timestamps part of the transport layer now**.
     (reset with OLD, or name them in SUBSCRIBE_OLD). */}
 
 **TERMS AND REGULATIONS**:
-- Timestamps **MUST** increase each frame.
+- Timestamps **MUST NOT** go backwards. Use CTS for b-frames.
 - Groups **MUST NOT** have overlapping timestamps.
 - Groups **MAY** have gaps between timestamp though.
-- If you want B-frames (boo), include a CTS in the payload.
-
-{/* Claude: first bullet is wrong as written. Within a group timestamps MUST NOT decrease (ties are allowed, that's why
-    moq-timestamp has TIMESTAMP_TIE); across groups ordering is strict. Gaps are allowed but get declared with
-    SUBSCRIBE_SKIP, which is a nice tie-in to the Subscriptions section. B-frames: correct, hang's `cts` container does it. */}
+- Only applications **MAY** decide how timestamps are synced.
 
 ---
 
 Omg it's such a breath of fresh air.
 
-**This is compatible with moq-transport and older moq-lite versions**.
+**This is compatible with moq-transport relays**.
 The hack is to smuggle the timestamp into the Group ID + Object ID.
-
-{/* Claude: only half right. The Group ID + Object ID trick is [draft-lcurley-moq-timestamp](https://github.com/moq-dev/moq/blob/main/drafts/draft-lcurley-moq-timestamp.md)
-    (timestamp = Group ID + Object ID - TIMESTAMP_TIE), and moq-net uses it only on moq-transport draft-23. Drafts 18/20/22
-    keep ordinal Object IDs plus the TIMESCALE parameter. Older moq-lite (05/06) carries the group start as the group
-    sequence and drops per-frame timestamps on receipt. Suggest: "compatible with moq-transport via a draft extension;
-    older moq-lite gets group starts only". Worth linking the draft. */}
 
 Provided they actually implement the full spec.
 Which nobody does but it's the spirit that counts.
@@ -103,20 +96,17 @@ Which nobody does but it's the spirit that counts.
 It's finally time to own the QUIC stack.
 Thanks to [`quinn`](https://github.com/quinn-rs/quinn) and [`noq`](https://github.com/n0-computer/noq) for all of the good memories.
 
-{/* Claude: kuic is a hard fork of quinn-proto at quinn 7616e6b2 (moq#4879), not of noq. It carries BBR fixes, classic
-    ECN, and the `quic::web` module from moq-dev/noq, so thanking both is fair. BBR3 itself came from quinn#2481. */}
-
 QUIC is a great, general purpose transport but it needs some tweaks to **git gud at real-time**.
 Most implementations focus on the TCP/HTTP use-case but we need to go the other direction, and **focus on parity with WebRTC**.
 
 We don't need to fork QUIC or even extend it; we just need the implementation to be more smart.
 
 **Some [kuic](https://github.com/moq-dev/moq/tree/main/rs/kuic) features**:
-- BBR3 is default and has been **tweaked for realtime**.
+- BBR3 is default and has been **optimized for realtime**.
 - **Crypto is ~1.4x faster** thanks to [rind](/blog/rind).
 - **Idle connections are cheap**: 93 KB instead of 187 KB.
-- **Supports multiple cores** via socket sharding.
-- Optional [probing](https://github.com/moq-dev/moq/pull/6635) to **test higher bitrates** (when application limited).
+- Optionally supports **multiple CPU cores** via socket sharding.
+- [Bitrate probing](https://github.com/moq-dev/moq/pull/6635) to **increase bitrates** for real-time media.
 - Pluggable **congestion controller support** via [kongest](https://github.com/moq-dev/moq/tree/main/rs/kongest)
 - A **friendly new API** that exposes ACKs (offsets), flow control (lease), etc.
 - Deleted unused code/features so **it simpler**.
@@ -142,114 +132,38 @@ We don't need to fork QUIC or even extend it; we just need the implementation to
 We did implement a few extensions common in the QUIC ecosystem.
 They won't work for browsers yet, but native-to-native should get better:
 
-- **Ack timings** ([draft-ietf-quic-receive-ts](https://datatracker.ietf.org/doc/draft-ietf-quic-receive-ts/)) needed for [SCReAM](https://datatracker.ietf.org/doc/draft-ietf-ccwg-rfc8298bis-screamv2/) / [GCC](https://datatracker.ietf.org/doc/draft-ietf-rmcat-gcc/) experiments.
-- **Immediate ACK** ([draft-ietf-quic-ack-frequency](https://datatracker.ietf.org/doc/draft-ietf-quic-ack-frequency/)) for faster responses.
-- **RELIABLE_RESET_AT** ([draft-ietf-quic-reliable-stream-reset](https://datatracker.ietf.org/doc/draft-ietf-quic-reliable-stream-reset/)) so we can avoid losing headers.
+- [draft-ietf-quic-receive-ts](https://datatracker.ietf.org/doc/draft-ietf-quic-receive-ts/) needed for [SCReAM](https://datatracker.ietf.org/doc/draft-ietf-ccwg-rfc8298bis-screamv2/) / [GCC](https://datatracker.ietf.org/doc/draft-ietf-rmcat-gcc/) experiments.
+- [draft-ietf-quic-ack-frequency](https://datatracker.ietf.org/doc/draft-ietf-quic-ack-frequency/) for faster acknowledgements.
+- [draft-ietf-quic-reliable-stream-reset](https://datatracker.ietf.org/doc/draft-ietf-quic-reliable-stream-reset/) so we can avoid losing headers.
+- [RFC 10069](https://www.rfc-editor.org/rfc/rfc10069.html) so we can use multiple network interfaces simultaniously.
 
-{/* Claude: the frame is called RESET_STREAM_AT in the draft (kuic: send::Stream::reset_at), not RELIABLE_RESET_AT.
-    All three are on main (receive-ts in moq#7334). ACK frequency is draft-14 using draft-07's codepoints. */}
-
-We be working on multi-path extension support too.
-So KUIC can **active-active** over multiple interfaces.
-[On a boat](/blog/on-a-boat) could transparently utilize wifi, cellular, and starlink **at the same time**.
-
-{/* Claude: multipath is in progress: [quest/m3/quic-multipath](https://github.com/moq-dev/moq/blob/main/quest/m3/quic-multipath/README.md),
-    open PRs moq#9897 and moq#10465. Link the quest if you want to show it's real. */}
-
-And we'll implement a FEC extension just for experiments.
-Maybe it'll be better and I eat my shoe ([FEC](/blog/forward-error-correction), [datagrams](/blog/never-use-datagrams)), who knows.
-
-{/* Claude: heads up, there's no FEC quest on main anymore: moq#10010 dropped quest/m4/quic-fec.md. An unmerged experiment
-    measured 1.0-1.9% overhead on connections that never used FEC (kuic README, rule 3). Either re-plan it or soften to "maybe". */}
-
-## Subscriptions, Reworked
-MoQ at its core is a pub/sub transport.
-**Publishers pub, and subscribers sub**.
-
-Crucially, multiple downstream subscribers **NEED** to get combined into a single upstream subscriber.
-**This shit must scale**.
-`SUBSCRIBE` is important to get right.
-
-And the way `moq-transport` does `SUBSCRIBE` is wrong.
-For examples:
-- All subscriptions start at the *next* frame.
-- Subscriptions silently drop groups/frames.
-- `DELIVERY_TIMEOUT` is per frame, not per group.
-- A bunch of other nonsense. ex. `Track Alias`.
-
-{/* Claude: these will get nitpicked by the IETF crowd, so cite the moq-transport draft sections. Precisely: the
-    Largest Object filter starts after the largest object, and anything earlier needs a (joining) FETCH;
-    DELIVERY_TIMEOUT applies per object/stream. */}
-
-I know we're deep in the weeds talking about a specification that only a handful of people has actually read.
-And claude.
-Just try me bro.
-
-`moq-lite-07` overhauls the `SUBSCRIBE` method. It can do amazing things like:
-- **GO BACK IN TIME**. (rip `FETCH`)
-- **TELL YOU WHEN FRAMES WERE DROPPED**.
-- **EXPIRE AT GROUP BOUNDARIES**.
-- **NONE OF THE OTHER NONSENSE**.
-
-{/* Claude: "WHEN GROUPS WERE DROPPED": the drop messages name group spans, not frames. Other headline features you could
-    add here: a subscription is a set of ranges, each with its own priority and order (moq#9719); metadata-only
-    subscriptions (moq#9733); and FETCH's `.fetch()` API survives as a bounded SUBSCRIBE (moq#9687), which matters because
-    update-01 bragged about `.fetch()`. */}
-
-Crucially, each subscriber now knows EXACTLY what is still on the wire.
-It gets told:
-- `SUBSCRIBE_OK` says the starting timestamp is X
-- `FRAME` says the timestamp is Y
-- `SUBSCRIBE_DROP` says X-Y was dropped.
-- Okay, the player skips ahead and starts playing at Y.
-
-{/* Claude: lite-07 has no SUBSCRIBE_OK. Each range is answered by SUBSCRIBE_START (Range Start + Largest). FRAME
-    carries a Timestamp Delta (frame 0 none; the group header has the start). Undelivered groups are named as a
-    half-open span [Group Start, Group End) by one of three messages (moq#10138):
-    - SUBSCRIBE_DROP: this subscription won't deliver them
-    - SUBSCRIBE_SKIP: the publisher never produced them (permanent, relays cache it)
-    - SUBSCRIBE_OLD: too stale for the range's Max Age
-    GROUP_END gives a group's end. The 3-way split is arguably the best part of the story: the player and the relay both
-    know *why* something is missing, so neither waits or re-fetches. */}
-
-Meanwhile in `moq-transport` there's no drop notification, so the player sits there like an idiot waiting for an arbitrary amount of time.
-**Even worse**, the *relay* doesn't know either so it has to do a `FETCH` upstream to fill in its cache.
-
-
-**tl;dr** `SUBSCRIBE`/`FETCH` in `moq-transport` involves a whole boatload of timers, guesswork, and complexity.
-`moq-lite-07` fixes it baybee.
-
+That's right, [on a boat](/blog/on-a-boat) can transparently utilize wifi, cellular, and starlink **at the same time** now.
 
 
 ## lite-07
-Wayyyy back when I wrote the first moq-transport draft, and the first few versions.
-I've been quite vocal ([fork](/blog/transfork), [onion](/blog/moq-onion)) about the `moq-transport` so I have my own `moq-lite` fork instead.
+Wayyyy back when I wrote the first `moq-transport` draft, and the first few versions.
+I've been [quite vocal](/blog/transfork) about the problems with `moq-transport` so I have my own `moq-lite` protocol instead.
 
-**Fun Fact**: Relay to relay communication is out of scope for `moq-transport` and explicitly not support.
-That's like saying `nginx` is out of scope for HTTP; it's baffling.
+**Fun Fact**: Relay to relay communication is out of scope for `moq-transport`.
+That's like saying `nginx` is not a supported HTTP use-case; **it's baffling**.
 
-{/* Claude: probably overstated as worded. moq-transport chains relays fine; what it lacks is the metadata to forward
-    announcements across a mesh (our draft-lcurley-moq-cluster says exactly that, and moq-net implements that extension
-    over moq-transport too, rs/moq-net/src/ietf/cluster.rs). Quote the moqt text if it really says "out of scope",
-    otherwise say "relay discovery/routing isn't specified". */}
+Anyway, without getting into the weeds, `moq-lite-07` fixes a LOT of the correctness issues with `moq-transport`:
+- Most **race conditions have been eliminated**, or formally proven (via TLA+)
+- Gaps are explicitly transmitted so there's no guess work or timers; **everything is deterministic**.
+- Broadcasters reusing the same name can use different cache keys: **resume vs restart**.
+- It's a tenth of the size of the `moq-transport` specification. **it smol**
+- etc.
 
-`moq-lite-07` has a few features:
-- 
+And of course, there's a whole gossip based routing mechanism built into `moq-lite` that has no equivalent in `moq-transport`.
+Let's not pretend, **this is a fork not a subet**.
 
-{/* Claude: candidates for this list, each already explained elsewhere so one line apiece:
-    - timestamps on the wire (moq-timestamp for moq-transport)
-    - SUBSCRIBE is a set of ranges with time/position/oldest/live anchors; FETCH gone
-    - SUBSCRIBE_DROP / SKIP / OLD
-    - metadata subscriptions (SUBSCRIBE with Meta = 1) and track discovery (TRACKS)
-    - Identity + Epoch on announcements (seamless migration)
-    - route layer: ROUTE, ROUTE_END, DEAD, DRAIN (punt details to the mesh post)
-    - datagram tracks keyed by timestamp (moq#9965)
-    - in-band auth token renewal, bandwidth PROBE
-    Also say which moq-transport drafts moq-net speaks: 18, 20, 22, plus 23 opt-in (14-17, 19, 21 dropped).
-    Status: the wire still negotiates as moq-lite-07-wip; lite07-finalize renames it before the cut. */}
+That being said, [moq.dev](https://moq.dev) clients will **always be compatible with moq-transport CDNs**. 
+It's a hard requirement.
+Even if it's in their best interest to add `moq-lite` support.
+
 
 ## 0.22
-Everything be 0.22.
+Everything MoQ be 0.22.
 
 - `hang` 0.21.25 -> 0.22
 - `moq-net` 0.3.24 -> 0.22
@@ -258,27 +172,16 @@ Everything be 0.22.
 - `libmoq` 0.6.28 -> 0.22 
 - etc
 
-{/* Claude: versions checked against release today. Not quite everything: version.json exempts `kio`, `kio-macros`,
-    `kuic`, `kuic-sock`, `kongest`, `qmux`, `@moq/qmux`, and Dart's `moq`. kuic/kuic-sock/kongest first publish at 0.1.0,
-    and qmux jumps to 0.8 / @moq/qmux 0.4 to clear web-transport's lines. Maybe "everything MoQ is 0.22". */}
-
 No more independent versioning and the confusion it causes.
-Rust, JS, Python, Go, Swift, Kotlin, C, C++ are all 0.22.
+Rust, JS, Python, Go, Swift, Kotlin, C, C++: **all 0.22**.
 
 And of course we do semver in this bitch.
 
-{/* Claude: good spot for the release cadence: cuts on demand, each cycle runs additive -> API breaks -> wire changes,
-    and Nightly reverts a break that lands in the additive phase (RELEASE.md). That's the promise behind "semver". */}
-
 ## Seamless Migration
-`moq-lite-07` supports multiple connections.
-You can connect to a [CDN](https://moq.pro), a self-hosted relay, local P2P clients, a toaster, etc.
-The built-in gossip protocol will discover/proxy subscriptions across the shortest path.
+`moq-net` supports multiple connections!
 
-{/* Claude: "local P2P clients" no longer exists: peer-to-peer and the STUN responder were removed (moq#8771). What exists
-    is mDNS LAN discovery: relays and moq-cli processes on a LAN find each other and form a cluster
-    (`--cluster-lan`, rs/moq-tokio/src/mdns.rs). Browsers get no P2P. The "gossip protocol" is the lite-07 route
-    layer, [draft-lcurley-moq-cluster](https://github.com/moq-dev/moq/blob/main/drafts/draft-lcurley-moq-cluster.md). */}
+You can connect to a [good CDN](https://moq.pro), a [mediocre CDN](https://www.cloudflare.com/), a self-hosted relay, local P2P clients, a toaster, etc.
+The built-in `moq-lite-07` gossip protocol will discover the shortest path and proxy subscriptions between nodes.
 
 I'll explain how that works in a dedicated blog post, don't worry.
 
@@ -288,51 +191,25 @@ But what's really cool is that `moq-net` will automatically migrate subscription
 - we need to reconnect (ex. GOAWAY)
 - we upgrade protocols (ex. TCP -> QUIC)
 
-{/* Claude: all four hold on lite-07, with fixes:
-    - "P2P established": P2P is gone, use "a LAN relay shows up" or "a cheaper route appears".
-    - "TCP -> QUIC": it's the WebSocket fallback probing QUIC and moving over via the GOAWAY handover.
-    - GOAWAY: lite-07 only; on lite-05/06 tracks end with the old session.
-    - It only splices across claims with the same Identity, resuming at the next missing frame.
-    - Caveat: the JS viewer isn't seamless when its only session dies (js/watch/verify/Failover.tla: it reads CONNECTING). */}
-
 And does this at frame boundaries so your application won't notice a thing.
 **ABSOLUTE MAGIC**.
 And a bitch to code; we have [TLA+ models](https://github.com/moq-dev/moq/tree/main/rs/moq-net/verify) just to verify it works.
 
-Unfortunately, this is `moq-lite` exclusive because of a `moq-transport` "bug".
-If a publisher reannounces `demo/bbb.hang`, there's no way to know if:
-1. The process/encoder crashed or
-2. The QUIC connection crashed.
-
-The difference is subtle, but 1 is not byte identical and **must not be stitched**.
-With no way of telling the difference, we can't do seamless migration.
-
-The `moq-lite` fix is to attach an `Identity` and `Epoch` to every announcement. 
-It lets us know if two publishers are the same and if not, which one is newer.
-ez.
-
-{/* Claude: precisely, ANNOUNCE_START carries Identity, Minted, and Epoch; ANNOUNCE_UPDATE carries only Epoch.
-    Identity + Minted identify the stream. "every announcement" is close enough for a blog. Identity is capped at
-    256 bytes (moq#9720). */}
+Unfortunately, this is `moq-lite` exclusive.
+For `moq-transport` your application gets an explicit END+START announcement and must resubscribe.
 
 ## Auth
-Boring.
+**AUTH TOKENS CAN NOW BE ADDED/REMOVED/REFRESHED INLINE**.
 
-- Auth tokens can be refreshed inline.
-- Plug in your own auth server instead of using `moq-token`.
-- **BREAKING** No more wildcard grants; back to prefixes. (sorry)
+and
 
-{/* Claude:
-    - Inline refresh is lite-07 only; older relays refuse a token on a live session. Docs:
-      https://doc.moq.dev/bin/relay/auth (In-band renewal). Clients also sign a fresh token at each dial (moq#9515).
-    - `moq-token` was renamed `moq-auth` before 0.1 shipped (moq#3684), so "instead of moq-token" reads stale.
-      The mechanism is the relay's `--auth-url` HTTP contract (`moq auth serve` is the reference server), or
-      `relay.admissions()` when embedding the relay. Check whether --auth-url already shipped on release.
-    - Wildcards: this IS a break for released users. release's moq-auth 0.2 uses moq-pattern (`*`, `lit*lit`, `**`);
-      main reads `foo/**` and `**` as prefixes and refuses any other wildcard, so `live/*` or `cam-*` grants break
-      (moq#9251). Worth saying `**` still works.
-    - Missing and arguably not boring: clustered relays authenticate each other with mTLS (moq#8301), relays enforce
-      bitrate caps from the token, including gateway ingest (moq#10041). */}
+**YOU CAN USE YOUR OWN AUTH SCHEME INSTEAD OF `moq-token`**.
+
+Okay auth is pretty boring.
+Unfortunately there was one casually from the last release.
+
+It turns out that wildcards are **really hard to support** when you're doing dynamic meshes.
+Prefixes be easier.
 
 ## Media
 The M.
