@@ -15,6 +15,7 @@ codeTheme.tokenColors?.push({ scope: "entity.name.tag", settings: { foreground: 
 // sitemap.xml or llms.txt lists them. Launching one moves its file into src/pages and deletes its entry here.
 const UNRELEASED: Record<string, string> = {
 	"/huh": "./src/unreleased/huh.astro", // launched by /quest/m2/huh/routing-and-timestamps.md
+	"/blog/verified-garbage": "./src/unreleased/verified-garbage/index.astro", // the rind correctness post, a draft
 };
 
 // Astro hands its config no mode, so read the CLI's own `--mode` flag.

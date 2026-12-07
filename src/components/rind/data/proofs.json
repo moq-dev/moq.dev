@@ -1,0 +1,451 @@
+{
+	"source": {
+		"rind": "4e00a023291c52311f938d1cadf92a01e5c78567",
+		"files": ["proofs/", "benchmarks/verified.toml"],
+		"generated": "2026-12-07"
+	},
+	"days": [
+		{
+			"date": "2026-11-04",
+			"rind": "20bdcc33aa12",
+			"lean": 6577,
+			"vendored": 0,
+			"hol": 0,
+			"theorems": 235,
+			"verified": {
+				"full": 11,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-05",
+			"rind": "0ad76c618538",
+			"lean": 17341,
+			"vendored": 0,
+			"hol": 0,
+			"theorems": 697,
+			"verified": {
+				"full": 17,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-06",
+			"rind": "c2b76e9c85ce",
+			"lean": 17439,
+			"vendored": 0,
+			"hol": 0,
+			"theorems": 694,
+			"verified": {
+				"full": 17,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-07",
+			"rind": "0da59970806b",
+			"lean": 20383,
+			"vendored": 0,
+			"hol": 0,
+			"theorems": 796,
+			"verified": {
+				"full": 17,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-08",
+			"rind": "b295b3195322",
+			"lean": 20383,
+			"vendored": 0,
+			"hol": 0,
+			"theorems": 796,
+			"verified": {
+				"full": 17,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-09",
+			"rind": "115030d591f0",
+			"lean": 20383,
+			"vendored": 0,
+			"hol": 0,
+			"theorems": 796,
+			"verified": {
+				"full": 17,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-10",
+			"rind": "5a10403666a7",
+			"lean": 21315,
+			"vendored": 0,
+			"hol": 1128,
+			"theorems": 832,
+			"verified": {
+				"full": 20,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-11",
+			"rind": "62b17d67241f",
+			"lean": 22102,
+			"vendored": 0,
+			"hol": 1738,
+			"theorems": 844,
+			"verified": {
+				"full": 20,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-12",
+			"rind": "c333c59ef7f5",
+			"lean": 44205,
+			"vendored": 0,
+			"hol": 5077,
+			"theorems": 1797,
+			"verified": {
+				"full": 29,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-13",
+			"rind": "95257876eac5",
+			"lean": 46371,
+			"vendored": 0,
+			"hol": 8288,
+			"theorems": 1891,
+			"verified": {
+				"full": 29,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-14",
+			"rind": "9d29c1e89213",
+			"lean": 54540,
+			"vendored": 0,
+			"hol": 10567,
+			"theorems": 2264,
+			"verified": {
+				"full": 30,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-15",
+			"rind": "517118288dde",
+			"lean": 60570,
+			"vendored": 0,
+			"hol": 13893,
+			"theorems": 2449,
+			"verified": {
+				"full": 36,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-16",
+			"rind": "d0e8e97f1240",
+			"lean": 60918,
+			"vendored": 0,
+			"hol": 17500,
+			"theorems": 2478,
+			"verified": {
+				"full": 39,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-17",
+			"rind": "fdeaebc2a0a4",
+			"lean": 62320,
+			"vendored": 9045,
+			"hol": 19322,
+			"theorems": 2478,
+			"verified": {
+				"full": 39,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-18",
+			"rind": "96404e2f9a22",
+			"lean": 67081,
+			"vendored": 10953,
+			"hol": 22039,
+			"theorems": 2624,
+			"verified": {
+				"full": 40,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-19",
+			"rind": "a1e3758f45f9",
+			"lean": 75116,
+			"vendored": 13850,
+			"hol": 22039,
+			"theorems": 3026,
+			"verified": {
+				"full": 43,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-20",
+			"rind": "5430e8b6c600",
+			"lean": 77124,
+			"vendored": 13960,
+			"hol": 21418,
+			"theorems": 3093,
+			"verified": {
+				"full": 44,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-21",
+			"rind": "fb05ada35396",
+			"lean": 78423,
+			"vendored": 13960,
+			"hol": 21418,
+			"theorems": 3141,
+			"verified": {
+				"full": 44,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-22",
+			"rind": "8a5977adb9c3",
+			"lean": 78447,
+			"vendored": 13960,
+			"hol": 21418,
+			"theorems": 3141,
+			"verified": {
+				"full": 44,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-23",
+			"rind": "1072fa4f7eb4",
+			"lean": 78447,
+			"vendored": 13960,
+			"hol": 21418,
+			"theorems": 3141,
+			"verified": {
+				"full": 44,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-24",
+			"rind": "bb9e02d4f08c",
+			"lean": 79734,
+			"vendored": 13960,
+			"hol": 24408,
+			"theorems": 3209,
+			"verified": {
+				"full": 44,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-25",
+			"rind": "eba4c466cd21",
+			"lean": 82040,
+			"vendored": 13960,
+			"hol": 23357,
+			"theorems": 3290,
+			"verified": {
+				"full": 44,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-26",
+			"rind": "f372b41ee1f6",
+			"lean": 101885,
+			"vendored": 14739,
+			"hol": 35209,
+			"theorems": 4266,
+			"verified": {
+				"full": 54,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-27",
+			"rind": "813a39ae88b5",
+			"lean": 138394,
+			"vendored": 27544,
+			"hol": 56546,
+			"theorems": 5626,
+			"verified": {
+				"full": 62,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-28",
+			"rind": "9e93bfea0be8",
+			"lean": 138394,
+			"vendored": 27544,
+			"hol": 56546,
+			"theorems": 5626,
+			"verified": {
+				"full": 62,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-29",
+			"rind": "4c2308310b18",
+			"lean": 140044,
+			"vendored": 27544,
+			"hol": 57086,
+			"theorems": 5679,
+			"verified": {
+				"full": 63,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-11-30",
+			"rind": "ae5fceb36d90",
+			"lean": 148602,
+			"vendored": 27544,
+			"hol": 59122,
+			"theorems": 5925,
+			"verified": {
+				"full": 68,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-12-01",
+			"rind": "75df10c4178a",
+			"lean": 153397,
+			"vendored": 27544,
+			"hol": 59122,
+			"theorems": 6056,
+			"verified": {
+				"full": 80,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-12-02",
+			"rind": "cd9bc969bc66",
+			"lean": 155428,
+			"vendored": 28229,
+			"hol": 68357,
+			"theorems": 6128,
+			"verified": {
+				"full": 81,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-12-03",
+			"rind": "bdefedda9ecd",
+			"lean": 173858,
+			"vendored": 28231,
+			"hol": 73376,
+			"theorems": 7035,
+			"verified": {
+				"full": 81,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-12-04",
+			"rind": "31d85abc52b5",
+			"lean": 203730,
+			"vendored": 32550,
+			"hol": 82937,
+			"theorems": 8543,
+			"verified": {
+				"full": 92,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-12-05",
+			"rind": "0e3bbfbff178",
+			"lean": 229196,
+			"vendored": 32550,
+			"hol": 83773,
+			"theorems": 9383,
+			"verified": {
+				"full": 116,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-12-06",
+			"rind": "8cea8464e9bb",
+			"lean": 260498,
+			"vendored": 38129,
+			"hol": 87551,
+			"theorems": 10651,
+			"verified": {
+				"full": 152,
+				"assumed": 0,
+				"partial": 0
+			}
+		},
+		{
+			"date": "2026-12-07",
+			"rind": "4e00a023291c",
+			"lean": 264154,
+			"vendored": 43420,
+			"hol": 90845,
+			"theorems": 10886,
+			"verified": {
+				"full": 108,
+				"assumed": 56,
+				"partial": 7
+			}
+		}
+	]
+}

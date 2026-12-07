@@ -4,6 +4,8 @@
 //   bun tools/rind/refresh.ts build <rind>                benchmarks/data/*.json build_cost
 //   bun tools/rind/refresh.ts libraries <rind>            benchmarks/data/*.json times + verified.toml + admin/bench-report
 //   bun tools/rind/refresh.ts runtimes <out> <out>/*.tsv  runtimes.sh's rounds
+//   bun tools/rind/refresh.ts grades <rind>               benchmarks/report.json's per-host proof grades
+//   bun tools/rind/refresh.ts proofs <rind>               proofs/ and verified.toml, every day of git history
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -310,10 +312,185 @@ function runtimes(out: string, files: string[]) {
 	});
 }
 
+// The verified post's hosts: report.json's, named by CPU. ovh-sea is ovh-iad's twin and mini (Apple M5 Pro)
+// grades the same as kixtop, so both are left out to fit the grid in the post's column.
+const GRADE_HOSTS: Record<string, string> = {
+	nixos: "Zen 3",
+	fedora: "Zen 5",
+	desktop: "Arrow Lake",
+	"ovh-iad": "Haswell",
+	kixtop: "Apple M4",
+};
+
+// The grade grid's rows, matched against report operations without their size. Every operation rind
+// is timed on must match one, so a new algorithm fails the refresh rather than vanishing.
+const FAMILIES: { section: string; name: string; pattern: RegExp }[] = [
+	{ section: "Symmetric", name: "AES-GCM", pattern: /^aes(128|256)-gcm/ },
+	{ section: "Symmetric", name: "ChaCha20-Poly1305", pattern: /^x?chacha20poly1305$/ },
+	{ section: "Symmetric", name: "QUIC header protection", pattern: /^quic-header-protection\// },
+	{ section: "Hashes", name: "SHA-2", pattern: /^sha(256|512)$/ },
+	{ section: "Hashes", name: "SHA-3", pattern: /^sha3-/ },
+	{ section: "Hashes", name: "HMAC, HKDF", pattern: /^(hmac|hkdf)-/ },
+	{ section: "Hashes", name: "Argon2id", pattern: /^argon2id-/ },
+	{ section: "Public key", name: "X25519", pattern: /^x25519-/ },
+	{ section: "Public key", name: "Ed25519", pattern: /^ed25519-/ },
+	{ section: "Public key", name: "P-256", pattern: /^p256-/ },
+	{ section: "Public key", name: "P-384", pattern: /^p384-/ },
+	{ section: "Public key", name: "P-521", pattern: /^p521-/ },
+	{ section: "Public key", name: "RSA", pattern: /^rsa\d+-/ },
+	{ section: "Post-quantum", name: "ML-KEM", pattern: /^mlkem\d+-/ },
+	{ section: "Post-quantum", name: "ML-DSA", pattern: /^mldsa\d+-/ },
+	{ section: "Post-quantum", name: "SLH-DSA", pattern: /^slhdsa-/ },
+	{ section: "Post-quantum", name: "X-Wing", pattern: /^xwing-/ },
+	{ section: "Protocols", name: "HPKE", pattern: /^hpke-/ },
+	{ section: "Protocols", name: "Blind RSA", pattern: /^blind-rsa\d+-/ },
+	{ section: "Protocols", name: "OPRF, VOPRF", pattern: /^v?oprf-/ },
+	{ section: "Protocols", name: "VRF", pattern: /^vrf-/ },
+	{ section: "Protocols", name: "SPAKE2+", pattern: /^spake2plus-/ },
+];
+// Composite rows (whole TLS handshakes) and the DIT-per-call variants repeat other rows' code.
+const SKIPPED = /^(rustls-|dit-per-call\/)/;
+const SIZE = /\/\d+(\.\d+)?[KM]?B$/;
+const GRADES = ["unproven", "partial", "assumed", "full"] as const;
+type Grade = (typeof GRADES)[number];
+const weaker = (a: Grade, b: Grade) => (GRADES.indexOf(a) <= GRADES.indexOf(b) ? a : b);
+
+// Per host and operation, rind's grade from report.json: ✓ full, ? assumed, ◐ partial, or unproven.
+// An operation timed at several sizes takes its weakest.
+function grades(rind: string) {
+	const report = read(join(rind, "benchmarks/report.json")) as {
+		verified: { status: Grade }[];
+		hosts: {
+			name: string;
+			cpu: string;
+			arch: string;
+			date: string;
+			commit: string;
+			grid: Record<string, Record<string, number | string>>;
+		}[];
+	};
+	const hosts = Object.keys(GRADE_HOSTS).map((name) => {
+		const host = report.hosts.find((h) => h.name === name);
+		if (!host) throw new Error(`report.json lacks host ${name}`);
+		return host;
+	});
+
+	const ops = new Map<string, Map<string, Grade>>(); // op -> host -> grade
+	for (const h of hosts)
+		for (const [id, libs] of Object.entries(h.grid)) {
+			const mark = libs.rind;
+			if (SKIPPED.test(id) || mark === undefined || mark === "untimed") continue;
+			const op = id.replace(SIZE, "");
+			const grade: Grade = mark === "unproven" ? "unproven" : report.verified[mark as number].status;
+			const byHost = ops.get(op) ?? new Map<string, Grade>();
+			byHost.set(h.name, weaker(byHost.get(h.name) ?? "full", grade));
+			ops.set(op, byHost);
+		}
+
+	const families = FAMILIES.map((f) => ({ ...f, ops: [] as string[] }));
+	for (const op of [...ops.keys()].sort()) {
+		const family = families.find((f) => f.pattern.test(op));
+		if (!family) throw new Error(`no FAMILIES row matches ${op}`);
+		family.ops.push(op);
+	}
+	const empty = families.filter((f) => f.ops.length === 0);
+	if (empty.length) throw new Error(`FAMILIES rows match nothing: ${empty.map((f) => f.name).join(", ")}`);
+
+	write("grades.json", {
+		source: { rind: commit(rind), file: "benchmarks/report.json", generated: today() },
+		hosts: hosts.map((h) => ({
+			name: GRADE_HOSTS[h.name],
+			cpu: h.cpu,
+			arch: h.arch,
+			// The grid is re-rendered from verified.toml at the rind commit; only the timings are this old.
+			measured: h.date,
+		})),
+		families: families.map((f) => ({
+			section: f.section,
+			name: f.name,
+			ops: f.ops.map((op) => ({
+				id: op,
+				// A host that didn't time the op leaves it out, as `null`.
+				grades: hosts.map((h) => ops.get(op)?.get(h.name) ?? null),
+			})),
+		})),
+	});
+}
+
+// rind's proofs, per day since the first: lines of Lean it wrote, of Lean it vendored (pyca/verified-garbage's
+// and BAIF's dalek proofs, which it re-checks), and of HOL Light; Lean theorems; and verified.toml's
+// rind entries by status, counted as distinct operation and architecture pairs.
+function proofs(rind: string) {
+	const git = (...args: string[]) =>
+		execFileSync("git", ["-C", rind, ...args], { encoding: "utf8", maxBuffer: 1 << 28 }).trim();
+	const lines = (rev: string, ...paths: string[]) => {
+		let out = "";
+		try {
+			out = git("grep", "-c", "", rev, "--", ...paths);
+		} catch {
+			return 0; // git grep exits 1 when no file matches
+		}
+		return out.split("\n").reduce((n, l) => n + Number(l.slice(l.lastIndexOf(":") + 1)), 0);
+	};
+	const theorems = (rev: string) => {
+		try {
+			return git("grep", "-hE", "^\\s*(private\\s+)?(theorem|lemma) ", rev, "--", "proofs/**.lean").split("\n").length;
+		} catch {
+			return 0;
+		}
+	};
+	const VENDORED = ["proofs/verified-garbage/VerifiedGarbage/**.lean", "proofs/curve25519-dalek/**.lean"];
+	const OWN = ["proofs/**.lean", ...VENDORED.map((p) => `:(exclude)${p}`)];
+
+	const first = git("log", "--reverse", "--format=%as", "--", "proofs/").split("\n")[0];
+	const last = git("log", "-1", "--format=%as", "HEAD");
+	const days = [];
+	for (let d = new Date(`${first}T00:00:00Z`); d.toISOString().slice(0, 10) <= last; d.setUTCDate(d.getUTCDate() + 1)) {
+		const date = d.toISOString().slice(0, 10);
+		const rev = git("rev-list", "-1", `--before=${date}T23:59:59Z`, "HEAD");
+		const counts = { full: 0, assumed: 0, partial: 0 };
+		let toml = "";
+		try {
+			toml = git("show", `${rev}:benchmarks/verified.toml`);
+		} catch {}
+		if (toml) {
+			const seen = { full: new Set<string>(), assumed: new Set<string>(), partial: new Set<string>() };
+			const entries =
+				(
+					Bun.TOML.parse(toml) as {
+						verified?: { library: string; status?: Grade; arch?: string; operations: string[] }[];
+					}
+				).verified ?? [];
+			for (const e of entries) {
+				if (e.library !== "rind") continue;
+				const status = (e.status ?? "full") as keyof typeof seen;
+				for (const op of e.operations) seen[status].add(`${op} ${e.arch ?? "all"}`);
+			}
+			for (const k of Object.keys(seen) as (keyof typeof seen)[]) counts[k] = seen[k].size;
+		}
+		days.push({
+			date,
+			rind: rev.slice(0, 12),
+			lean: lines(rev, ...OWN),
+			vendored: lines(rev, ...VENDORED),
+			hol: lines(rev, "proofs/hol-light/**.ml"),
+			theorems: theorems(rev),
+			verified: counts,
+		});
+		console.log(date, JSON.stringify(days[days.length - 1]));
+	}
+	write("proofs.json", {
+		source: { rind: commit(rind), files: ["proofs/", "benchmarks/verified.toml"], generated: today() },
+		days,
+	});
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === "build" && args.length === 1) build(args[0]);
 else if (cmd === "libraries" && args.length === 1) libraries(args[0]);
 else if (cmd === "runtimes" && args.length >= 2) runtimes(args[0], args.slice(1));
+else if (cmd === "grades" && args.length === 1) grades(args[0]);
+else if (cmd === "proofs" && args.length === 1) proofs(args[0]);
 else {
 	console.error("usage: see the top of tools/rind/refresh.ts");
 	process.exit(1);

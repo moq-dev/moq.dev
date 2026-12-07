@@ -1,0 +1,249 @@
+---
+layout: "@/layouts/global.astro"
+title: "Verified Garbage"
+author: kixelated
+description: "I vibe slopped some cryptography. Then I made the slop prove itself correct."
+cover: "/blog/rind/cover.svg"
+date: 2026-12-07
+---
+
+import Proofs, { Checkmarks } from "@/components/rind/proofs";
+import Grades from "@/components/rind/grades";
+import Trust from "@/components/rind/trust";
+import Author from "@/components/author.astro";
+
+{/* DRAFT. Every paragraph is placeholder prose for kixelated to rewrite; the facts are checked against
+    kixel-ai/rind main at 4e00a023 (2026-12-07). The page is unreleased: only `just dev` and staging serve it.
+    To publish: rerun `bun tools/rind/refresh.ts grades|proofs <rind>`, recheck every number below against the
+    charts, move post.mdx to src/pages/blog/verified-garbage.mdx, delete this directory, and drop its UNRELEASED entry in astro.config.ts.
+    rind's quest/m4/correctness-announcement.md waits on this post: it also wants rind.kixel.ai announced with it,
+    and lists proofs that should land first (external Lean kernels, a concrete rfcx25519, tested Core.lean). */}
+
+# Verified Garbage
+Last month I [vibe slopped some cryptography](/blog/rind).
+The post was 90% benchmarks.
+**WOW FAST** three times in a row, then one hand-wavy section about Lean.
+
+The obvious question nobody could stop asking: **ok but does it work?**
+
+Fair.
+"Claude wrote my AES-GCM" is not a sentence that should make anyone feel safe.
+So I spent the last month making the slop **prove itself correct**.
+Not tests, not "looks good to me", but math, checked by a machine.
+
+This post is about how that works, and why you can trust the output without trusting the author.
+Because the author is a language model and I don't trust it either.
+
+## I lied (a little)
+The launch post said AES-GCM was "faster AND formally verified".
+That was true on some CPUs.
+Specifically the ones that **aren't** the fastest.
+
+AMD Zen 3 and later, and Intel since Ice Lake, have VAES: AES instructions that do several blocks at once.
+rind runs a different, faster code path on those CPUs, and nothing proved that path.
+Claude knew this; it was in ALGORITHMS.md.
+I just didn't read it, because I don't read anything any more.
+
+That's [fixed now](https://github.com/kixel-ai/rind/pull/1525): the VAES kernels and the dispatch that picks them are proven too.
+I only had to wait a month and not write anything.
+
+{/* TODO(kixelated): grades.json was generated at 4e00a023, before kixel-ai/rind#1525 merged, so the chart still
+    shows AES-GCM unproven on Zen 3, Zen 5, and Arrow Lake. Rerun `bun tools/rind/refresh.ts grades <rind>` once
+    rind's report.json re-renders with it, and check those squares turned green before keeping the line above. */}
+
+<figure>
+	<Grades client:visible />
+	<figcaption>TODO: caption.</figcaption>
+</figure>
+
+So rule number one for this post: **every claim comes from a machine**.
+The chart above is generated from rind's own benchmark report, which grades every operation by the code each CPU actually runs.
+If a square is green, a proof covers it. If not, it doesn't.
+
+## What does "verified" even mean?
+A ✓ in rind means: **for every possible input**, the function returns exactly what the spec says.
+Not "for the test vectors". Not "for the inputs the fuzzer tried". Every input.
+
+And it's the **whole** operation, not just the hot loop:
+the cipher and its mode, the hash and its padding, the scalar multiplication and the point encoding, the key parsing (yes, DER).
+Lots of libraries prove a core routine and call it a day.
+That's a ◐ here.
+
+What a ✓ does **not** cover (yet):
+- **Randomness.** A signature is proven correct for whatever random bytes it drew. Whether those bytes were random is the OS's problem.
+- **Constant time.** Some of the assembly has proofs of secret independence; most of the Rust relies on testing (see below).
+- **Memory safety and panics.** Separate checks, below.
+
+## We graded ourselves harder
+On December 6th, I decided a ✓ was too generous.
+Some proofs rested on an assumption that no proof discharged.
+So now there are three marks:
+
+- **✓** fully proven, no open hypothesis.
+- **?** proven, but resting on an assumption it states. Like: "this rejection-sampling loop finishes", which is true with overwhelming probability, but not for every conceivable input, so it can't be proven for every input.
+- **◐** partly proven. Like: the RSA math is proven, but the code that re-encodes the key isn't yet.
+
+The next day, dozens of green checkmarks turned yellow.
+
+<figure>
+	<Checkmarks client:visible />
+	<figcaption>TODO: caption. The step on the last day is rind downgrading itself.</figcaption>
+</figure>
+
+{/* TODO(kixelated): the "?" story is the most honest thing in here. ML-KEM and ML-DSA are "?" because FIPS 203/204's
+    rejection sampling loops have no bound; aarch64 SHA-512 on CPUs without the SHA-512 instructions is "?"
+    because NSym's proof needs 8-byte aligned input (kixel-ai/rind#1559). Pick one example and run with it. */}
+
+## Lean, for people who don't do math
+I didn't know what Lean was a month ago either.
+
+[Lean](https://lean-lang.org) is a programming language where **a proof is a program**.
+You write a theorem, which is a claim, and a proof, which is a program that convinces Lean's kernel the claim holds.
+The kernel is small and paranoid. It checks every single step.
+If the proof is wrong, it doesn't compile. There is no "LGTM".
+
+Here's the shape of every theorem in rind (trimmed for the blog):
+
+```lean
+theorem curve25519_x25519_spec (res scalar point : Array U64 4) :
+    curve25519_x25519 res scalar point ⦃ r =>
+      wordsNat r = rfcx25519 (wordsNat scalar) (wordsNat point) ⦄
+```
+
+Read it as: for **any** scalar and point, the code returns `r`, and `r` is X25519 as RFC 7748 defines it.
+That's it. That's the whole contract.
+
+{/* TODO(kixelated): the snippet is simplified from proofs/Rind/X86_64/S2nBignum.lean. Before publishing, check
+    whether rind/quest/m2/confidence/concrete-rfcx25519.md has landed: today `rfcx25519` is an opaque constant
+    and the IFMA path states it against verified-garbage's own spec, so don't claim more than the snippet. */}
+
+But wait, the code is Rust and assembly, not Lean.
+How does Lean know what the Rust does?
+
+- **Rust:** [Charon](https://github.com/AeneasVerif/charon) and [Aeneas](https://github.com/AeneasVerif/aeneas) translate rind's Rust into Lean, mechanically. The theorems are about that translation, not about a hand-written model of what we hoped the code did.
+- **Assembly:** Lean (and [HOL Light](https://hol-light.github.io/), for some older proofs) has a model of what each x86 and ARM instruction does. The proofs are about the machine code itself, byte for byte.
+- **Other people's proofs:** where somebody already proved a routine (AWS's [s2n-bignum](https://github.com/awslabs/s2n-bignum), [HACL\*/Vale](https://github.com/hacl-star/hacl-star)), rind imports their theorem and proves the glue around it.
+
+## Why you can trust the slop
+Here's the trick. **It doesn't matter who wrote the proof.**
+
+A proof is checked, not trusted.
+Claude could write the most deranged 10,000-line proof imaginable, and if Lean's kernel accepts it, the theorem holds.
+The slop can be as sloppy as it wants. The kernel doesn't care about vibes.
+
+What you **do** have to trust is much smaller:
+
+<figure>
+	<Trust />
+	<figcaption>TODO: caption.</figcaption>
+</figure>
+
+The important part is the right column.
+You don't need to read 300k lines of Lean.
+You need to believe the **spec** says what FIPS 197 says, and that the checker is sound.
+The specs are short, they're transliterated from the standards, and rind runs them against the published test vectors to catch a typo.
+
+And then a bunch of paranoia so the proofs can't drift from what ships:
+- `admin/prove bytes` checks the release build contains **the exact bytes** each proof is about. A compiler or assembler surprise fails the build.
+- Every instruction model is cosimulated against real CPUs (and Intel SDE and qemu for the ones I don't own).
+- `Axioms.lean` pins exactly what each theorem rests on. If an agent sneaks in a new assumption, the build fails.
+- `admin/ledger` fails on any `sorry` (Lean's "trust me bro").
+
+{/* TODO(kixelated): rind/quest/m2/confidence/external-lean-kernels.md re-checks every proof with independent kernels
+    (nanoda_bin, con-ron). If it lands first, it's a great line: "and two other kernels, written by other people,
+    agree". */}
+
+## Proof go brrr
+The fun part: Claude is **really good** at this.
+Like, suspiciously good.
+
+<figure>
+	<Proofs client:visible />
+	<figcaption>TODO: caption.</figcaption>
+</figure>
+
+On launch day there were about 20k lines of Lean.
+A month later there are over 300k lines of Lean and 90k lines of HOL Light, nearly 11k theorems, all checked.
+
+Proofs used to be the thing you did after a crypto library existed for a decade, with a team of PhDs and a grant.
+Now it's a `/goal` and a usage reset.
+
+{/* TODO(kixelated): a cost line would land well here, like the launch post's receipt. No tally exists yet for the
+    proof work; ask for one if you want a number. */}
+
+## Standing on the shoulders of slop
+rind isn't the only one doing this.
+[pyca/verified-garbage](https://github.com/pyca/verified-garbage) is "an experimental cryptography library, implemented entirely by LLMs", every primitive verified in Lean.
+Yes, I stole the name for this post. It's too good.
+
+rind copies its fastest assembly, but doesn't take its word for it: rind vendors verified-garbage's proofs and **re-checks them itself**.
+Trust nobody, including other people's slop.
+
+Credit where due: [s2n-bignum](https://github.com/awslabs/s2n-bignum), [HACL\*](https://github.com/hacl-star/hacl-star), [aws-lc-verification](https://github.com/awslabs/aws-lc-verification), [mlkem-native](https://github.com/pq-code-package/mlkem-native), the Beneficial AI Foundation's curve25519-dalek proofs, and the Aeneas folks.
+Actual humans did the hard part of making any of this possible.
+
+## Proofs aren't enough
+Proofs cover what the code computes.
+They don't cover **how long it takes** (timing leaks) or **what it touches** (memory).
+And half the grid is still unproven.
+So every primitive also has to pass every other check, and CI fails if one is missing:
+
+- **Test vectors:** Wycheproof, NIST CAVP and ACVP, RFC vectors, and aws-lc's and BoringSSL's own, on every CPU tier.
+- **Differential fuzzing:** every primitive fuzzed against aws-lc-rs and an independent implementation, plus hostile peers through the rustls adapter.
+- **Constant time:** taint tracking with ctgrind, symbolic checks with BINSEC, a static scan for secret-dependent division, and statistical timing on real hardware.
+- **Zeroing:** tests that every byte of every secret is wiped.
+- **Memory safety:** guard pages around every assembly call, Miri, ASan, and an ABI checker.
+- **Every CPU:** Intel SDE runs every x86 path from 2004's Prescott to Diamond Rapids; qemu runs armv7, s390x, RISC-V, PowerPC, and friends.
+- **Testing the tests:** mutation testing, so a test that passes no matter what gets caught.
+
+{/* TODO(kixelated): source is kixel-ai/rind TESTING.md's Primitives table; recheck the list before publishing. */}
+
+## Meanwhile, the news
+While I was writing this, the internet briefly decided cryptography was over.
+
+- **Nov 30:** Anthropic published [four papers](https://github.com/anthropics/formal-math/tree/main/lattices) with a quantum algorithm against structured lattices, the math under ML-KEM and ML-DSA. An unreleased Claude found it. It's asymptotic and nowhere near practical at the standardized parameter sizes. And it ships with a **Lean 4 formalization**: 132 main theorems, machine-checked.
+- **Dec 2:** the NSA [told everyone to move to post-quantum immediately](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/), citing undisclosed findings from AI companies.
+- Filippo [read the advisory](https://words.filippo.io/nsa-advisory/) as "256-bit elliptic curves (P-256 and Curve25519/X25519/Ed25519) are likely broken or significantly weaker than we thought", while "ML-DSA and ML-KEM are doing fine". That's his reading; nothing about the findings is public.
+
+So: AI found the attack and proved it in Lean.
+AI writes the defense and proves it in Lean.
+Lean is the referee and doesn't care who's winning.
+
+{/* TODO(kixelated): verify every claim in this section right before publishing; it's a week old and moving fast.
+    Sources: anthropics/formal-math lattices README, the NSA release (PP-26-4956), words.filippo.io/nsa-advisory. */}
+
+This changes what matters for MoQ.
+Chrome and rustls already negotiate **X25519MLKEM768** by default: a hybrid, so it's safe as long as either half holds.
+{/* TODO(kixelated): confirm the defaults for the browsers and rustls version MoQ ships with. */}
+If the X25519 half is weaker than we thought, ML-KEM is the half doing the work.
+So a bug in ML-KEM is no longer a "defense in depth" bug. It's **the** bug.
+
+And ML-KEM is exactly where rind's grid is yellow.
+The fast paths are proven against FIPS 203, but every one of them assumes the rejection sampler finishes, and ML-KEM-768 encapsulation on x86_64 isn't proven at all.
+That's the next thing Claude works on.
+
+{/* TODO(kixelated): this section and "What's left" assume the ML-KEM-first priority; rewrite if you pick another. */}
+
+## What's left
+The honest list, straight from the grid:
+- ML-KEM-768 encapsulation on x86_64, and rind's glue around verified-garbage's ML-KEM routines (AVX-512, aarch64 with SHA-3). See above.
+- ML-KEM and ML-DSA: proven, but "?" until a proof covers the rejection sampling loops.
+- ML-DSA's streaming `Signer` and `Verifier`.
+- ChaCha20-Poly1305 on x86 without AVX-512 IFMA.
+- RSA signing, P-521, SLH-DSA, HPKE, SPAKE2+, Argon2id: nothing yet.
+- X-Wing: no grade yet, though it's only ML-KEM-768 plus X25519, so it can be proven exactly as far as ML-KEM-768 is.
+- The cold tiers: old x86 without AES-NI, aarch64 without the crypto extension, most of armv7.
+
+There are about 60 quests in [the backlog](https://github.com/kixel-ai/rind/tree/main/quest) to close these.
+The live map of what's proven, per CPU, is at [rind.kixel.ai/verified](https://rind.kixel.ai/verified).
+
+{/* TODO(kixelated): the ask. Last time it was tokens. Reviewers who know Lean or HOL Light, or cryptographers who
+    want to poke at the specs, would help more than tokens here. */}
+
+## FIN
+**Real talk**: TODO.
+
+{/* TODO(kixelated): the closer. The launch post ended on "programming is dead". The flip side might be: if a
+    machine checks the work, it doesn't matter who wrote it. */}
+
+<Author />

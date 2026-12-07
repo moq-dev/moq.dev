@@ -18,6 +18,19 @@ bun tools/rind/refresh.ts libraries <rind>   # libraries.json: every library's t
 `libraries` charts the four hosts in `refresh.ts`'s `HOSTS`, Apple M4 included, timing rind on Mac with DIT held across each batch.
 `libraries` reads end-to-end proofs from `verified.toml`. Partial proofs, where a proven routine does the core math under unproven glue, live in `refresh.ts`'s `PARTIAL`, by architecture; recheck them against each library's source for each architecture when a locked version changes.
 
+## Verified post
+
+The draft at `src/unreleased/verified-garbage/` charts rind's proofs.
+Refresh both from a full (not shallow) rind clone of main, after its `benchmarks/report.json` re-renders:
+
+```bash
+bun tools/rind/refresh.ts grades <rind>   # grades.json: report.json's per-host grade of every operation
+bun tools/rind/refresh.ts proofs <rind>   # proofs.json: proofs/ line counts and verified.toml marks, per day of history
+```
+
+`grades` fails on an operation no `FAMILIES` row in `refresh.ts` matches, so a new algorithm gets a row rather than vanishing.
+`proofs` walks every day since the first proof, so it takes a few minutes.
+
 ## Runtimes
 
 Release-build Bun twice from the same commit, without and with rind (the prototype branch), on an idle host.
