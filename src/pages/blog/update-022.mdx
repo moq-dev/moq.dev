@@ -9,22 +9,6 @@ date: 2026-12-02
 
 import Author from "@/components/author.astro";
 
-{/* Claude: review comments are `Claude:` blocks like this one; grep and delete them as you go.
-    Round 3, checked against the shipped 0.22.0 (tags moq-net-v0.3.24..moq-net-v0.22.0, cut 2026-12-06) and
-    origin/release's CHANGELOG/MIGRATE files. The per-crate CHANGELOGs for 0.22.0 are nearly empty (the cut moved the
-    real notes into each package's MIGRATE.md and doc/setup/upgrade.md), so the Changelog at the bottom is built from
-    the 871 feat + 117 perf commits in that range instead.
-    - Front matter: `description` is TODO, `date` is 2026-12-02 but 0.22.0 shipped 2026-12-06 (set it to the publish
-      date), and `cover` is an SVG that main's `scripts/check-og.ts` rejects. The new title works; the H1 is still "0.22".
-    - Facts that changed since the last round, worth using:
-      - moq-lite-07 is final and the default now, no longer `-wip` (moq#10595). That's a strong line for the lite-07 section.
-      - moq-transport drafts 14-17, 19, and 21 were dropped; 0.22 speaks drafts 18, 20, 22 (and 23 opt-in).
-      - 0.22.1 / 0.22.2 patches already shipped (2026-12-07/08), so "semver in this bitch" is already being exercised.
-    - Still unmentioned and worth a line each: bitrate caps in auth grants (see Auth), WebSocket fallback that upgrades
-      to QUIC (moq#4180, moq#8330), zero-downtime relay restarts (moq#8596), Android MediaCodec (moq#9908), the C++
-      package + OBS plugin (moq#4079), new npm packages (@moq/obs, @moq/clock; @moq/video and @moq/stats went private). All are in the
-      Changelog below, so it's fine to leave them there. */}
-
 # 0.22
 
 sup nerds.
@@ -32,58 +16,48 @@ I've been vibe slopping and it's time to make a stable release.
 
 **This is huge turning point for this project.** (foreshadowing)
 
-Here be why.
-
 ## lite-07
 So I created MoQ a while ago.
 I wrote the first few IETF `moq-transport` drafts.
-I used to spend my days **arguing about wire encoding**.
+I used to spend all my free time arguing about wire encoding.
 
-But ugh standards work is not for me. 
-I've been [quite vocal](/blog/transfork) about the problems with the standard and all of the politics associated.
+But ugh **standards work is not for me**. 
+Too much politics and too many debates, most of which will never be resolved.
+Especially when **AI can move WAY faster** and doesn't involve convincing career Cisco employees about how CDNs work.
 
-So I have my own `moq-lite` fork instead.
+So I focus on my own `moq-lite` fork instead.
 Of course, **we will always support the official standard**, but it's officially a downgrade.
 
 [`moq-lite-07`](https://doc.moq.dev/draft/moq-lite) fixes a LOT of the correctness issues with `moq-transport`:
-- **Everything is deterministic** and sans/io. There's no guess work or timers.
+- **Everything is deterministic**. There's no guess work or timers.
 - Subscriptions can be **seamlessly migrated/resumed** between connections.
 - There's live **track discovery** in addition to **broadcast discovery**.
 - Most **race conditions have been eliminated**, or formally proven (via [TLA+](https://github.com/moq-dev/moq/tree/main/rs/moq-net/verify))
 - It's a quarter of the size of the `moq-transport` specification. **it smol**
-- Way too much to list.
-
-{/* Claude:
-    - "a tenth" -> "a quarter": the lite-07 draft is ~12.0k words (markdown source; the cluster draft adds ~2.8k) vs
-      ~53.3k for draft-ietf-moq-transport-23 (txt, ~43k for draft-18). Even published lite-06 was 19.3k. Nowhere near 10x.
-    - Worth adding: lite-07 is final and the default as of 0.22 (moq#10595), no more `-wip`.
-    - "seamlessly migrated/resumed" holds on lite-07 only: lite-06 and moq-transport sessions lose cross-route failover
-      (upgrade guide, "Publisher identities ride the route").
-    - The datatracker still only has lite-06, so I linked doc.moq.dev/draft/moq-lite, which renders lite-07. */}
+- Ask Claude if you want a full list of differences I guess.
 
 And the part I'm **most proud about** is that there's a **gossip-based routing mechanism** built into `moq-lite`.
 A full blog post about it coming soon, [plus a teaser trailer](https://kixel.ai).
 
-**Fun Fact**: Relay to relay communication is explicitly out of scope for `moq-transport`.
+**Fun Fact**: I'm calling it `kixel-net` because relay-to-relay is **explicitly out-of-scope** for MoQ.
 That's like saying `nginx` is not a supported HTTP use-case; **it's baffling**.
 
-But the big change:
-
 ## Timestamps
+But who cares about the underlying wire; **you care about the API**.
+
 Media is no stranger to timestamps.
 Every frame contains a number.
 They start at an **arbitrary moment in time** and increase as new frames are encoded.
 Frames are **rendered based on timestamps**, not receive time\*, ensuring smooth playback.
 
-\* except for WebRTC. It likes to jitter.
+\* except for WebRTC. It likes to *jitter*.
 
-MoQ has always considered timestamps as part of the opaque payload.
-The application encodes/decodes its own timestamp.
-**Layering is important.**
+MoQ has always considered timestamps as part of the application layer.
+Your application is supposed to stamp the times, while all the relay sees is a `Group ID` without units.
+**Correct layering is important.**
 
 But, ugh it's so annoying.
 **EVERYTHING** live needs timestamps; media, sensor data, chat messages, you name it.
-So MoQ applications have to implement it themselves, and all relays see is a lousy `Group ID` in unknown units.
 
 So fuck it, **timestamps part of the transport layer now**.
 
@@ -117,21 +91,16 @@ Omg it's such a breath of fresh air.
 
 And guess what?
 **This is compatible with the IETF moq-transport draft.**
-It should work with 3rd party CDNs (ex. Cloudflare).
+It should work with 3rd party MoQ CDN.
 The [hack](https://doc.moq.dev/draft/moq-timestamp) is to smuggle the timestamp into the Group ID + Object ID.
 
 That being said, `moq-transport` has a **huge number of flaws**, especially around how it handles gaps.
 And timestamps introduce a gap for every frame!
 So expect bugs with their implementations.
 
-{/* Claude: on "should work with 3rd party CDNs (ex. Cloudflare)":
-    - 0.22 dropped moq-transport drafts 14-17, 19, and 21 and speaks 18, 20, 22 (23 opt-in). Our Cloudflare smoke lane
-      builds cloudflare/moq-rs's `draft-18-dev` head, not their production relay. If production still speaks draft 14,
-      a 0.22 client can't connect to it at all. Worth confirming their deployed draft before naming them, or say
-      "moq-transport draft 18+ CDNs".
-    - Known gap: a JS publisher (@moq/publish) still refuses moq-transport FETCH, so behind a pass-through relay a second
-      viewer's FETCH fails (quest/m3/ietf-js-fetch.md, from a user report against Cloudflare; not in 0.22).
-    - The timestamp mapping is time = Group ID + Object ID - TIMESTAMP_TIE, on drafts 18/20/22/23 (moq#10632). */}
+**No bugs in my slop**.
+Just their slop.
+
 
 ## Our Own KUIC Stack
 It's finally time to own the QUIC stack.
@@ -142,143 +111,69 @@ Most implementations focus on the TCP/HTTP use-case (bulk transfer).
 But we need to go the other direction, and **focus on latency parity with WebRTC**.
 
 **Some [kuic](https://github.com/moq-dev/moq/tree/main/rs/kuic) features**:
-- Supports **multiple CPU cores** via [socket sharding](https://github.com/moq-dev/moq/pull/5688). (seriously)
+- Supports **multiple CPU cores**. (seriously, quinn is single socket)
 - BBR3 is default and has been **optimized for realtime** (called [`KBR`](https://github.com/moq-dev/moq/tree/main/bench/cc-sim)).
 - **Crypto is ~1.4x faster** thanks to [rind](/blog/rind).
 - **Idle connections are cheap**: 93 KB instead of 187 KB (used to be 1+ MB).
-- [Bitrate probing](https://github.com/moq-dev/moq/pull/6635) to **increase bitrates** for real-time flows.
+- [Bitrate probing](https://github.com/moq-dev/moq/pull/6635) avoids getting stuck at low renditions.
 - Pluggable **congestion controller support** via [kongest](https://github.com/moq-dev/moq/tree/main/rs/kongest)
 - A **friendly new API** that exposes ACKs (offsets), flow control (lease), etc.
-- Deleted unused code/features so **it simpler**.
 
-{/* Claude:
-    - Sharding is real but opt-in and Linux-only: relay `[runtime] workers` still defaults to "shared". "Supports" is accurate.
-    - KBR = BBR3 plus an RTT step-down after a lossless capacity drop (kongest README). bench/cc-sim has a punchy stat if
-      you want one: on a 4 -> 1 Mbit/s capacity drop, KBR drains the queue in 1.7 s (p95 44 ms) vs plain BBR3's 6.3 s
-      (p95 296 ms); on app-limited live media KBR enters no ProbeRTT where noq 1.3.5's BBR3 enters 9-11.
-    - The 93 KB / 187 KB / 1+ MB provenance is in the previous round's notes (git show 65d4bc8). */}
-
-We did implement a few extensions too.
+**We did implement a few extensions too**.
 They won't work for browsers yet, but native-to-native benefit today:
 
 - [draft-ietf-quic-receive-ts](https://datatracker.ietf.org/doc/draft-ietf-quic-receive-ts/) used for [SCReAM](https://datatracker.ietf.org/doc/draft-ietf-ccwg-rfc8298bis-screamv2/) / [GCC](https://datatracker.ietf.org/doc/draft-ietf-rmcat-gcc/) experiments. (basically TWCC)
 - [draft-ietf-quic-ack-frequency](https://datatracker.ietf.org/doc/draft-ietf-quic-ack-frequency/) for faster acknowledgements.
 - [draft-ietf-quic-reliable-stream-reset](https://datatracker.ietf.org/doc/draft-ietf-quic-reliable-stream-reset/) so we can avoid dropping headers.
-- [RFC 10069](https://www.rfc-editor.org/rfc/rfc10069.html) so we can use multiple network interfaces simultaneously.
+- [RFC 10069](https://www.rfc-editor.org/rfc/rfc10069.html) so we can use multiple network interfaces simultaneously. (soon)
 
 That's right, [on a boat](/blog/on-a-boat) can transparently utilize wifi, cellular, and starlink **at the same time**.
-We still need to test it a bit more before defaulting it on tho.
+Well as soon as we merge it; a bit more testing is needed on real networks.
 
-{/* Claude: BLOCKER: multipath is not in 0.22, or on main. kuic's README says `Conn<One>`, the one-path route, "is the
-    only one today, and multipath is planned as the second"; kuic only has groundwork (RFC 10069 frames moq#10451, per-path CIDs moq#10464, per-path
-    packet protection moq#10551) and planning PRs; no multipath connection exists.
-    So the RFC 10069 bullet and the boat paragraph claim something that doesn't exist yet. Options: drop both, or move
-    them to a "coming next" line (fits the foreshadowing). The other three are real but qualify "benefit today":
-    - receive-ts is implemented but off by default (`receive_timestamps: None`), and only GCC/SCReAM (lab-only) read it.
-    - ack-frequency: kuic advertises support and honors a peer's requests; it doesn't send its own in production.
-    - reliable-stream-reset: always advertised, and used. */}
-
-
-
-## 0.22
-Everything MoQ be 0.22.
-
-- `hang` 0.21.25 -> 0.22
-- `moq-net` 0.3.24 -> 0.22
-- `moq-relay` 0.17.19 -> 0.22
-- `@moq/watch` 0.6.6 -> 0.22
-- `libmoq` 0.6.28 -> 0.22 
-- etc
-
-No more independent versioning and the confusion it causes.
-Rust, JS, Python, Go, Swift, Kotlin, C, C++: **all 0.22**.
-And of course we do semver in this bitch.
-
-The `kuic` libraries are versioned independently for now while they stabilize tho.
-
-Expect more frequent releases.
-Hopefully.
-
-{/* Claude:
-    - Fixed moq-relay's old version (the 0.22.0 changelog compares from 0.17.19). Others if you want them: moq-cli 0.14.20,
-      moq-tokio 0.19.38, moq-mux 0.10.25, @moq/net 0.4.8, @moq/publish 0.5.6, @moq/hang 0.5.4, moq-ffi 0.4.29.
-    - "all 0.22" exceptions besides kuic/kuic-sock/kongest/kio/qmux (version.json): Dart `moq` is exempt (pub.dev 0.1.1),
-      moq-archive / moq-e2ee / moq-rtsp stayed on 0.0.x (0.0.27 / 0.0.28 / 0.0.3), and obs-moq's newest tag is v0.6.28.
-    - "Expect more frequent releases" has a concrete answer to link: RELEASE.md
-      (https://github.com/moq-dev/moq/blob/main/RELEASE.md) runs each cycle additive -> API breaks -> wire changes.
-      We're in the additive phase now, so 0.22.x is patch/additive only and the next breaks wait for 0.23. */}
 
 ## Auth
-**AUTH TOKENS CAN NOW BE ADDED/REMOVED/REFRESHED INLINE**.
+**AUTH IS PRETTY BORING SO I HAVE TO CAPS**.
 
-and
+- **AUTH TOKENS CAN NOW BE ADDED/REMOVED/REFRESHED INLINE**.
+- **YOU CAN USE YOUR OWN [AUTH SCHEME](https://doc.moq.dev/bin/relay/auth) INSTEAD OF `moq-token`**.
+- **TOKENS CARRY BITRATE CAPS**.
+- **WILDCARD GRANTS ARE NO LONGER SUPPORTED.**
 
-**YOU CAN USE YOUR OWN [AUTH SCHEME](https://doc.moq.dev/bin/relay/auth) INSTEAD OF `moq-token`**.
-
-Okay auth is pretty boring.
-Unfortunately there was one casualty from the last release.
-
+Oops, that last one was a casualty from the last release.
 It turns out that wildcards are **really hard to support** when you're doing dynamic meshes.
-Prefixes be easier.
+Sorry if you're one of the one peoples who used wildcards (ex. `meeting/**/alice.*`) from the last release.
 
-{/* Claude:
-    - Inline add/remove/refresh is moq-lite-07 only (in-band AUTH); moq-transport has no AUTH exchange, so there it's one
-      SETUP credential. Rust `Connection::tokens()` / the JS `tokens` signal swap them live.
-    - Missing and arguably the most interesting 0.22 auth feature: grants can carry **bitrate caps**. A role is
-      `{"path": [...], "rate": bps}` and the relay paces a capped publish/subscribe over QUIC (moq-relay 0.22.0 changelog).
-    - Expired / malformed tokens now close with their own codes (EXPIRED_AUTH_TOKEN, MALFORMED_AUTH_TOKEN; moq#6612).
-    - Wildcards: "Wildcards were a mistake" repeats in RIP next to moq-pattern. Maybe keep the joke in one place.
-      The upgrade guide's "Grants are prefixes" covers migration (`foo/**` -> `foo`, `**` -> ""). */}
 
 ## Media
 The M.
 
 I'm doing a lot more native stuff (foreshadowing).
-**Fuck wrapping ffmpeg**, we've got vibe coded Rust wrappers around hardware encoders on a per platform basis:
+**Fuck wrapping ffmpeg**, we've got vibe coded Rust wrappers around **hardware encoders** for every platform.
 
-[moq-video](https://github.com/moq-dev/moq/tree/main/rs/moq-video):
-- (list backends here)
-- Capped VBR by default (save bandwidth)
-- Dynamic simulcast rungs (based on available bandwidth)
-- Players pick renditions via orientation.
+[moq-video](https://github.com/moq-dev/moq/tree/main/rs/moq-video) supports:
 
-[moq-audio](https://github.com/moq-dev/moq/tree/main/rs/moq-audio): (same)
-- a bunch of Opus improvements
-- captions n stuff
+- **Encode**: VideoToolbox (macOS), Media Foundation (Windows), NVENC + VAAPI (Linux), MediaCodec (Android);
+- **Decode**: NVDEC, DXVA, AV1 (NVDEC, MediaCodec), and VP8/VP9 via libvpx.
+- **Capture**: AVFoundation + ScreenCaptureKit, V4L2 + X11 + PipeWire portal, Media Foundation + Windows.Graphics.Capture.
+- **Render**: ^ all of the above supports zero copy.
 
-{/* Claude:
-    - Backends, from moq-video's README (hardware first, then software; no ffmpeg anywhere, so the line is true):
-      - Encode H.264/H.265: VideoToolbox (macOS), Media Foundation (Windows), NVENC + VAAPI (Linux), MediaCodec (Android);
-        OpenH264 as the software H.264 fallback (opt-in feature). No software H.265.
-      - Decode adds NVDEC, DXVA, AV1 (NVDEC, MediaCodec), and VP8/VP9 via libvpx.
-      - Capture: AVFoundation + ScreenCaptureKit, V4L2 + X11 + PipeWire portal, Media Foundation + Windows.Graphics.Capture.
-    - Orientation (moq#9287) is the players (@moq/watch and the Rust player), not moq-video. Move it out of this list.
-    - Captions aren't moq-audio: they're hang/moq-mux (fMP4 TTML import moq#5855, transcripts as timed captions moq#10426)
-      and rendered by @moq/watch.
-    - Simulcast rungs: native publishers disable rungs the bandwidth grant can't fund (moq#6781), OBS too (moq#7029).
-    - Opus one-liner if you want one: lost packets are concealed instead of played as a gap (moq#9562, moq#9578). */}
+We've also got some other goodies:
 
+- **Capped VBR**: Save bandwidth when nothing is happening.
+- **Dynamic simulcast**: Produce multiple encodings while bandwidth allows.
+- **Orientation simulcast**: we TikTok baybee, portrait and landscape.
 
-I ended up forking some crates to make this happen. 
+I ended up forking/slopping some crates to make this happen. 
 [moq-dev/kodecs](https://github.com/moq-dev/kodecs) has:
-- `kodecs-nvenc`
-- `kodecs-h264`
-- `kodecs-h265` 
+- `kodecs-h264` / `kodecs-h265`
 - `kodecs-opus`
--
+- `kodecs-srt` / `kodecs-rtmp`
+- `kodecs-v4l` / `kodecs-vaapi` 
+- `kodecs-alsa` / `kodecs-pipewire` 
+- `kodecs-nvenc`
 
-And some notable not codecs but naming is hard:
-- `kodecs-srt`
-- `kodecs-rtmp`
-- `kodecs-v4l`
-- `kodecs-vaapi` 
-- `kodecs-pipewire` 
-- `kodecs-alsa`
-
-{/* Claude: added kodecs-alsa (published, 0.2.1). The empty "-" bullet in the codecs list has nothing left to hold:
-    nvenc/h264/h265/opus are the only codecs, so delete it. kodecs-pipewire isn't on crates.io yet; everything else is.
-    Nit: vaapi is a codec API (hardware encode/decode), so it arguably belongs in the first list. */}
-
+I know a lot of those aren't "codecs" don't name police me.
+Expect a future blog post.
 
 ## Archives
 [`moq-archive`](https://github.com/moq-dev/moq/tree/main/rs/moq-archive) stores a MoQ broadcast on disk/S3.
@@ -286,9 +181,9 @@ And can play it back, so you watch content *after* it happens.
 **A novel concept.**
 
 And this **supports generic broadcasts**, so you can create arbitrary tracks and they be stored.
-This actually required a few `moq-lite-07` message (`TRACKS`) otherwise a generic relay doesn't know which tracks exist.
+This actually required a new `moq-lite-07` message (`TRACKS`) otherwise a generic relay doesn't know which tracks exist.
 
-Again I found a `moq-transport` hack (`SUBSCRIBE_TRACKS paused=1`) so this should work with *official* CDNs but good luck mates.
+Again I found a `moq-transport` hack (`SUBSCRIBE_TRACKS paused=1`) so this **should** work with *official* CDNs but good luck mates.
 
 And if you don't like the generic moq-archive format then no worries, [`moq-hls`](https://github.com/moq-dev/moq/tree/main/rs/moq-hls) still exists and has gotten better.
 Or you can dump a fMP4 to disk via [`moq-mux`](https://github.com/moq-dev/moq/tree/main/rs/moq-mux).
@@ -312,64 +207,67 @@ Some stuff got removed.
 The big one is [iroh](https://www.iroh.computer). 
 Use [iroh-live](https://github.com/n0-computer/iroh-live) instead if you need the roh; it uses `moq-net` via a generic trait under the hood.
 
-MoQ has **[native P2P support](https://doc.moq.dev/bin/relay/cluster#lan-discovery)** but **ONLY on local networks**.
-In my opinionated opinion, I don't like the hole-punching provided by Iroh.
-Use a `moq-relay` server instead so **P2P fans out over the internet**.
+Why? **Because I have opinionated opinions.**
 
-I also removed [WASM support](https://github.com/moq-dev/moq/pull/7475) for now. (foreshadowing)
+MoQ has **[native P2P support](https://doc.moq.dev/bin/relay/cluster#lan-discovery)** but **ONLY on local networks**.
+I explicitly don't the hole-punching provided by Iroh **because it doesn't fan out**, which is like the whole point of MoQ.
+Use a `moq-relay` server instead for any peers over the internet.
+
+I also removed [WASM support](https://github.com/moq-dev/moq/pull/7475) for now.
 [This is the 2nd time](/blog/to-wasm), and probably not the last.
+(foreshadowing)
 
 [`moq-pattern`](https://github.com/moq-dev/moq/pull/9800) is also rip.
 Wildcards were a mistake.
 
-{/* Claude:
-    - The P2P link goes to LAN discovery: `--cluster-lan` advertises over mDNS and meshes with every MoQ process and
-      relay on the LAN (moq-cli included), so "native P2P on local networks" holds.
-    - The removal most readers will hit: moq-transport drafts 14-17, 19, and 21 are gone (moq#6753, moq#6754). Anyone
-      pinned to draft 14 can't connect to a 0.22 relay. Worth a line here.
-    - Also gone, all in the Changelog: built-in ACME (moq#7803), Opus DTX (moq#4919), sockets over MoQ (moq#9029),
-      the compressed `catalog.json.z`, and moq-lite FETCH on lite-05/06 (moq#10590). */}
+## Compression
+Some nerds like to send JSON over MoQ, **and JSON is large**.
+I ran some tests using DEFLATE and/or JSON Merge Patch to see what saves the bytes.
 
-## Too much shit
-Tell your agent to upgrade:
+| | NO DELFATE | DEFLATE per frame | DEFLATE per group |
+|-|-|-|-|
+| No deltas | 0% | 39% | 89% |
+| JSON Merge Patch | 58% | 72% | 91% |
+
+- **DEFLATE per frame**: is gzip for each frame.
+- **DEFLATE per group**: is using `Z_SYNC_FLUSH` to reuse dictionaries.
+
+So **DEFLATE per group** is build into `moq-lite-07` natively; just set `compressed: true`.
+**Any delta compressed format can benefit.**
+even protobuf btw.
+
+Meanwhile **JSON Merge Patch** is json specific, doesn't support `null`, and not worth really.
+But you can use it via [moq-json] if thou so desire.
+
+## Upgrade
+Everything MoQ related is 0.22.x now.
+Should be easier to keep track of, instead of the spagetti it was before.
+
+Anyway, **tell your agent to upgrade**:
 
 ```
 Sup nerd, can you read https://doc.moq.dev/setup/upgrade and help me upgrade MoQ?
-While you're at it, scan the available features/packages and suggest we could be able to utilize.
+Also see https://moq.dev/blog/update-022#changelog it's a pretty cool blog.
+While you're at it, scan the available features/packages and suggest any could use.
 ```
-
-{/* Claude:
-    - Second line of the prompt doesn't parse: maybe "suggest any we could use".
-    - The prompt could also point at this post's Changelog (moq.dev/blog/<slug>#changelog) so the agent sees new
-      features, since the upgrade page and MIGRATE.md files only cover breaking changes.
-    - Placing the full changelog after FIN works for agents. A `<details>` keeps it collapsed for humans. */}
 
 ## SLOP
 This was a big one and I promise the next breaking release will be smaller.
-IDK I got carried away and it's hard to tell agents to stop with so many things in flight at the same time.
+**Expect more frequent releases**.
+Hopefully.
 
-**5,241 commits**: 1,694 fix, 871 feat, 117 perf, 1,026 quest planning. 666 of them breaking.
 
+**5,241 commits**: 1,694 fix, 871 feat, 117 perf, 1,026 planning, 666 of them breaking.
 **+1.44M -406k** across 6,046 files. 
-moq-net alone is **+353k -72k**.
 
-But like there's also **~19.5k tests, 21 formal verifications, 88 benchmarks**.
-We learn how to SLOP.
+whew.
+until next time.
 
-{/* Claude: re-run on the actual cut, moq-net-v0.3.24..moq-net-v0.22.0 (non-merge commits; `git diff --shortstat` between
-    the tags). "666 breaking" = titles with `!`. Line totals are inflated by vendored code (kuic, kongest) and
-    nix/Cargo.nix. Test/proof/bench counts are totals at the 0.22.0 tag, not new since 0.21: 14,204 Rust test attributes
-    + 5,262 JS test cases; 13 TLA+ specs + 6 kio::model machines + 2 Verus-proven areas; 88 `[[bench]]` targets
-    (main has since moved benches from Criterion to swole, moq#9854, and has 94). */}
-
-## FIN
 (foreshadowing)
 
-{/* Claude: full changelog for agents, built from the 871 feat + 117 perf commits in moq-net-v0.3.24..moq-net-v0.22.0
-    and spot-checked against the final lite-07 draft and upgrade guide. It's plain Markdown so the `#changelog` anchor
-    works and agents read it inline; wrap it in a `<details>` if it's too long for humans. Before Author so the byline stays last. */}
+<Author />
 
-## Changelog
+## AI Changelog
 
 The full list of 0.22 features and changes, grouped for AI agents and skimmers. Before upgrading a deployment, read the [upgrade guide](https://doc.moq.dev/setup/upgrade).
 
@@ -634,5 +532,3 @@ Pointers only; the [upgrade guide](https://doc.moq.dev/setup/upgrade) has rollou
 - Crate renames: moq-rtc to moq-webrtc, moq-sock to kuic-sock, moq-quic to kuic, moq-congestion to kongest, moq-opus, moq-nvenc, moq-v4l, and moq-vaapi to kodecs crates, moq-clock into `kio::clock` [#8122](https://github.com/moq-dev/moq/pull/8122), [#10066](https://github.com/moq-dev/moq/pull/10066), [#9996](https://github.com/moq-dev/moq/pull/9996), [#10050](https://github.com/moq-dev/moq/pull/10050), [#10055](https://github.com/moq-dev/moq/pull/10055), [#10052](https://github.com/moq-dev/moq/pull/10052), [#10406](https://github.com/moq-dev/moq/pull/10406), [#7027](https://github.com/moq-dev/moq/pull/7027)
 - API cleanups across moq-net and `@moq/net`, media crates, native media and gateways, and bindings [#10682](https://github.com/moq-dev/moq/pull/10682), [#10686](https://github.com/moq-dev/moq/pull/10686), [#10687](https://github.com/moq-dev/moq/pull/10687), [#10689](https://github.com/moq-dev/moq/pull/10689), [#10688](https://github.com/moq-dev/moq/pull/10688)
 - Migration guides: [moq-net](https://github.com/moq-dev/moq/blob/main/rs/moq-net/MIGRATE.md), [moq-relay](https://github.com/moq-dev/moq/blob/main/rs/moq-relay/MIGRATE.md), [moq-cli](https://github.com/moq-dev/moq/blob/main/rs/moq-cli/MIGRATE.md), [moq-auth](https://github.com/moq-dev/moq/blob/main/rs/moq-auth/MIGRATE.md), [hang](https://github.com/moq-dev/moq/blob/main/rs/hang/MIGRATE.md), [moq-mux](https://github.com/moq-dev/moq/blob/main/rs/moq-mux/MIGRATE.md), [moq-tokio](https://github.com/moq-dev/moq/blob/main/rs/moq-tokio/MIGRATE.md), [moq-ffi](https://github.com/moq-dev/moq/blob/main/rs/moq-ffi/MIGRATE.md), [libmoq](https://github.com/moq-dev/moq/blob/main/rs/libmoq/MIGRATE.md), [`@moq/net`](https://github.com/moq-dev/moq/blob/main/js/net/MIGRATE.md), [`@moq/hang`](https://github.com/moq-dev/moq/blob/main/js/hang/MIGRATE.md), [`@moq/watch`](https://github.com/moq-dev/moq/blob/main/js/watch/MIGRATE.md), [`@moq/publish`](https://github.com/moq-dev/moq/blob/main/js/publish/MIGRATE.md); the upgrade guide indexes the rest
-
-<Author />
