@@ -1,6 +1,6 @@
 ---
 layout: "@/layouts/global.astro"
-title: Update 02
+title: Zero point twenty two.
 author: kixelated
 description: "TODO"
 cover: "/blog/moq-onion/karp.svg"
@@ -14,14 +14,12 @@ import Author from "@/components/author.astro";
     origin/release's CHANGELOG/MIGRATE files. The per-crate CHANGELOGs for 0.22.0 are nearly empty (the cut moved the
     real notes into each package's MIGRATE.md and doc/setup/upgrade.md), so the Changelog at the bottom is built from
     the 871 feat + 117 perf commits in that range instead.
-    - Front matter: title "Update 02" vs H1 "0.22" (pick one), `description` is TODO, `date` is 2026-12-02 but 0.22.0
-      shipped 2026-12-06 (set it to the publish date), and `cover` is an SVG that main's `scripts/check-og.ts` rejects.
+    - Front matter: `description` is TODO, `date` is 2026-12-02 but 0.22.0 shipped 2026-12-06 (set it to the publish
+      date), and `cover` is an SVG that main's `scripts/check-og.ts` rejects. The new title works; the H1 is still "0.22".
     - Facts that changed since the last round, worth using:
       - moq-lite-07 is final and the default now, no longer `-wip` (moq#10595). That's a strong line for the lite-07 section.
       - moq-transport drafts 14-17, 19, and 21 were dropped; 0.22 speaks drafts 18, 20, 22 (and 23 opt-in).
       - 0.22.1 / 0.22.2 patches already shipped (2026-12-07/08), so "semver in this bitch" is already being exercised.
-    - Seamless Migration got cut. Fine to punt to the mesh post, but it was the headline lite-07 feature; consider one
-      bullet in the lite-07 list (subscriptions move between connections/routes at group boundaries) so it isn't absent.
     - Still unmentioned and worth a line each: bitrate caps in auth grants (see Auth), WebSocket fallback that upgrades
       to QUIC (moq#4180, moq#8330), zero-downtime relay restarts (moq#8596), Android MediaCodec (moq#9908), the C++
       package + OBS plugin (moq#4079), new npm packages (@moq/obs, @moq/clock; @moq/video and @moq/stats went private). All are in the
@@ -36,6 +34,40 @@ I've been vibe slopping and it's time to make a stable release.
 
 Here be why.
 
+## lite-07
+So I created MoQ a while ago.
+I wrote the first few IETF `moq-transport` drafts.
+I used to spend my days **arguing about wire encoding**.
+
+But ugh standards work is not for me. 
+I've been [quite vocal](/blog/transfork) about the problems with the standard and all of the politics associated.
+
+So I have my own `moq-lite` fork instead.
+Of course, **we will always support the official standard**, but it's officially a downgrade.
+
+[`moq-lite-07`](https://doc.moq.dev/draft/moq-lite) fixes a LOT of the correctness issues with `moq-transport`:
+- **Everything is deterministic** and sans/io. There's no guess work or timers.
+- Subscriptions can be **seamlessly migrated/resumed** between connections.
+- There's live **track discovery** in addition to **broadcast discovery**.
+- Most **race conditions have been eliminated**, or formally proven (via [TLA+](https://github.com/moq-dev/moq/tree/main/rs/moq-net/verify))
+- It's a quarter of the size of the `moq-transport` specification. **it smol**
+- Way too much to list.
+
+{/* Claude:
+    - "a tenth" -> "a quarter": the lite-07 draft is ~12.0k words (markdown source; the cluster draft adds ~2.8k) vs
+      ~53.3k for draft-ietf-moq-transport-23 (txt, ~43k for draft-18). Even published lite-06 was 19.3k. Nowhere near 10x.
+    - Worth adding: lite-07 is final and the default as of 0.22 (moq#10595), no more `-wip`.
+    - "seamlessly migrated/resumed" holds on lite-07 only: lite-06 and moq-transport sessions lose cross-route failover
+      (upgrade guide, "Publisher identities ride the route").
+    - The datatracker still only has lite-06, so I linked doc.moq.dev/draft/moq-lite, which renders lite-07. */}
+
+And the part I'm **most proud about** is that there's a **gossip-based routing mechanism** built into `moq-lite`.
+A full blog post about it coming soon, [plus a teaser trailer](https://kixel.ai).
+
+**Fun Fact**: Relay to relay communication is explicitly out of scope for `moq-transport`.
+That's like saying `nginx` is not a supported HTTP use-case; **it's baffling**.
+
+But the big change:
 
 ## Timestamps
 Media is no stranger to timestamps.
@@ -147,36 +179,6 @@ We still need to test it a bit more before defaulting it on tho.
     - reliable-stream-reset: always advertised, and used. */}
 
 
-## lite-07
-So I created MoQ a while ago.
-I wrote the first few IETF `moq-transport` drafts.
-I used to spend my days arguing about wire encoding.
-
-But ugh standards work is not for me. 
-I've been [quite vocal](/blog/transfork) about the problems with `moq-transport` and all of the politics associated.
-
-**Fun Fact**: Relay to relay communication is out of scope for `moq-transport`.
-That's like saying `nginx` is not a supported HTTP use-case; **it's baffling**.
-
-So I have my own `moq-lite` protocol instead.
-Of course, we will **always** support *the official* `moq-transport`, but it's officially a downgrade.
-
-[`moq-lite-07`](https://doc.moq.dev/draft/moq-lite) fixes a LOT of the correctness issues with `moq-transport`:
-- Most **race conditions have been eliminated**, or formally proven (via [TLA+](https://github.com/moq-dev/moq/tree/main/rs/moq-net/verify))
-- Gaps are explicitly transmitted so there's no guess work or timers; **everything is deterministic**.
-- Broadcasters reusing the same name can use different cache keys: **resume vs restart**.
-- The API now supports live **track discovery** in addition to **broadcast discovery**.
-- It's a quarter of the size of the `moq-transport` specification. **it smol**
-- etc.
-
-{/* Claude:
-    - "a tenth" -> "a quarter": the lite-07 draft is ~12.0k words (markdown source; the cluster draft adds ~2.8k) vs
-      ~53.3k for draft-ietf-moq-transport-23 (txt, ~43k for draft-18). Even published lite-06 was 19.3k. Nowhere near 10x.
-    - Worth adding: lite-07 is final and the default as of 0.22 (moq#10595), no more `-wip`.
-    - The datatracker still only has lite-06, so I linked doc.moq.dev/draft/moq-lite, which renders lite-07. */}
-
-And the part I'm **most proud about** is that there's a **gossip-based routing mechanism** built into `moq-lite`.
-A full blog post about it coming soon, [plus a teaser trailer](https://kixel.ai).
 
 ## 0.22
 Everything MoQ be 0.22.
