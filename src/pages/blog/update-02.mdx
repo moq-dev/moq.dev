@@ -10,24 +10,22 @@ date: 2026-12-02
 import Author from "@/components/author.astro";
 
 {/* Claude: review comments are `Claude:` blocks like this one; grep and delete them as you go.
-    Checked against moq-dev/moq origin/main f182c72c64 and origin/release d9b8f66b6c (2026-12-03).
-    - Title is "Update 02" but the H1 is "0.22": pick one. The H1 reads better as the title since the post is about the cut.
-    - `description` is TODO and `cover` borrows the moq-onion karp. This branch predates main's `scripts/check-og.ts`,
-      which fails on an SVG cover (scrapers need a raster card), so after merging main this needs a PNG/JPG card.
-    - Two empty sections ("lite-07" and "moq-lite-07" near the end). Merge them into one.
-    - Suggested order: 0.22 (it's the "turning point" the intro promises), then lite-07 as the umbrella, then its
-      features (Timestamps, Subscriptions, Seamless Migration), then kuic, Auth, Media, Archives, RIP, Too much shit, SLOP.
-      Right now the reader hits timestamps and kuic before learning why 0.22 matters.
-    - Not mentioned anywhere yet, worth a line each (or a "Smaller stuff" list):
-      - WebSocket fallback that upgrades to QUIC once UDP works (moq#4180, moq#8330); only implied in Seamless Migration.
-      - Relay ops: zero-downtime restarts via SCM_RIGHTS socket handoff (moq#8596), bounded memory by default (moq#9269, moq#9308).
-      - Bindings: Android hardware video via MediaCodec (moq#9908), Kotlin moved to maven.moq.dev (moq#9905; update-01 said
-        Maven Central), C++ package + the OBS plugin on top (moq#4079; ties to /blog/moqbs).
-      - New npm packages: @moq/video (WebGPU), @moq/obs, @moq/stats, @moq/clock.
-      - The release process: after 0.22 each cycle runs additive -> API breaks -> wire changes (RELEASE.md), which is the
-        actual answer to "fewer surprise breaks". Fits in the 0.22 section.
-    - Punt to their own posts (in addition to the mesh): kuic deep dive (multipath, extensions, BBR tweaks), the formal
-      verification / agent process (SLOP), e2ee (moq-e2ee-01 format, moq#10184), and native media/kodecs (you already foreshadow it). */}
+    Round 3, checked against the shipped 0.22.0 (tags moq-net-v0.3.24..moq-net-v0.22.0, cut 2026-12-06) and
+    origin/release's CHANGELOG/MIGRATE files. The per-crate CHANGELOGs for 0.22.0 are nearly empty (the cut moved the
+    real notes into each package's MIGRATE.md and doc/setup/upgrade.md), so the Changelog at the bottom is built from
+    the 871 feat + 117 perf commits in that range instead.
+    - Front matter: title "Update 02" vs H1 "0.22" (pick one), `description` is TODO, `date` is 2026-12-02 but 0.22.0
+      shipped 2026-12-06 (set it to the publish date), and `cover` is an SVG that main's `scripts/check-og.ts` rejects.
+    - Facts that changed since the last round, worth using:
+      - moq-lite-07 is final and the default now, no longer `-wip` (moq#10595). That's a strong line for the lite-07 section.
+      - moq-transport drafts 14-17, 19, and 21 were dropped; 0.22 speaks drafts 18, 20, 22 (and 23 opt-in).
+      - 0.22.1 / 0.22.2 patches already shipped (2026-12-07/08), so "semver in this bitch" is already being exercised.
+    - Seamless Migration got cut. Fine to punt to the mesh post, but it was the headline lite-07 feature; consider one
+      bullet in the lite-07 list (subscriptions move between connections/routes at group boundaries) so it isn't absent.
+    - Still unmentioned and worth a line each: bitrate caps in auth grants (see Auth), WebSocket fallback that upgrades
+      to QUIC (moq#4180, moq#8330), zero-downtime relay restarts (moq#8596), Android MediaCodec (moq#9908), the C++
+      package + OBS plugin (moq#4079), new npm packages (@moq/obs, @moq/clock; @moq/video and @moq/stats went private). All are in the
+      Changelog below, so it's fine to leave them there. */}
 
 # 0.22
 
@@ -71,10 +69,14 @@ So fuck it, **timestamps part of the transport layer now**.
 - You can avoid (re)transmitting **late frames**.
 - You can **expire frames** based on encode time, not receive time. 
 
+{/* Claude: "not receive time" is still inaccurate in 0.22: a superseded group expires when its timestamp age OR its
+    arrival age passes Max Age (moq#5548, upgrade guide "Max age and max delay count wall-clock time too"), per group,
+    and the newest group never expires. "based on encode time, not just receive time" would be true. */}
+
 **TERMS AND REGULATIONS**:
 - Timestamps **MUST NOT** go backwards. Use CTS for B-frames.
 - Groups **MUST NOT** have overlapping timestamps.
-- Groups **MAY** have gaps between timestamp (discontinuities).
+- Groups **MAY** have gaps between timestamps (discontinuities).
 - Applications **MAY** sync tracks based on timestamps.
 
 ---
@@ -84,11 +86,20 @@ Omg it's such a breath of fresh air.
 And guess what?
 **This is compatible with the IETF moq-transport draft.**
 It should work with 3rd party CDNs (ex. Cloudflare).
-The hack is to smuggle the timestamp into the Group ID + Object ID.
+The [hack](https://doc.moq.dev/draft/moq-timestamp) is to smuggle the timestamp into the Group ID + Object ID.
 
 That being said, `moq-transport` has a **huge number of flaws**, especially around how it handles gaps.
 And timestamps introduce a gap for every frame!
 So expect bugs with their implementations.
+
+{/* Claude: on "should work with 3rd party CDNs (ex. Cloudflare)":
+    - 0.22 dropped moq-transport drafts 14-17, 19, and 21 and speaks 18, 20, 22 (23 opt-in). Our Cloudflare smoke lane
+      builds cloudflare/moq-rs's `draft-18-dev` head, not their production relay. If production still speaks draft 14,
+      a 0.22 client can't connect to it at all. Worth confirming their deployed draft before naming them, or say
+      "moq-transport draft 18+ CDNs".
+    - Known gap: a JS publisher (@moq/publish) still refuses moq-transport FETCH, so behind a pass-through relay a second
+      viewer's FETCH fails (quest/m3/ietf-js-fetch.md, from a user report against Cloudflare; not in 0.22).
+    - The timestamp mapping is time = Group ID + Object ID - TIMESTAMP_TIE, on drafts 18/20/22/23 (moq#10632). */}
 
 ## Our Own KUIC Stack
 It's finally time to own the QUIC stack.
@@ -96,11 +107,11 @@ Thanks to [`quinn`](https://github.com/quinn-rs/quinn) and [`noq`](https://githu
 
 QUIC is a great, general purpose transport but it needs some tweaks to **git gud at real-time**.
 Most implementations focus on the TCP/HTTP use-case (bulk transfer).
-Tut we need to go the other direction, and **focus on latency parity with WebRTC**.
+But we need to go the other direction, and **focus on latency parity with WebRTC**.
 
 **Some [kuic](https://github.com/moq-dev/moq/tree/main/rs/kuic) features**:
-- Supports **multiple CPU cores** via socket sharding. (seriously)
-- BBR3 is default and has been **optimized for realtime** (called `KBR`).
+- Supports **multiple CPU cores** via [socket sharding](https://github.com/moq-dev/moq/pull/5688). (seriously)
+- BBR3 is default and has been **optimized for realtime** (called [`KBR`](https://github.com/moq-dev/moq/tree/main/bench/cc-sim)).
 - **Crypto is ~1.4x faster** thanks to [rind](/blog/rind).
 - **Idle connections are cheap**: 93 KB instead of 187 KB (used to be 1+ MB).
 - [Bitrate probing](https://github.com/moq-dev/moq/pull/6635) to **increase bitrates** for real-time flows.
@@ -108,16 +119,32 @@ Tut we need to go the other direction, and **focus on latency parity with WebRTC
 - A **friendly new API** that exposes ACKs (offsets), flow control (lease), etc.
 - Deleted unused code/features so **it simpler**.
 
+{/* Claude:
+    - Sharding is real but opt-in and Linux-only: relay `[runtime] workers` still defaults to "shared". "Supports" is accurate.
+    - KBR = BBR3 plus an RTT step-down after a lossless capacity drop (kongest README). bench/cc-sim has a punchy stat if
+      you want one: on a 4 -> 1 Mbit/s capacity drop, KBR drains the queue in 1.7 s (p95 44 ms) vs plain BBR3's 6.3 s
+      (p95 296 ms); on app-limited live media KBR enters no ProbeRTT where noq 1.3.5's BBR3 enters 9-11.
+    - The 93 KB / 187 KB / 1+ MB provenance is in the previous round's notes (git show 65d4bc8). */}
+
 We did implement a few extensions too.
 They won't work for browsers yet, but native-to-native benefit today:
 
 - [draft-ietf-quic-receive-ts](https://datatracker.ietf.org/doc/draft-ietf-quic-receive-ts/) used for [SCReAM](https://datatracker.ietf.org/doc/draft-ietf-ccwg-rfc8298bis-screamv2/) / [GCC](https://datatracker.ietf.org/doc/draft-ietf-rmcat-gcc/) experiments. (basically TWCC)
 - [draft-ietf-quic-ack-frequency](https://datatracker.ietf.org/doc/draft-ietf-quic-ack-frequency/) for faster acknowledgements.
 - [draft-ietf-quic-reliable-stream-reset](https://datatracker.ietf.org/doc/draft-ietf-quic-reliable-stream-reset/) so we can avoid dropping headers.
-- [RFC 10069](https://www.rfc-editor.org/rfc/rfc10069.html) so we can use multiple network interfaces simultaniously.
+- [RFC 10069](https://www.rfc-editor.org/rfc/rfc10069.html) so we can use multiple network interfaces simultaneously.
 
 That's right, [on a boat](/blog/on-a-boat) can transparently utilize wifi, cellular, and starlink **at the same time**.
 We still need to test it a bit more before defaulting it on tho.
+
+{/* Claude: BLOCKER: multipath is not in 0.22, or on main. kuic's README says `Conn<One>`, the one-path route, "is the
+    only one today, and multipath is planned as the second"; kuic only has groundwork (RFC 10069 frames moq#10451, per-path CIDs moq#10464, per-path
+    packet protection moq#10551) and planning PRs; no multipath connection exists.
+    So the RFC 10069 bullet and the boat paragraph claim something that doesn't exist yet. Options: drop both, or move
+    them to a "coming next" line (fits the foreshadowing). The other three are real but qualify "benefit today":
+    - receive-ts is implemented but off by default (`receive_timestamps: None`), and only GCC/SCReAM (lab-only) read it.
+    - ack-frequency: kuic advertises support and honors a peer's requests; it doesn't send its own in production.
+    - reliable-stream-reset: always advertised, and used. */}
 
 
 ## lite-07
@@ -134,13 +161,19 @@ That's like saying `nginx` is not a supported HTTP use-case; **it's baffling**.
 So I have my own `moq-lite` protocol instead.
 Of course, we will **always** support *the official* `moq-transport`, but it's officially a downgrade.
 
-`moq-lite-07` fixes a LOT of the correctness issues with `moq-transport`:
-- Most **race conditions have been eliminated**, or formally proven (via TLA+)
+[`moq-lite-07`](https://doc.moq.dev/draft/moq-lite) fixes a LOT of the correctness issues with `moq-transport`:
+- Most **race conditions have been eliminated**, or formally proven (via [TLA+](https://github.com/moq-dev/moq/tree/main/rs/moq-net/verify))
 - Gaps are explicitly transmitted so there's no guess work or timers; **everything is deterministic**.
 - Broadcasters reusing the same name can use different cache keys: **resume vs restart**.
 - The API now supports live **track discovery** in addition to **broadcast discovery**.
-- It's a tenth of the size of the `moq-transport` specification. **it smol**
+- It's a quarter of the size of the `moq-transport` specification. **it smol**
 - etc.
+
+{/* Claude:
+    - "a tenth" -> "a quarter": the lite-07 draft is ~12.0k words (markdown source; the cluster draft adds ~2.8k) vs
+      ~53.3k for draft-ietf-moq-transport-23 (txt, ~43k for draft-18). Even published lite-06 was 19.3k. Nowhere near 10x.
+    - Worth adding: lite-07 is final and the default as of 0.22 (moq#10595), no more `-wip`.
+    - The datatracker still only has lite-06, so I linked doc.moq.dev/draft/moq-lite, which renders lite-07. */}
 
 And the part I'm **most proud about** is that there's a **gossip-based routing mechanism** built into `moq-lite`.
 A full blog post about it coming soon, [plus a teaser trailer](https://kixel.ai).
@@ -150,7 +183,7 @@ Everything MoQ be 0.22.
 
 - `hang` 0.21.25 -> 0.22
 - `moq-net` 0.3.24 -> 0.22
-- `moq-relay` 0.17.18 -> 0.22
+- `moq-relay` 0.17.19 -> 0.22
 - `@moq/watch` 0.6.6 -> 0.22
 - `libmoq` 0.6.28 -> 0.22 
 - etc
@@ -161,21 +194,39 @@ And of course we do semver in this bitch.
 
 The `kuic` libraries are versioned independently for now while they stabilize tho.
 
-Except more frequent releases.
+Expect more frequent releases.
 Hopefully.
+
+{/* Claude:
+    - Fixed moq-relay's old version (the 0.22.0 changelog compares from 0.17.19). Others if you want them: moq-cli 0.14.20,
+      moq-tokio 0.19.38, moq-mux 0.10.25, @moq/net 0.4.8, @moq/publish 0.5.6, @moq/hang 0.5.4, moq-ffi 0.4.29.
+    - "all 0.22" exceptions besides kuic/kuic-sock/kongest/kio/qmux (version.json): Dart `moq` is exempt (pub.dev 0.1.1),
+      moq-archive / moq-e2ee / moq-rtsp stayed on 0.0.x (0.0.27 / 0.0.28 / 0.0.3), and obs-moq's newest tag is v0.6.28.
+    - "Expect more frequent releases" has a concrete answer to link: RELEASE.md
+      (https://github.com/moq-dev/moq/blob/main/RELEASE.md) runs each cycle additive -> API breaks -> wire changes.
+      We're in the additive phase now, so 0.22.x is patch/additive only and the next breaks wait for 0.23. */}
 
 ## Auth
 **AUTH TOKENS CAN NOW BE ADDED/REMOVED/REFRESHED INLINE**.
 
 and
 
-**YOU CAN USE YOUR OWN AUTH SCHEME INSTEAD OF `moq-token`**.
+**YOU CAN USE YOUR OWN [AUTH SCHEME](https://doc.moq.dev/bin/relay/auth) INSTEAD OF `moq-token`**.
 
 Okay auth is pretty boring.
-Unfortunately there was one casually from the last release.
+Unfortunately there was one casualty from the last release.
 
 It turns out that wildcards are **really hard to support** when you're doing dynamic meshes.
 Prefixes be easier.
+
+{/* Claude:
+    - Inline add/remove/refresh is moq-lite-07 only (in-band AUTH); moq-transport has no AUTH exchange, so there it's one
+      SETUP credential. Rust `Connection::tokens()` / the JS `tokens` signal swap them live.
+    - Missing and arguably the most interesting 0.22 auth feature: grants can carry **bitrate caps**. A role is
+      `{"path": [...], "rate": bps}` and the relay paces a capped publish/subscribe over QUIC (moq-relay 0.22.0 changelog).
+    - Expired / malformed tokens now close with their own codes (EXPIRED_AUTH_TOKEN, MALFORMED_AUTH_TOKEN; moq#6612).
+    - Wildcards: "Wildcards were a mistake" repeats in RIP next to moq-pattern. Maybe keep the joke in one place.
+      The upgrade guide's "Grants are prefixes" covers migration (`foo/**` -> `foo`, `**` -> ""). */}
 
 ## Media
 The M.
@@ -183,15 +234,27 @@ The M.
 I'm doing a lot more native stuff (foreshadowing).
 **Fuck wrapping ffmpeg**, we've got vibe coded Rust wrappers around hardware encoders on a per platform basis:
 
-[moq-video]:
+[moq-video](https://github.com/moq-dev/moq/tree/main/rs/moq-video):
 - (list backends here)
 - Capped VBR by default (save bandwidth)
 - Dynamic simulcast rungs (based on available bandwidth)
-- Players pick  renditions via orientation.
+- Players pick renditions via orientation.
 
-[moq-audio]: (same)
+[moq-audio](https://github.com/moq-dev/moq/tree/main/rs/moq-audio): (same)
 - a bunch of Opus improvements
 - captions n stuff
+
+{/* Claude:
+    - Backends, from moq-video's README (hardware first, then software; no ffmpeg anywhere, so the line is true):
+      - Encode H.264/H.265: VideoToolbox (macOS), Media Foundation (Windows), NVENC + VAAPI (Linux), MediaCodec (Android);
+        OpenH264 as the software H.264 fallback (opt-in feature). No software H.265.
+      - Decode adds NVDEC, DXVA, AV1 (NVDEC, MediaCodec), and VP8/VP9 via libvpx.
+      - Capture: AVFoundation + ScreenCaptureKit, V4L2 + X11 + PipeWire portal, Media Foundation + Windows.Graphics.Capture.
+    - Orientation (moq#9287) is the players (@moq/watch and the Rust player), not moq-video. Move it out of this list.
+    - Captions aren't moq-audio: they're hang/moq-mux (fMP4 TTML import moq#5855, transcripts as timed captions moq#10426)
+      and rendered by @moq/watch.
+    - Simulcast rungs: native publishers disable rungs the bandwidth grant can't fund (moq#6781), OBS too (moq#7029).
+    - Opus one-liner if you want one: lost packets are concealed instead of played as a gap (moq#9562, moq#9578). */}
 
 
 I ended up forking some crates to make this happen. 
@@ -208,10 +271,15 @@ And some notable not codecs but naming is hard:
 - `kodecs-v4l`
 - `kodecs-vaapi` 
 - `kodecs-pipewire` 
+- `kodecs-alsa`
+
+{/* Claude: added kodecs-alsa (published, 0.2.1). The empty "-" bullet in the codecs list has nothing left to hold:
+    nvenc/h264/h265/opus are the only codecs, so delete it. kodecs-pipewire isn't on crates.io yet; everything else is.
+    Nit: vaapi is a codec API (hardware encode/decode), so it arguably belongs in the first list. */}
 
 
 ## Archives
-`moq-archive` stores a MoQ broadcast on disk/S3.
+[`moq-archive`](https://github.com/moq-dev/moq/tree/main/rs/moq-archive) stores a MoQ broadcast on disk/S3.
 And can play it back, so you watch content *after* it happens.
 **A novel concept.**
 
@@ -220,11 +288,21 @@ This actually required a few `moq-lite-07` message (`TRACKS`) otherwise a generi
 
 Again I found a `moq-transport` hack (`SUBSCRIBE_TRACKS paused=1`) so this should work with *official* CDNs but good luck mates.
 
-And if you don't like the generic moq-archive format then no worries, `moq-hls` still exists and has gotten better.
-Or you can dump a fMP4 to disk via `moq-mux`.
+And if you don't like the generic moq-archive format then no worries, [`moq-hls`](https://github.com/moq-dev/moq/tree/main/rs/moq-hls) still exists and has gotten better.
+Or you can dump a fMP4 to disk via [`moq-mux`](https://github.com/moq-dev/moq/tree/main/rs/moq-mux).
 
-**Upsell alert**: All this is availble on [moq.pro](https://moq.pro) *soon*.
+**Upsell alert**: All this is available on [moq.pro](https://moq.pro) *soon*.
 give me ur data.
+
+{/* Claude:
+    - "a few moq-lite-07 message (TRACKS)": probably "a new ... message".
+    - `paused=1` is draft-23 only; on drafts 18/20/22 the same trick is SUBSCRIBE_TRACKS with FORWARD=0.
+    - Archive format is version 2 in 0.22 and a 0.22 reader only reads v2 (moq#8932); anyone with old recordings needs a
+      fresh prefix. Probably belongs in the Changelog, not here.
+    - moq-mux: `moq export mp4` writes fragmented while recording and finishes a regular MP4 (like OBS), `moq repair`
+      fixes a crashed one, and chapters are new. "crash-safe MP4" is the selling point if you want it.
+    - moq-hls "has gotten better": segments number on the catalog's `sync.interval`, so renditions don't need aligned
+      groups (moq#7652), and it serves DASH too. */}
 
 ## RIP
 Some stuff got removed.
@@ -232,7 +310,7 @@ Some stuff got removed.
 The big one is [iroh](https://www.iroh.computer). 
 Use [iroh-live](https://github.com/n0-computer/iroh-live) instead if you need the roh; it uses `moq-net` via a generic trait under the hood.
 
-MoQ has **native P2P support** but **ONLY on local networks**.
+MoQ has **[native P2P support](https://doc.moq.dev/bin/relay/cluster#lan-discovery)** but **ONLY on local networks**.
 In my opinionated opinion, I don't like the hole-punching provided by Iroh.
 Use a `moq-relay` server instead so **P2P fans out over the internet**.
 
@@ -242,6 +320,14 @@ I also removed [WASM support](https://github.com/moq-dev/moq/pull/7475) for now.
 [`moq-pattern`](https://github.com/moq-dev/moq/pull/9800) is also rip.
 Wildcards were a mistake.
 
+{/* Claude:
+    - The P2P link goes to LAN discovery: `--cluster-lan` advertises over mDNS and meshes with every MoQ process and
+      relay on the LAN (moq-cli included), so "native P2P on local networks" holds.
+    - The removal most readers will hit: moq-transport drafts 14-17, 19, and 21 are gone (moq#6753, moq#6754). Anyone
+      pinned to draft 14 can't connect to a 0.22 relay. Worth a line here.
+    - Also gone, all in the Changelog: built-in ACME (moq#7803), Opus DTX (moq#4919), sockets over MoQ (moq#9029),
+      the compressed `catalog.json.z`, and moq-lite FETCH on lite-05/06 (moq#10590). */}
+
 ## Too much shit
 Tell your agent to upgrade:
 
@@ -250,26 +336,301 @@ Sup nerd, can you read https://doc.moq.dev/setup/upgrade and help me upgrade MoQ
 While you're at it, scan the available features/packages and suggest we could be able to utilize.
 ```
 
+{/* Claude:
+    - Second line of the prompt doesn't parse: maybe "suggest any we could use".
+    - The prompt could also point at this post's Changelog (moq.dev/blog/<slug>#changelog) so the agent sees new
+      features, since the upgrade page and MIGRATE.md files only cover breaking changes.
+    - Placing the full changelog after FIN works for agents. A `<details>` keeps it collapsed for humans. */}
+
 ## SLOP
 This was a big one and I promise the next breaking release will be smaller.
 IDK I got carried away and it's hard to tell agents to stop with so many things in flight at the same time.
 
-**5,108 commits**: 1,627 fix, 842 feat, 116 perf, 996 quest planning. 633 of them breaking.
+**5,241 commits**: 1,694 fix, 871 feat, 117 perf, 1,026 quest planning. 666 of them breaking.
 
-**+1.49M -375k** across 5,999 files. 
-moq-net alone is **+357k -63k**.
+**+1.44M -406k** across 6,046 files. 
+moq-net alone is **+353k -72k**.
 
 But like there's also **~19.5k tests, 21 formal verifications, 88 benchmarks**.
 We learn how to SLOP.
 
-{/* Claude: numbers are main vs release on 2026-12-03; re-run at the cut (`git log release..main`, `git diff --shortstat release...main`).
-    "633 breaking" = titles with `!`. Line totals are inflated by vendored code (kuic +65k, kongest +30k) and
-    nix/Cargo.nix (+64k). The test/proof/bench counts are totals on main, not new since release:
-    ~14.2k Rust test attributes + ~5.3k JS test cases; 13 TLA+ specs + 6 kio::model machines + 2 Verus-proven areas;
-    88 Criterion bench targets. */}
+{/* Claude: re-run on the actual cut, moq-net-v0.3.24..moq-net-v0.22.0 (non-merge commits; `git diff --shortstat` between
+    the tags). "666 breaking" = titles with `!`. Line totals are inflated by vendored code (kuic, kongest) and
+    nix/Cargo.nix. Test/proof/bench counts are totals at the 0.22.0 tag, not new since 0.21: 14,204 Rust test attributes
+    + 5,262 JS test cases; 13 TLA+ specs + 6 kio::model machines + 2 Verus-proven areas; 88 `[[bench]]` targets
+    (main has since moved benches from Criterion to swole, moq#9854, and has 94). */}
 
 ## FIN
 (foreshadowing)
 
+{/* Claude: full changelog for agents, built from the 871 feat + 117 perf commits in moq-net-v0.3.24..moq-net-v0.22.0
+    and spot-checked against the final lite-07 draft and upgrade guide. It's plain Markdown so the `#changelog` anchor
+    works and agents read it inline; wrap it in a `<details>` if it's too long for humans. Before Author so the byline stays last. */}
+
+## Changelog
+
+The full list of 0.22 features and changes, grouped for AI agents and skimmers. Before upgrading a deployment, read the [upgrade guide](https://doc.moq.dev/setup/upgrade).
+
+### Protocol: moq-lite
+
+- moq-lite-07 is final and the default version; `moq-lite-07-wip` is no longer accepted, and the lite-06 ALPN is `moq-lite-06` [#10595](https://github.com/moq-dev/moq/pull/10595), [#3939](https://github.com/moq-dev/moq/pull/3939)
+- lite-07 subscriptions carry ranges: each range has an ID and is answered by its own `SUBSCRIBE_START` (no `SUBSCRIBE_OK`), with range fills, `SUBSCRIBE_UPDATE` by range ID, and per-range priority and order [#6715](https://github.com/moq-dev/moq/pull/6715), [#7872](https://github.com/moq-dev/moq/pull/7872), [#6951](https://github.com/moq-dev/moq/pull/6951), [#9134](https://github.com/moq-dev/moq/pull/9134), [#9719](https://github.com/moq-dev/moq/pull/9719)
+- A lite-07 range may start partway through a group, so a route switch resends nothing [#9155](https://github.com/moq-dev/moq/pull/9155)
+- `SUBSCRIBE_DROP` split into `SUBSCRIBE_DROP`, `SUBSCRIBE_SKIP`, and `SUBSCRIBE_OLD`; starts settle through `GROUP_END` without timers [#10138](https://github.com/moq-dev/moq/pull/10138), [#7670](https://github.com/moq-dev/moq/pull/7670), [#6143](https://github.com/moq-dev/moq/pull/6143), [#9686](https://github.com/moq-dev/moq/pull/9686)
+- `FRAME` leads with its length, and a group dropped to make room or abandoned is reset after its header (`YIELDED` waits for lite-08) [#8545](https://github.com/moq-dev/moq/pull/8545), [#8965](https://github.com/moq-dev/moq/pull/8965), [#9565](https://github.com/moq-dev/moq/pull/9565)
+- FETCH removed from lite-07; bounded SUBSCRIBE serves past groups instead [#9687](https://github.com/moq-dev/moq/pull/9687)
+- `TRACKS` lists a broadcast's tracks on lite-07, in Rust and JavaScript [#6057](https://github.com/moq-dev/moq/pull/6057), [#6158](https://github.com/moq-dev/moq/pull/6158)
+- Metadata subscriptions on the lite-07 wire, forwarded upstream by relays and exposed in Rust, JS, and the bindings [#9733](https://github.com/moq-dev/moq/pull/9733), [#9758](https://github.com/moq-dev/moq/pull/9758), [#9793](https://github.com/moq-dev/moq/pull/9793)
+- Track compression in transport on lite-07 (one compressed track per name), in Rust and JavaScript [#7046](https://github.com/moq-dev/moq/pull/7046), [#6230](https://github.com/moq-dev/moq/pull/6230)
+- In-band `AUTH` on lite-07: configured tokens ride `SETUP` and `AUTH`, and `AUTH_ERROR`'s code says whether to retry [#4039](https://github.com/moq-dev/moq/pull/4039), [#6177](https://github.com/moq-dev/moq/pull/6177), [#8836](https://github.com/moq-dev/moq/pull/8836)
+- Announcements carry availability, end their initial burst with `SYNCED`, and a released broadcast reads offline rather than ended [#8375](https://github.com/moq-dev/moq/pull/8375), [#7678](https://github.com/moq-dev/moq/pull/7678), [#9151](https://github.com/moq-dev/moq/pull/9151), [#6029](https://github.com/moq-dev/moq/pull/6029)
+- Node IDs in `SETUP` (a relay refuses a session with itself), and publisher identities with a per-identity epoch, capped at 256 UTF-8 bytes [#8325](https://github.com/moq-dev/moq/pull/8325), [#9467](https://github.com/moq-dev/moq/pull/9467), [#9477](https://github.com/moq-dev/moq/pull/9477), [#7489](https://github.com/moq-dev/moq/pull/7489), [#8366](https://github.com/moq-dev/moq/pull/8366), [#9720](https://github.com/moq-dev/moq/pull/9720)
+- Padding streams and datagrams; peers advertise implementation and version [#6233](https://github.com/moq-dev/moq/pull/6233), [#7435](https://github.com/moq-dev/moq/pull/7435), [#6520](https://github.com/moq-dev/moq/pull/6520)
+- Session codes come only from moq-lite's registry, plus `MALFORMED_AUTH_TOKEN`; errors classify themselves [#8955](https://github.com/moq-dev/moq/pull/8955), [#6612](https://github.com/moq-dev/moq/pull/6612)
+
+### Protocol: moq-transport
+
+- Drafts 14 through 17, 19, and 21 dropped; drafts 18, 20, and 22 offered by default, draft 23 opt-in (`moq-transport-23`), [#6753](https://github.com/moq-dev/moq/pull/6753), [#6754](https://github.com/moq-dev/moq/pull/6754), [#7190](https://github.com/moq-dev/moq/pull/7190), [#8975](https://github.com/moq-dev/moq/pull/8975)
+- Timed tracks carry moq-timestamp Object IDs on every draft [#10632](https://github.com/moq-dev/moq/pull/10632), [#9794](https://github.com/moq-dev/moq/pull/9794)
+- Datagrams carried as `OBJECT_DATAGRAM`, in Rust and JavaScript [#4979](https://github.com/moq-dev/moq/pull/4979), [#7959](https://github.com/moq-dev/moq/pull/7959)
+- `SUBSCRIBE_TRACKS` in Rust and JavaScript [#6280](https://github.com/moq-dev/moq/pull/6280), [#6336](https://github.com/moq-dev/moq/pull/6336), [#6167](https://github.com/moq-dev/moq/pull/6167)
+- FETCH: Rust serves FETCH within one group and asks missing runs upstream as one range; JavaScript publishers refuse FETCH (served briefly, then dropped in [#8445](https://github.com/moq-dev/moq/pull/8445)) [#7793](https://github.com/moq-dev/moq/pull/7793), [#6724](https://github.com/moq-dev/moq/pull/6724), [#4971](https://github.com/moq-dev/moq/pull/4971)
+- JavaScript answers `TRACK_STATUS`, and fetch-only demand uses it [#5468](https://github.com/moq-dev/moq/pull/5468), [#4974](https://github.com/moq-dev/moq/pull/4974)
+- Relays pass `NEW_GROUP_REQUEST` to `DYNAMIC_GROUPS` publishers, preserve object fields, forward unknown track properties, and follow the aggregate subscriber priority upstream [#5708](https://github.com/moq-dev/moq/pull/5708), [#5494](https://github.com/moq-dev/moq/pull/5494), [#5923](https://github.com/moq-dev/moq/pull/5923), [#5922](https://github.com/moq-dev/moq/pull/5922)
+- Subscription range updates and negotiated subscriber max age [#6815](https://github.com/moq-dev/moq/pull/6815), [#5993](https://github.com/moq-dev/moq/pull/5993)
+- Compressed tracks negotiated from draft 17 [#6228](https://github.com/moq-dev/moq/pull/6228)
+- `AUTH_OK` carries grant patterns; MoQ Active Count for namespace subscriptions [#6621](https://github.com/moq-dev/moq/pull/6621), [#4268](https://github.com/moq-dev/moq/pull/4268)
+- The in-band AUTH extension and broadcast epochs removed from moq-transport [#8444](https://github.com/moq-dev/moq/pull/8444), [#7239](https://github.com/moq-dev/moq/pull/7239)
+
+### Timestamps & subscriptions
+
+- Groups are keyed and addressed by their first frame's timestamp, not a sequence, in Rust, JS, and every binding [#8638](https://github.com/moq-dev/moq/pull/8638), [#8908](https://github.com/moq-dev/moq/pull/8908), [#9848](https://github.com/moq-dev/moq/pull/9848), [#8915](https://github.com/moq-dev/moq/pull/8915), [#9002](https://github.com/moq-dev/moq/pull/9002)
+- Subscriptions take a `Delay { min, max }`; publisher retention is `max_age`, subscriber staleness is `max_delay` [#7597](https://github.com/moq-dev/moq/pull/7597), [#7697](https://github.com/moq-dev/moq/pull/7697), [#7311](https://github.com/moq-dev/moq/pull/7311), [#4917](https://github.com/moq-dev/moq/pull/4917)
+- `Max Age` is a live range's staleness budget, and supersession ages by wall clock as well as media time [#9409](https://github.com/moq-dev/moq/pull/9409), [#5548](https://github.com/moq-dev/moq/pull/5548)
+- A live join is a range's live start, placed by the subscriber's `Min Age` and asked upstream per join [#9316](https://github.com/moq-dev/moq/pull/9316), [#9265](https://github.com/moq-dev/moq/pull/9265), [#8958](https://github.com/moq-dev/moq/pull/8958), [#9490](https://github.com/moq-dev/moq/pull/9490)
+- Time anchors for subscription ranges, including `Anchor::Oldest` [#6074](https://github.com/moq-dev/moq/pull/6074), [#5929](https://github.com/moq-dev/moq/pull/5929), [#9406](https://github.com/moq-dev/moq/pull/9406), [#8204](https://github.com/moq-dev/moq/pull/8204)
+- Each subscriber gets its own ranges, and tracks fill the groups readers miss, in Rust and JS [#6171](https://github.com/moq-dev/moq/pull/6171), [#7696](https://github.com/moq-dev/moq/pull/7696), [#7845](https://github.com/moq-dev/moq/pull/7845), [#7625](https://github.com/moq-dev/moq/pull/7625), [#7545](https://github.com/moq-dev/moq/pull/7545)
+- Subscribers choose group order; an ordered track reports groups it gives up on [#5385](https://github.com/moq-dev/moq/pull/5385), [#9529](https://github.com/moq-dev/moq/pull/9529), [#8910](https://github.com/moq-dev/moq/pull/8910), [#9196](https://github.com/moq-dev/moq/pull/9196)
+- Tracks are timed or untimed, nothing fills in a timestamp on receive, and a timed track refuses a rewinding group [#4822](https://github.com/moq-dev/moq/pull/4822), [#5083](https://github.com/moq-dev/moq/pull/5083), [#5803](https://github.com/moq-dev/moq/pull/5803)
+- Timestamps bounded to 2^61 - 1; JavaScript carries group IDs past 2^53 as bigint [#6168](https://github.com/moq-dev/moq/pull/6168), [#7681](https://github.com/moq-dev/moq/pull/7681), [#7854](https://github.com/moq-dev/moq/pull/7854)
+- Signed track priorities (-128 to 127, 0 unset) with a publisher tiebreak [#6142](https://github.com/moq-dev/moq/pull/6142)
+- Track demand reports the wanted group and refreshes on join or interval; on-demand publishers end idle tracks with `abort_unwanted` [#5930](https://github.com/moq-dev/moq/pull/5930), [#9054](https://github.com/moq-dev/moq/pull/9054), [#6030](https://github.com/moq-dev/moq/pull/6030), [#8815](https://github.com/moq-dev/moq/pull/8815), [#8906](https://github.com/moq-dev/moq/pull/8906), [#8897](https://github.com/moq-dev/moq/pull/8897)
+- Permanent skip and retryable abort replace per-group error codes; a failed group is a gap readers read past [#10112](https://github.com/moq-dev/moq/pull/10112), [#9847](https://github.com/moq-dev/moq/pull/9847)
+- Datagram tracks are a separate kind from stream tracks, bounded by the group range and unfetchable [#7752](https://github.com/moq-dev/moq/pull/7752), [#7846](https://github.com/moq-dev/moq/pull/7846), [#4982](https://github.com/moq-dev/moq/pull/4982), [#7847](https://github.com/moq-dev/moq/pull/7847)
+
+### Routing & clustering
+
+- lite-07 route layer: per-origin routes, scoped to interested streams and presented incrementally, in Rust and JavaScript [#7676](https://github.com/moq-dev/moq/pull/7676), [#7764](https://github.com/moq-dev/moq/pull/7764), [#8023](https://github.com/moq-dev/moq/pull/8023), [#8293](https://github.com/moq-dev/moq/pull/8293), [#8443](https://github.com/moq-dev/moq/pull/8443)
+- Cache-aware routing with warm routes carrying hops, cost, and carrier [#8457](https://github.com/moq-dev/moq/pull/8457), [#8615](https://github.com/moq-dev/moq/pull/8615), [#8732](https://github.com/moq-dev/moq/pull/8732)
+- Multicast route rule as a sans-IO router, routing by path with a route per scope [#8901](https://github.com/moq-dev/moq/pull/8901), [#8987](https://github.com/moq-dev/moq/pull/8987), [#8622](https://github.com/moq-dev/moq/pull/8622), [#8728](https://github.com/moq-dev/moq/pull/8728)
+- A lite-07 route names the nodes it crossed and is never feasible where it has been [#8487](https://github.com/moq-dev/moq/pull/8487)
+- Seamless route switches: the replaced copy stops at the frame the new one resumes, and a reader on a failed copy continues on the re-offer [#9402](https://github.com/moq-dev/moq/pull/9402), [#5836](https://github.com/moq-dev/moq/pull/5836), [#8546](https://github.com/moq-dev/moq/pull/8546)
+- Multi-CDN failover ranked by per-link priority; JS sessions take a link cost and priority [#5144](https://github.com/moq-dev/moq/pull/5144), [#9697](https://github.com/moq-dev/moq/pull/9697)
+- A dual-homed publisher's other links survive doubt about one; stale sessions' routes are demoted (`RouteInfo::draining`), [#8734](https://github.com/moq-dev/moq/pull/8734), [#9838](https://github.com/moq-dev/moq/pull/9838)
+- A refused forwarded route drops the route, not the session; a withdrawn claim ends across mixed lite-06 and lite-07 relays [#8672](https://github.com/moq-dev/moq/pull/8672), [#8358](https://github.com/moq-dev/moq/pull/8358)
+- Upstream cluster links and `tls://` QMux links [#4816](https://github.com/moq-dev/moq/pull/4816)
+- Cluster mTLS: a listener requiring a client certificate, and NixOS relays authenticating peers [#9403](https://github.com/moq-dev/moq/pull/9403), [#8301](https://github.com/moq-dev/moq/pull/8301)
+- Cluster peer tokens rotate on the live session; advertised hop paths are bounded [#9380](https://github.com/moq-dev/moq/pull/9380), [#6427](https://github.com/moq-dev/moq/pull/6427)
+- Flights: a reader at a shed frame replays through a separate paced copy; ingest paced by a group's fastest reader [#7944](https://github.com/moq-dev/moq/pull/7944), [#7388](https://github.com/moq-dev/moq/pull/7388), [#8017](https://github.com/moq-dev/moq/pull/8017)
+- Origins discover only the prefixes their readers watch, and can exclude a subtree [#5466](https://github.com/moq-dev/moq/pull/5466), [#6165](https://github.com/moq-dev/moq/pull/6165), [#6530](https://github.com/moq-dev/moq/pull/6530), [#6932](https://github.com/moq-dev/moq/pull/6932)
+
+### QUIC, kuic, and congestion control
+
+- kuic: a sans-IO QUIC state machine forked from quinn-proto (was moq-quic), running moq-tokio and moq-uring [#4879](https://github.com/moq-dev/moq/pull/4879), [#5664](https://github.com/moq-dev/moq/pull/5664), [#9996](https://github.com/moq-dev/moq/pull/9996)
+- kuic-sock (was moq-sock), built on quinn-udp [#4913](https://github.com/moq-dev/moq/pull/4913), [#10066](https://github.com/moq-dev/moq/pull/10066)
+- Multipath QUIC groundwork in kuic (not usable yet; there is no multipath connection): RFC 10069 frames, per-path connection IDs, reset tokens, and packet protection [#10451](https://github.com/moq-dev/moq/pull/10451), [#10464](https://github.com/moq-dev/moq/pull/10464), [#10551](https://github.com/moq-dev/moq/pull/10551)
+- BBR3 is the default congestion controller, with a forward-delay bound and app-limited ProbeRTT skip [#4921](https://github.com/moq-dev/moq/pull/4921), [#7544](https://github.com/moq-dev/moq/pull/7544), [#6755](https://github.com/moq-dev/moq/pull/6755)
+- kongest (was moq-congestion): transport-neutral controllers, with GCC and SCReAMv2 candidates behind a lab feature [#6602](https://github.com/moq-dev/moq/pull/6602), [#6719](https://github.com/moq-dev/moq/pull/6719), [#7546](https://github.com/moq-dev/moq/pull/7546), [#7547](https://github.com/moq-dev/moq/pull/7547), [#8850](https://github.com/moq-dev/moq/pull/8850)
+- Congestion control chosen by algorithm name; applications can run their own controller [#8944](https://github.com/moq-dev/moq/pull/8944), [#7467](https://github.com/moq-dev/moq/pull/7467), [#10744](https://github.com/moq-dev/moq/pull/10744)
+- Hierarchical send groups (one per subscription), with datagrams scheduled in their group [#5711](https://github.com/moq-dev/moq/pull/5711), [#5770](https://github.com/moq-dev/moq/pull/5770)
+- Reliable reset from a send-stream checkpoint; receive leases bound incomplete messages [#5690](https://github.com/moq-dev/moq/pull/5690), [#5817](https://github.com/moq-dev/moq/pull/5817), [#5878](https://github.com/moq-dev/moq/pull/5878), [#10378](https://github.com/moq-dev/moq/pull/10378)
+- Bandwidth probing by resending in-flight STREAM data; sending and receive credit paced to a bitrate cap [#6635](https://github.com/moq-dev/moq/pull/6635), [#6248](https://github.com/moq-dev/moq/pull/6248), [#7094](https://github.com/moq-dev/moq/pull/7094)
+- Keep-alive derived from the idle timeout, and liveness from the idle timeout and PING interval alone [#7347](https://github.com/moq-dev/moq/pull/7347), [#9698](https://github.com/moq-dev/moq/pull/9698), [#10130](https://github.com/moq-dev/moq/pull/10130)
+- Relay QUIC endpoint can shard per core (Linux, opt-in via `[runtime] workers`); packets forwarded to their owner by QUIC-LB server ID [#5688](https://github.com/moq-dev/moq/pull/5688), [#7539](https://github.com/moq-dev/moq/pull/7539)
+- QUIC v1 only, with plain configs and endpoint-owned sockets; stateless reset key from `listen.reset.secret` [#7045](https://github.com/moq-dev/moq/pull/7045), [#5910](https://github.com/moq-dev/moq/pull/5910)
+- qlog always compiled in; session stats count credit stalls, receive-window stalls, congestion-held sends, and lost bytes [#8853](https://github.com/moq-dev/moq/pull/8853), [#9328](https://github.com/moq-dev/moq/pull/9328), [#9398](https://github.com/moq-dev/moq/pull/9398), [#9446](https://github.com/moq-dev/moq/pull/9446)
+- qmux runs in tree on the QUIC stream state machine as one caller-spawned driver, with receive credit leases [#6231](https://github.com/moq-dev/moq/pull/6231), [#7494](https://github.com/moq-dev/moq/pull/7494), [#7624](https://github.com/moq-dev/moq/pull/7624)
+- qmux holds TCP's unsent queue to the congestion window and counts kernel TCP bytes as wire bytes [#9242](https://github.com/moq-dev/moq/pull/9242), [#9400](https://github.com/moq-dev/moq/pull/9400)
+- A WebSocket fallback session upgrades back to QUIC once UDP works [#4180](https://github.com/moq-dev/moq/pull/4180), [#8330](https://github.com/moq-dev/moq/pull/8330)
+
+### Relay & operations
+
+- Restart beside a draining relay without dropping sessions, by handing over sockets [#8596](https://github.com/moq-dev/moq/pull/8596)
+- A stock relay keeps 10% of system memory free [#9269](https://github.com/moq-dev/moq/pull/9269)
+- One TCP port for HTTP, RTMP, RTMPS, and `tls://`; one UDP port for QUIC and the WebRTC media path [#7362](https://github.com/moq-dev/moq/pull/7362), [#7095](https://github.com/moq-dev/moq/pull/7095)
+- Bitrate caps enforced on QUIC sessions and gateway ingest [#7535](https://github.com/moq-dev/moq/pull/7535), [#10041](https://github.com/moq-dev/moq/pull/10041)
+- Bounded resources: client and peer request caps, peer-declared lengths, live edges in bytes, and group fronts shed past a 32 MB tail [#5310](https://github.com/moq-dev/moq/pull/5310), [#4820](https://github.com/moq-dev/moq/pull/4820), [#9308](https://github.com/moq-dev/moq/pull/9308), [#6993](https://github.com/moq-dev/moq/pull/6993)
+- moq-transport served from the io_uring workers, which run through `Connection` and moq-net's accept policy [#5821](https://github.com/moq-dev/moq/pull/5821), [#5023](https://github.com/moq-dev/moq/pull/5023), [#8082](https://github.com/moq-dev/moq/pull/8082)
+- Client certificates verified on `tls://` listeners and reloaded from disk on dial; rotating TLS identity shared across workers [#7358](https://github.com/moq-dev/moq/pull/7358), [#7906](https://github.com/moq-dev/moq/pull/7906), [#5312](https://github.com/moq-dev/moq/pull/5312)
+- In-band token verifications queue instead of being refused past 128 [#5614](https://github.com/moq-dev/moq/pull/5614)
+- `/metrics`: cache pool charge, pins, and capacity; announce metrics; wire and control bytes; refused sessions by reason; idle vs active sessions [#10096](https://github.com/moq-dev/moq/pull/10096), [#5696](https://github.com/moq-dev/moq/pull/5696), [#6235](https://github.com/moq-dev/moq/pull/6235), [#4825](https://github.com/moq-dev/moq/pull/4825), [#8033](https://github.com/moq-dev/moq/pull/8033)
+- Stats published as tracks of one node broadcast, per root, with per-group totals and requested prefix tracks [#6428](https://github.com/moq-dev/moq/pull/6428), [#9384](https://github.com/moq-dev/moq/pull/9384), [#5084](https://github.com/moq-dev/moq/pull/5084), [#5811](https://github.com/moq-dev/moq/pull/5811)
+- Drain cuts and outbound peer connect history reported [#7858](https://github.com/moq-dev/moq/pull/7858), [#7776](https://github.com/moq-dev/moq/pull/7776)
+- Settings parse once into a validated configuration; unread `MOQ_*` variables refused at startup; Docker image runs unprivileged [#8224](https://github.com/moq-dev/moq/pull/8224), [#6633](https://github.com/moq-dev/moq/pull/6633), [#6774](https://github.com/moq-dev/moq/pull/6774)
+
+### Auth
+
+- Grants are path prefixes again; wildcards refused at startup [#9251](https://github.com/moq-dev/moq/pull/9251)
+- Per-connection tokens with an answer, and an auth handle that outlives its session [#6834](https://github.com/moq-dev/moq/pull/6834), [#6109](https://github.com/moq-dev/moq/pull/6109)
+- Request tokens: per-request auth, shared grants, and attachment leases [#5148](https://github.com/moq-dev/moq/pull/5148), [#7211](https://github.com/moq-dev/moq/pull/7211)
+- In-band grants and live announcements renew their auth [#5282](https://github.com/moq-dev/moq/pull/5282), [#5695](https://github.com/moq-dev/moq/pull/5695)
+- A credential is a handle routes and claims name, in every binding; JS reports the peer's verdict on its tokens [#8516](https://github.com/moq-dev/moq/pull/8516), [#8902](https://github.com/moq-dev/moq/pull/8902)
+- Tokens signed at each dial and carried in the URL's auth parameter on reconnect [#9515](https://github.com/moq-dev/moq/pull/9515), [#9215](https://github.com/moq-dev/moq/pull/9215)
+- `exclude_hidden` keeps a publisher off hidden paths; nested bitrate caps; a relay refuses a grant it does not fully understand [#10473](https://github.com/moq-dev/moq/pull/10473), [#10554](https://github.com/moq-dev/moq/pull/10554), [#5697](https://github.com/moq-dev/moq/pull/5697), [#8933](https://github.com/moq-dev/moq/pull/8933)
+- Peer grants signed only by ES256 or EdDSA keys; typed refusal reasons; tokens written as documented with a typed `jti` [#7303](https://github.com/moq-dev/moq/pull/7303), [#5996](https://github.com/moq-dev/moq/pull/5996), [#9001](https://github.com/moq-dev/moq/pull/9001)
+- `moq auth sign` defaults to an expiry; `moq auth serve` refuses unauthenticated public callers and scopes client certificates by chain [#8205](https://github.com/moq-dev/moq/pull/8205), [#7953](https://github.com/moq-dev/moq/pull/7953)
+- Lease-driven gateway admission; Rust and JS share one token and key-set corpus [#3943](https://github.com/moq-dev/moq/pull/3943), [#10114](https://github.com/moq-dev/moq/pull/10114), [#8221](https://github.com/moq-dev/moq/pull/8221)
+
+### Media: publish and encode
+
+- VA-API H.265 encode and decode, on by default; VideoToolbox on iOS [#8013](https://github.com/moq-dev/moq/pull/8013), [#4638](https://github.com/moq-dev/moq/pull/4638)
+- Android MediaCodec and V4L2 through the bindings, with decoder backend selection [#9908](https://github.com/moq-dev/moq/pull/9908), [#10434](https://github.com/moq-dev/moq/pull/10434)
+- Capture publishes scaled simulcast renditions, disabling rungs the bandwidth grant cannot fund [#9182](https://github.com/moq-dev/moq/pull/9182), [#6781](https://github.com/moq-dev/moq/pull/6781), [#7029](https://github.com/moq-dev/moq/pull/7029), [#8964](https://github.com/moq-dev/moq/pull/8964)
+- Constant-quality video under a hard peak at the cap, spending less on calm scenes (Linux, VideoToolbox, Media Foundation), [#9026](https://github.com/moq-dev/moq/pull/9026), [#8905](https://github.com/moq-dev/moq/pull/8905), [#8972](https://github.com/moq-dev/moq/pull/8972), [#9715](https://github.com/moq-dev/moq/pull/9715)
+- One QP range bounds every encoder; OpenH264 fallback is opt-in with a configurable quantizer floor [#10110](https://github.com/moq-dev/moq/pull/10110), [#5771](https://github.com/moq-dev/moq/pull/5771), [#9187](https://github.com/moq-dev/moq/pull/9187)
+- A still screen repeats at a 4 Hz floor; a keyframe is forced when a joiner wants a fresh group [#8973](https://github.com/moq-dev/moq/pull/8973), [#6048](https://github.com/moq-dev/moq/pull/6048)
+- NVIDIA transcodes no longer serialize on per-frame driver calls [#8693](https://github.com/moq-dev/moq/pull/8693)
+- Wayland window selection through the system portal, with restore tokens [#5089](https://github.com/moq-dev/moq/pull/5089), [#5566](https://github.com/moq-dev/moq/pull/5566), [#8562](https://github.com/moq-dev/moq/pull/8562)
+- External Vulkan encoder inputs, texture readback without an encoder, and colour primaries carried through decode [#4975](https://github.com/moq-dev/moq/pull/4975), [#8056](https://github.com/moq-dev/moq/pull/8056), [#5808](https://github.com/moq-dev/moq/pull/5808)
+- Capture encodes while enabled, with on-demand as an opt-in (Rust, CLI, browser), [#7164](https://github.com/moq-dev/moq/pull/7164), [#7159](https://github.com/moq-dev/moq/pull/7159), [#7188](https://github.com/moq-dev/moq/pull/7188), [#7143](https://github.com/moq-dev/moq/pull/7143)
+- Browser publish: `capture="release"` closes devices while muted or invisible [#7746](https://github.com/moq-dev/moq/pull/7746)
+- Opus loss concealment for CELT, SILK, and hybrid packets [#9562](https://github.com/moq-dev/moq/pull/9562), [#9578](https://github.com/moq-dev/moq/pull/9578)
+- Native audio playback uses NetEq time stretch and fills declared silence with comfort noise [#7856](https://github.com/moq-dev/moq/pull/7856), [#8010](https://github.com/moq-dev/moq/pull/8010)
+- Audio groups span 100 ms by default [#9561](https://github.com/moq-dev/moq/pull/9561), [#4910](https://github.com/moq-dev/moq/pull/4910), [#9823](https://github.com/moq-dev/moq/pull/9823)
+- Audio bus with several mixes, mix-minus, positioned channels, and panning; device-independent echo processing [#7726](https://github.com/moq-dev/moq/pull/7726), [#8274](https://github.com/moq-dev/moq/pull/8274), [#8273](https://github.com/moq-dev/moq/pull/8273), [#8180](https://github.com/moq-dev/moq/pull/8180), [#7369](https://github.com/moq-dev/moq/pull/7369)
+- Voice gate: silent talkers send nothing, and push-to-talk suppresses silence [#9031](https://github.com/moq-dev/moq/pull/9031), [#8998](https://github.com/moq-dev/moq/pull/8998), [#9000](https://github.com/moq-dev/moq/pull/9000), [#7942](https://github.com/moq-dev/moq/pull/7942)
+- moq-transcode: one encoder session budget, `Ladder::yields`, per-rendition lateness and applied controls [#8725](https://github.com/moq-dev/moq/pull/8725), [#10011](https://github.com/moq-dev/moq/pull/10011), [#10091](https://github.com/moq-dev/moq/pull/10091), [#7905](https://github.com/moq-dev/moq/pull/7905)
+
+### Media: watch and playback
+
+- WebGPU video rendering in the player [#5138](https://github.com/moq-dev/moq/pull/5138)
+- Interlaced H.264 via software decode and deinterlacing; AAC through the `@moq/libav` fallback [#6560](https://github.com/moq-dev/moq/pull/6560), [#6243](https://github.com/moq-dev/moq/pull/6243), [#8260](https://github.com/moq-dev/moq/pull/8260)
+- One decoder support probe for audio and video [#7359](https://github.com/moq-dev/moq/pull/7359), [#8261](https://github.com/moq-dev/moq/pull/8261)
+- Players pick renditions by viewport orientation, catalog `preference`, and the viewer's bandwidth grant [#9287](https://github.com/moq-dev/moq/pull/9287), [#5840](https://github.com/moq-dev/moq/pull/5840), [#8061](https://github.com/moq-dev/moq/pull/8061), [#8018](https://github.com/moq-dev/moq/pull/8018)
+- Rendition selection across a catalog's includes; `video-priority` and `audio-priority` attributes [#8727](https://github.com/moq-dev/moq/pull/8727), [#9088](https://github.com/moq-dev/moq/pull/9088)
+- Per-track timelines on a shared `Sync` clock, with audio placed where it is heard and a stretch bound [#7941](https://github.com/moq-dev/moq/pull/7941), [#6438](https://github.com/moq-dev/moq/pull/6438), [#8676](https://github.com/moq-dev/moq/pull/8676), [#8532](https://github.com/moq-dev/moq/pull/8532)
+- Auto playout target measured from arrival timing; two decoders keep playback live through refresh recovery [#4162](https://github.com/moq-dev/moq/pull/4162), [#7376](https://github.com/moq-dev/moq/pull/7376)
+- A watcher reads connecting while offline, a refused broadcast reports an error, and mute is independent from volume [#8488](https://github.com/moq-dev/moq/pull/8488), [50d89595fd](https://github.com/moq-dev/moq/commit/50d89595fd81c45ce563b1758d7a9a035146d97d), [#6895](https://github.com/moq-dev/moq/pull/6895)
+- Browser publisher and player report stats and feedback, graded into client health [#7222](https://github.com/moq-dev/moq/pull/7222), [#6654](https://github.com/moq-dev/moq/pull/6654), [#9822](https://github.com/moq-dev/moq/pull/9822), [#10414](https://github.com/moq-dev/moq/pull/10414)
+- Players follow announce restarts and skip catalog entries newer than they read [#5154](https://github.com/moq-dev/moq/pull/5154), [#8950](https://github.com/moq-dev/moq/pull/8950)
+- `toHang` exports the player's MSF-to-hang conversion [#10133](https://github.com/moq-dev/moq/pull/10133)
+
+### Catalog (hang)
+
+- hang-04: clock and join interval under one `sync` section; updates take effect at their timestamp [#8977](https://github.com/moq-dev/moq/pull/8977), [#8907](https://github.com/moq-dev/moq/pull/8907), [#9281](https://github.com/moq-dev/moq/pull/9281)
+- Readers refuse catalogs needing a newer reader and mis-shaped sections [#5806](https://github.com/moq-dev/moq/pull/5806), [#8920](https://github.com/moq-dev/moq/pull/8920), [#7035](https://github.com/moq-dev/moq/pull/7035)
+- `raw` and `cts` containers; one `enabled` flag replaces `stalled` [#9553](https://github.com/moq-dev/moq/pull/9553), [#4915](https://github.com/moq-dev/moq/pull/4915)
+- VR projection, stereo, and ambisonic metadata, filled on import; colour model from bitstream then container [#5543](https://github.com/moq-dev/moq/pull/5543), [#7308](https://github.com/moq-dev/moq/pull/7308), [#5846](https://github.com/moq-dev/moq/pull/5846)
+- Video rendition `preference`, and track names separate from catalog IDs [#5840](https://github.com/moq-dev/moq/pull/5840), [#5367](https://github.com/moq-dev/moq/pull/5367)
+- Transcript revisions carried as timed captions [#10426](https://github.com/moq-dev/moq/pull/10426)
+- Media stats and viewer feedback schemas; jitter and delay measured from timestamps [#5643](https://github.com/moq-dev/moq/pull/5643), [#9752](https://github.com/moq-dev/moq/pull/9752), [#6595](https://github.com/moq-dev/moq/pull/6595)
+- HLS segments numbered on the catalog's `sync.interval` grid, so renditions need no aligned groups [#7652](https://github.com/moq-dev/moq/pull/7652)
+
+### Containers & gateways
+
+- MPEG-TS passthrough: import carries the multiplex whole, export writes it back on a fixed delay, and raw TS rides hang and MSFTS [#5003](https://github.com/moq-dev/moq/pull/5003), [#5349](https://github.com/moq-dev/moq/pull/5349), [#10304](https://github.com/moq-dev/moq/pull/10304)
+- TS import splices or restarts on clock steps, and exports follow restarted imports and moved PMT PIDs [#9069](https://github.com/moq-dev/moq/pull/9069), [#9385](https://github.com/moq-dev/moq/pull/9385), [#7144](https://github.com/moq-dev/moq/pull/7144), [#7182](https://github.com/moq-dev/moq/pull/7182)
+- TS export: fixed-delay jitter buffer, per-PID T-STD admission, `--follow`, and `--stitch` [#4645](https://github.com/moq-dev/moq/pull/4645), [#6656](https://github.com/moq-dev/moq/pull/6656), [#5147](https://github.com/moq-dev/moq/pull/5147)
+- TS import counts TR 101 290 errors and reports health [#4750](https://github.com/moq-dev/moq/pull/4750), [#5849](https://github.com/moq-dev/moq/pull/5849)
+- Private PES imported whole and exported at its placement; TS video assembled across PES boundaries [#5921](https://github.com/moq-dev/moq/pull/5921), [#5832](https://github.com/moq-dev/moq/pull/5832), [#6534](https://github.com/moq-dev/moq/pull/6534)
+- Caption import: fMP4 TTML and WebVTT, plus timed SRT and WebVTT files [#5855](https://github.com/moq-dev/moq/pull/5855), [#5596](https://github.com/moq-dev/moq/pull/5596), [#5281](https://github.com/moq-dev/moq/pull/5281)
+- `moq export mp4 --output` records a crash-safe MP4; `moq repair mp4` finishes a cut-short one [#7357](https://github.com/moq-dev/moq/pull/7357), [#7559](https://github.com/moq-dev/moq/pull/7559), [#7560](https://github.com/moq-dev/moq/pull/7560)
+- Finished MP4s carry chapters; MP4 exports report samples written per track [#9284](https://github.com/moq-dev/moq/pull/9284), [#10593](https://github.com/moq-dev/moq/pull/10593)
+- FLV export built from a catalog stream; surround Opus through CMAF `dOps` [#4987](https://github.com/moq-dev/moq/pull/4987), [#7336](https://github.com/moq-dev/moq/pull/7336)
+- Importers publish stream timestamps mapped to wall time by the catalog clock, refuse rewinds, and keep group starts increasing [fb1bbb7efc](https://github.com/moq-dev/moq/commit/fb1bbb7efc90198f4ca54df882b7341ebce2dd11), [798ce057fb](https://github.com/moq-dev/moq/commit/798ce057fb0652cf91c23313de7a2558a3534eda), [e31fe8d098](https://github.com/moq-dev/moq/commit/e31fe8d0988fe51a56b42b911475f651486175a7)
+- Foreign-timeline ingests shift onto the catalog clock, and broadcast wall times track UTC for any session length [#9633](https://github.com/moq-dev/moq/pull/9633), [#5082](https://github.com/moq-dev/moq/pull/5082), [#8272](https://github.com/moq-dev/moq/pull/8272), [#9169](https://github.com/moq-dev/moq/pull/9169)
+- H.264 and H.265 parsed by kodecs-h264 and kodecs-h265 [#10054](https://github.com/moq-dev/moq/pull/10054), [#10179](https://github.com/moq-dev/moq/pull/10179)
+- Media parsers reachable by untrusted publishers are fuzzed [#7313](https://github.com/moq-dev/moq/pull/7313)
+- HLS: `moq-hls` server evicts idle broadcasts and coalesces segment fetches; record to a directory with `export hls --output` [#10343](https://github.com/moq-dev/moq/pull/10343), [#6777](https://github.com/moq-dev/moq/pull/6777)
+- HLS: bounded and range-addressed playlists; size a cursor's next segment before fetching it [#4978](https://github.com/moq-dev/moq/pull/4978), [#5705](https://github.com/moq-dev/moq/pull/5705), [#8335](https://github.com/moq-dev/moq/pull/8335), [#8313](https://github.com/moq-dev/moq/pull/8313)
+- RTMP: dial `rtmp://` and `rtmps://`, with protocol handling from kodecs-rtmp [#8744](https://github.com/moq-dev/moq/pull/8744), [#10053](https://github.com/moq-dev/moq/pull/10053)
+- SRT: per-connection passphrase encryption [#10729](https://github.com/moq-dev/moq/pull/10729)
+- RTSP: new `moq-rtsp` crate and `moq import rtsp` for IP cameras [#5859](https://github.com/moq-dev/moq/pull/5859)
+- WebRTC: WHIP publishers steered to a bitrate cap [#7373](https://github.com/moq-dev/moq/pull/7373)
+- Gateways admit sessions the same way, share one ingest and bandwidth limit, and mint an epoch per ingest connection [#8949](https://github.com/moq-dev/moq/pull/8949), [#8299](https://github.com/moq-dev/moq/pull/8299), [#4962](https://github.com/moq-dev/moq/pull/4962)
+- GStreamer: `moqsink` cache-expiry, demand, and bandwidth grants; `moqsrc` max-delay and follows restarts [#9653](https://github.com/moq-dev/moq/pull/9653), [#7252](https://github.com/moq-dev/moq/pull/7252), [#7734](https://github.com/moq-dev/moq/pull/7734), [#7084](https://github.com/moq-dev/moq/pull/7084), [#5191](https://github.com/moq-dev/moq/pull/5191), [#6394](https://github.com/moq-dev/moq/pull/6394)
+- OBS: encoder follows the bandwidth grant, Opus through moq-audio, low-latency tuning, fresh epoch per stream [#5845](https://github.com/moq-dev/moq/pull/5845), [#5835](https://github.com/moq-dev/moq/pull/5835), [#5837](https://github.com/moq-dev/moq/pull/5837), [#8775](https://github.com/moq-dev/moq/pull/8775), [#5551](https://github.com/moq-dev/moq/pull/5551)
+
+### Archives
+
+- `archive::Producer` records every track of a broadcast; `archive::Consumer` serves a stored one [#6160](https://github.com/moq-dev/moq/pull/6160), [#6262](https://github.com/moq-dev/moq/pull/6262)
+- Archive format version 2, recording to stores without conditional create [#8932](https://github.com/moq-dev/moq/pull/8932), [#9918](https://github.com/moq-dev/moq/pull/9918)
+- Declared group ends, untimed tracks, and per-track durations persisted and replayed [#10306](https://github.com/moq-dev/moq/pull/10306), [#5720](https://github.com/moq-dev/moq/pull/5720), [#5715](https://github.com/moq-dev/moq/pull/5715)
+
+### End-to-end encryption
+
+- moq-e2ee publishes its finished format, moq-e2ee-01 [#10184](https://github.com/moq-dev/moq/pull/10184)
+- Semantic track names through broadcast wrappers, with reversible physical names [#5876](https://github.com/moq-dev/moq/pull/5876), [#6665](https://github.com/moq-dev/moq/pull/6665), [#7307](https://github.com/moq-dev/moq/pull/7307)
+
+### Bindings (C, C++, Python, Go, Swift, Kotlin, Dart)
+
+- The hand-written C API ships as libmoq, at parity with moq-ffi [#8941](https://github.com/moq-dev/moq/pull/8941), [#8060](https://github.com/moq-dev/moq/pull/8060), [#9922](https://github.com/moq-dev/moq/pull/9922)
+- The `moq` C++ package over moq-ffi, with one `moq::expected` [#4079](https://github.com/moq-dev/moq/pull/4079), [#5727](https://github.com/moq-dev/moq/pull/5727), [#6476](https://github.com/moq-dev/moq/pull/6476)
+- Kotlin published to maven.moq.dev; Go served from go.moq.dev; Dart ships codecs [#9905](https://github.com/moq-dev/moq/pull/9905), [#8743](https://github.com/moq-dev/moq/pull/8743), [#5839](https://github.com/moq-dev/moq/pull/5839)
+- Async wrappers behind default-off `async` features; native drivers on a worker pool [#7607](https://github.com/moq-dev/moq/pull/7607), [#5265](https://github.com/moq-dev/moq/pull/5265), [#7497](https://github.com/moq-dev/moq/pull/7497)
+- Smaller moq-ffi native libraries [#9900](https://github.com/moq-dev/moq/pull/9900)
+- Exact `value, scale` timestamps, with `Time` as the one timestamp anchor [#6946](https://github.com/moq-dev/moq/pull/6946), [#9190](https://github.com/moq-dev/moq/pull/9190)
+- Subscriptions take `Delay { min, max }`; a null max delay or max age means no limit [#7697](https://github.com/moq-dev/moq/pull/7697), [#7077](https://github.com/moq-dev/moq/pull/7077), [#8948](https://github.com/moq-dev/moq/pull/8948)
+- Datagram tracks, byte-stream simulcast ladders, metadata subscriptions, and `proxy` in origin config [#7847](https://github.com/moq-dev/moq/pull/7847), [#7699](https://github.com/moq-dev/moq/pull/7699), [#9793](https://github.com/moq-dev/moq/pull/9793), [#10614](https://github.com/moq-dev/moq/pull/10614)
+- Decoders choose where to start and read gaps and ends; decoded frames own their surface [#7288](https://github.com/moq-dev/moq/pull/7288), [#7033](https://github.com/moq-dev/moq/pull/7033), [#6745](https://github.com/moq-dev/moq/pull/6745), [#4094](https://github.com/moq-dev/moq/pull/4094)
+- Errors classify as auth, shutdown, or retryable; every binding names itself in `SETUP` [#9167](https://github.com/moq-dev/moq/pull/9167), [#6775](https://github.com/moq-dev/moq/pull/6775), [#6131](https://github.com/moq-dev/moq/pull/6131)
+- moq-json windows and audio playout delay in every binding [#6597](https://github.com/moq-dev/moq/pull/6597), [#7082](https://github.com/moq-dev/moq/pull/7082), [#5844](https://github.com/moq-dev/moq/pull/5844)
+
+### JavaScript packages
+
+- `@moq/net` speaks the lite-07 route layer, ranges, and datagram tracks, caching into a per-broadcast byte pool [#8443](https://github.com/moq-dev/moq/pull/8443), [#6949](https://github.com/moq-dev/moq/pull/6949), [#7846](https://github.com/moq-dev/moq/pull/7846), [#8177](https://github.com/moq-dev/moq/pull/8177)
+- `@moq/net` requests are awaitable, and names match Rust [#8953](https://github.com/moq-dev/moq/pull/8953)
+- `@moq/clock`: durations and instants are Clock types, with timeouts on the installed clock [#5706](https://github.com/moq-dev/moq/pull/5706), [#8295](https://github.com/moq-dev/moq/pull/8295), [#8339](https://github.com/moq-dev/moq/pull/8339)
+- `@moq/signals` notifies on any change and runs effect cleanups last-in, first-out [#8942](https://github.com/moq-dev/moq/pull/8942), [#4889](https://github.com/moq-dev/moq/pull/4889)
+- `@moq/obs` sets up a local OBS Studio from a web page over obs-websocket [#8721](https://github.com/moq-dev/moq/pull/8721)
+- `@moq/room`: local audio controls, the audio join on `Local`, closable metadata publications [#8142](https://github.com/moq-dev/moq/pull/8142), [#9441](https://github.com/moq-dev/moq/pull/9441), [#10413](https://github.com/moq-dev/moq/pull/10413)
+- Web components reflect state and refuse invalid configuration; the WebSocket fallback loads lazily [#6904](https://github.com/moq-dev/moq/pull/6904), [#8719](https://github.com/moq-dev/moq/pull/8719)
+
+### CLI & tooling
+
+- `moq announced` follows a relay's announcements; `moq fetch` writes one group to stdout [#4877](https://github.com/moq-dev/moq/pull/4877), [#4032](https://github.com/moq-dev/moq/pull/4032)
+- `--video` and `--audio` select each medium; `moq play` plays audio without a display [#7261](https://github.com/moq-dev/moq/pull/7261), [#4873](https://github.com/moq-dev/moq/pull/4873), [#5280](https://github.com/moq-dev/moq/pull/5280)
+- Import, capture, playback, and gateway stats, with viewer feedback via `--echo-path` [#5848](https://github.com/moq-dev/moq/pull/5848), [#7091](https://github.com/moq-dev/moq/pull/7091), [#10436](https://github.com/moq-dev/moq/pull/10436), [#6552](https://github.com/moq-dev/moq/pull/6552)
+- `moq --epoch` replaces `--hop` [#4969](https://github.com/moq-dev/moq/pull/4969)
+- Install with `curl -fsSL https://moq.sh | sh`; cargo binstall finds moq-cli and moq-relay binaries [#4839](https://github.com/moq-dev/moq/pull/4839), [#8586](https://github.com/moq-dev/moq/pull/8586)
+- `moq-studio`, a native streaming studio, now lives in moq-dev/studio [#6797](https://github.com/moq-dev/moq/pull/6797), [#7635](https://github.com/moq-dev/moq/pull/7635)
+
+### Performance
+
+- Idle connections use less memory: smaller idle session state, a QUIC event queue of about 1 KiB, and unneeded state dropped [#9832](https://github.com/moq-dev/moq/pull/9832), [#9834](https://github.com/moq-dev/moq/pull/9834), [#9827](https://github.com/moq-dev/moq/pull/9827), [#9828](https://github.com/moq-dev/moq/pull/9828)
+- Relay live reads cost less, and fanout subscribers stop contending the shared track lock [#7874](https://github.com/moq-dev/moq/pull/7874), [#7493](https://github.com/moq-dev/moq/pull/7493)
+- Lock-free append-only frame log, large frames stored as sealed segments, and wire-borrowing decode [#6782](https://github.com/moq-dev/moq/pull/6782), [#6628](https://github.com/moq-dev/moq/pull/6628), [#7509](https://github.com/moq-dev/moq/pull/7509), [#6952](https://github.com/moq-dev/moq/pull/6952)
+- lite-07 announce streams and route teardown cost only what changed [#8397](https://github.com/moq-dev/moq/pull/8397), [#8374](https://github.com/moq-dev/moq/pull/8374), [#8555](https://github.com/moq-dev/moq/pull/8555)
+- io_uring makes fewer copies and runs tasks to quiescence before submitting [#5843](https://github.com/moq-dev/moq/pull/5843), [#7530](https://github.com/moq-dev/moq/pull/7530)
+- JS bundles drop sorted-btree and the Manual clock, and load the IETF session code on demand [#8671](https://github.com/moq-dev/moq/pull/8671), [#6101](https://github.com/moq-dev/moq/pull/6101)
+
+### Removed
+
+- WASM support [#7475](https://github.com/moq-dev/moq/pull/7475)
+- iroh transport [#7345](https://github.com/moq-dev/moq/pull/7345), [#8271](https://github.com/moq-dev/moq/pull/8271)
+- Built-in ACME, peer-to-peer WebRTC, and the relay's STUN responder [#7803](https://github.com/moq-dev/moq/pull/7803), [#8771](https://github.com/moq-dev/moq/pull/8771)
+- Mesh enrollment in `moq auth serve`, and per-frame broadcast signing [#8756](https://github.com/moq-dev/moq/pull/8756), [#8855](https://github.com/moq-dev/moq/pull/8855)
+- Opus DTX, the NewReno controller, and early-data connections [#4919](https://github.com/moq-dev/moq/pull/4919), [#5791](https://github.com/moq-dev/moq/pull/5791), [#6837](https://github.com/moq-dev/moq/pull/6837)
+- moq-pattern and `@moq/pattern`, folded into moq-net [#9800](https://github.com/moq-dev/moq/pull/9800)
+- moq-binary, moq-flate, `@moq/binary`, and `@moq/flate`; compression moved into the transport [677d0953b2](https://github.com/moq-dev/moq/commit/677d0953b2ed7b54d09c5040823ba3512f2c4d2a), [#7046](https://github.com/moq-dev/moq/pull/7046)
+- moq-loc and `@moq/hang/util`; `@moq/video` and `@moq/stats` made private; `@moq/signals/react` dropped [#10683](https://github.com/moq-dev/moq/pull/10683), [#9956](https://github.com/moq-dev/moq/pull/9956)
+- `export ts --sync`, publisher linger opt-ins, `announce="never"`, and OBS audio-only and video-only outputs [#6554](https://github.com/moq-dev/moq/pull/6554), [#6522](https://github.com/moq-dev/moq/pull/6522), [#6761](https://github.com/moq-dev/moq/pull/6761), [#6762](https://github.com/moq-dev/moq/pull/6762)
+- Video warmup and catalog `identity` left hang-04; MoQ Boy is a demo, not a package [#8960](https://github.com/moq-dev/moq/pull/8960), [#9807](https://github.com/moq-dev/moq/pull/9807), [#8446](https://github.com/moq-dev/moq/pull/8446)
+- x86_64 macOS and Intel iOS simulator Dart artifacts [#10302](https://github.com/moq-dev/moq/pull/10302)
+
+### Breaking
+
+Pointers only; the [upgrade guide](https://doc.moq.dev/setup/upgrade) has rollout order and each package's `MIGRATE.md` has the details.
+
+- Grants are prefixes: rewrite `foo/**` as `foo` in config and flags [#9251](https://github.com/moq-dev/moq/pull/9251)
+- Rename `moq-lite-07-wip` to `moq-lite-07` in version lists [#10595](https://github.com/moq-dev/moq/pull/10595)
+- Peers pinned to a dropped moq-transport draft fail the handshake [#6753](https://github.com/moq-dev/moq/pull/6753), [#6754](https://github.com/moq-dev/moq/pull/6754)
+- Group IDs are group starts and sparse; moq-transport timed tracks use moq-timestamp Object IDs [#8638](https://github.com/moq-dev/moq/pull/8638), [#9848](https://github.com/moq-dev/moq/pull/9848), [#10632](https://github.com/moq-dev/moq/pull/10632)
+- moq-lite 05/06 FETCH refused, so upgrade fetching clients before relays [#10590](https://github.com/moq-dev/moq/pull/10590)
+- WebSocket upgrades need a `qmux-NN` subprotocol; stricter paths and bounds close with `PROTOCOL_VIOLATION` [#6231](https://github.com/moq-dev/moq/pull/6231), [#7037](https://github.com/moq-dev/moq/pull/7037), [#6648](https://github.com/moq-dev/moq/pull/6648), [#4820](https://github.com/moq-dev/moq/pull/4820)
+- hang-04 catalogs (`sync.clock`, `enabled`, no `catalog.json.z`) and archive format 2 need publishers and readers upgraded together [#8977](https://github.com/moq-dev/moq/pull/8977), [#4915](https://github.com/moq-dev/moq/pull/4915), [#8932](https://github.com/moq-dev/moq/pull/8932)
+- Crate renames: moq-rtc to moq-webrtc, moq-sock to kuic-sock, moq-quic to kuic, moq-congestion to kongest, moq-opus, moq-nvenc, moq-v4l, and moq-vaapi to kodecs crates, moq-clock into `kio::clock` [#8122](https://github.com/moq-dev/moq/pull/8122), [#10066](https://github.com/moq-dev/moq/pull/10066), [#9996](https://github.com/moq-dev/moq/pull/9996), [#10050](https://github.com/moq-dev/moq/pull/10050), [#10055](https://github.com/moq-dev/moq/pull/10055), [#10052](https://github.com/moq-dev/moq/pull/10052), [#10406](https://github.com/moq-dev/moq/pull/10406), [#7027](https://github.com/moq-dev/moq/pull/7027)
+- API cleanups across moq-net and `@moq/net`, media crates, native media and gateways, and bindings [#10682](https://github.com/moq-dev/moq/pull/10682), [#10686](https://github.com/moq-dev/moq/pull/10686), [#10687](https://github.com/moq-dev/moq/pull/10687), [#10689](https://github.com/moq-dev/moq/pull/10689), [#10688](https://github.com/moq-dev/moq/pull/10688)
+- Migration guides: [moq-net](https://github.com/moq-dev/moq/blob/main/rs/moq-net/MIGRATE.md), [moq-relay](https://github.com/moq-dev/moq/blob/main/rs/moq-relay/MIGRATE.md), [moq-cli](https://github.com/moq-dev/moq/blob/main/rs/moq-cli/MIGRATE.md), [moq-auth](https://github.com/moq-dev/moq/blob/main/rs/moq-auth/MIGRATE.md), [hang](https://github.com/moq-dev/moq/blob/main/rs/hang/MIGRATE.md), [moq-mux](https://github.com/moq-dev/moq/blob/main/rs/moq-mux/MIGRATE.md), [moq-tokio](https://github.com/moq-dev/moq/blob/main/rs/moq-tokio/MIGRATE.md), [moq-ffi](https://github.com/moq-dev/moq/blob/main/rs/moq-ffi/MIGRATE.md), [libmoq](https://github.com/moq-dev/moq/blob/main/rs/libmoq/MIGRATE.md), [`@moq/net`](https://github.com/moq-dev/moq/blob/main/js/net/MIGRATE.md), [`@moq/hang`](https://github.com/moq-dev/moq/blob/main/js/hang/MIGRATE.md), [`@moq/watch`](https://github.com/moq-dev/moq/blob/main/js/watch/MIGRATE.md), [`@moq/publish`](https://github.com/moq-dev/moq/blob/main/js/publish/MIGRATE.md); the upgrade guide indexes the rest
 
 <Author />
