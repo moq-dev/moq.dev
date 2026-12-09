@@ -64,7 +64,3 @@ Baseline, 2026-11-21 to 2026-11-28, measured in the planning session:
 
 Status codes, path counts, and Crawler Hints weren't measured yet. The first
 run records them.
-
-## Related
-
-- [Crawler Hints](/quest/m2/crawler-hints.md) - the setting each run confirms
