@@ -103,6 +103,10 @@
 		"inputs": "08e555c0f27622170ded89e8e2dc2387bfd7b54a0eb37dea148f7e5b30f4bc4d",
 		"png": "800c8e223209370b6b77e91d816e1acbef7e136e7544675f28a73cf837070b1b"
 	},
+	"public/og/blog/update-022.png": {
+		"inputs": "7db6015823ed04f05703bebe3f19668c1ad217b5a02b5126d1f70f9dfd2352e9",
+		"png": "6d29ec541cdaac9fbe9e7d8230744a3a330d0b215a70b1aa07afb2e316de5606"
+	},
 	"public/og/blog/webrtc-is-still-the-problem.png": {
 		"inputs": "2a30720cdf5a17d6de4d47d4484ca5389be0a8e6112101fb5a04f8aa122d9341",
 		"png": "613aea8f3f9aa94c5592d1fda13107f4f8d360bce68517d4b14336a76bbdaacc"
