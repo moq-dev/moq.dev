@@ -182,7 +182,6 @@ export function mount(root: HTMLElement) {
 	const surface = root.closest("section") ?? root;
 	const kindButtons = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-kind]"));
 	const failoverBtn = root.querySelector<HTMLButtonElement>("[data-failover-btn]");
-	const statusEl = root.querySelector<HTMLElement>("[data-mesh-status]");
 
 	let w = 0;
 	let h = 0;
@@ -223,25 +222,12 @@ export function mount(root: HTMLElement) {
 		if (!isLive) render();
 	};
 
-	function updateStatus() {
-		const offlineRelays = relays.filter((r) => !r.online);
-		const online = relays.length - offlineRelays.length;
-		const total = relays.length;
-		if (failoverBtn) {
-			const hasOffline = offlineRelays.length > 0;
-			failoverBtn.setAttribute("aria-pressed", String(hasOffline));
-			failoverBtn.dataset.active = hasOffline ? "true" : "false";
-			failoverBtn.textContent = hasOffline ? "restore" : "failover";
-		}
-		if (!statusEl) return;
-		if (offlineRelays.length > 0) {
-			const names = offlineRelays.map((r) => r.label).join(", ");
-			statusEl.textContent = `${online}/${total} relays · ${names} offline`;
-			statusEl.dataset.degraded = "true";
-		} else {
-			statusEl.textContent = `${online} relays · ${endpoints.length} peers`;
-			delete statusEl.dataset.degraded;
-		}
+	function updateFailover() {
+		if (!failoverBtn) return;
+		const hasOffline = relays.some((r) => !r.online);
+		failoverBtn.setAttribute("aria-pressed", String(hasOffline));
+		failoverBtn.dataset.active = hasOffline ? "true" : "false";
+		failoverBtn.textContent = hasOffline ? "restore" : "failover";
 	}
 
 	function setActiveKind(kind: Kind, burst = false) {
@@ -273,7 +259,7 @@ export function mount(root: HTMLElement) {
 		if (offline.length > 0) {
 			for (const r of offline) r.online = true;
 			computeTopology();
-			updateStatus();
+			updateFailover();
 			for (const r of offline) publishFromRelay(r, activeKind, true);
 		} else if (relays.length > 1) {
 			// Pick a prominent visible relay on the right half when available.
@@ -475,7 +461,7 @@ export function mount(root: HTMLElement) {
 		}
 
 		computeTopology();
-		updateStatus();
+		updateFailover();
 	}
 
 	function heatLink(key: string, rgb: string, amount = 1) {
@@ -740,7 +726,7 @@ export function mount(root: HTMLElement) {
 		}
 		relay.online = !relay.online;
 		computeTopology();
-		updateStatus();
+		updateFailover();
 		if (!relay.online) {
 			spawnRing(relay.x, relay.y, "251, 113, 133", 56, 2.4);
 			// Trigger a failover burst from a nearby surviving relay so routing recovery is obvious.
@@ -778,7 +764,7 @@ export function mount(root: HTMLElement) {
 			user: true,
 		};
 		endpoints.push(node);
-		updateStatus();
+		updateFailover();
 		publishFromEndpoint(node, activeKind, true);
 	}
 

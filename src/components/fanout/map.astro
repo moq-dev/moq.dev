@@ -1,6 +1,6 @@
 ---
 // Full-bleed interactive relay mesh behind the hero section, with a compact HUD
-// for switching publish media types and seeing live topology status.
+// for switching publish media types and failing over relays.
 interface Props {
 	class?: string;
 }
@@ -40,9 +40,6 @@ const { class: className } = Astro.props;
 			>
 				failover
 			</button>
-			<span class="hud-sep" aria-hidden="true">·</span>
-			<span class="hud-status" data-mesh-status aria-live="polite">9 relays</span>
-			<span class="hud-hint hidden sm:inline">click to publish or add · drag nodes · click relay to fail over</span>
 		</fieldset>
 	</div>
 </div>
@@ -142,18 +139,5 @@ const { class: className } = Astro.props;
 
 	.hud-sep {
 		@apply text-line-strong;
-	}
-
-	.hud-status {
-		@apply text-ink-2;
-		font-feature-settings: "tnum";
-	}
-
-	.hud-status[data-degraded="true"] {
-		@apply text-rose-300;
-	}
-
-	.hud-hint {
-		@apply border-l border-line-strong pl-2.5 text-ink-3;
 	}
 </style>

@@ -48,10 +48,10 @@ const nav = [
 	{ href: "/demo", word: "Demos" },
 	{ href: "/blog", word: "Blog" },
 	{ href: "https://doc.moq.dev", word: "Docs" },
-	{ href: "/#use-cases", word: "Use cases" },
+	{ href: "/#applications", word: "Applications" },
 ];
 const isActive = (href: string) =>
-	href === "/#use-cases" ? useCasePaths.some((p) => path.startsWith(p)) : path.startsWith(href);
+	href === "/#applications" ? useCasePaths.some((p) => path.startsWith(p)) : path.startsWith(href);
 const longDate = (value: Date | string) =>
 	new Date(value).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 const date = frontmatter?.date ? longDate(frontmatter.date) : undefined;
@@ -268,7 +268,7 @@ const schema = jsonLd(
 						<a href="https://datatracker.ietf.org/wg/moq/about/" class="transition-colors hover:text-ink">IETF</a>
 					</div>
 					<div class="flex flex-col gap-2 text-[0.9rem] text-ink-2">
-						<span class="label mb-1">Use cases</span>
+						<span class="label mb-1">Applications</span>
 						<a href="/robotics" class="transition-colors hover:text-ink">Robotics</a>
 						<a href="/distribution" class="transition-colors hover:text-ink">Distribution</a>
 						<a href="/contribution" class="transition-colors hover:text-ink">Contribution</a>
