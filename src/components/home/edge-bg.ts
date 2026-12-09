@@ -162,7 +162,6 @@ export function mount(root: HTMLElement) {
 	const ctx: CanvasRenderingContext2D = foundCtx;
 
 	const surface = root.closest("section") ?? root;
-	const readoutEl = root.querySelector<HTMLElement>("[data-edge-readout]");
 
 	let w = 0;
 	let h = 0;
@@ -337,27 +336,6 @@ export function mount(root: HTMLElement) {
 		});
 	}
 
-	function updateReadout() {
-		if (!readoutEl) return;
-		const offlineCount = pops.filter((p) => !p.online).length;
-		if (pointer.inside) {
-			const hit = nearestPop(pointer.x, pointer.y);
-			if (hit) {
-				const rtt = Math.max(6, Math.round((hit.dist / Math.max(w, 1)) * 110 + 7));
-				readoutEl.textContent = `anycast → ${pops[hit.index].code} · ~${rtt} ms sim${offlineCount ? ` · ${offlineCount} offline` : ""}`;
-				readoutEl.dataset.active = "true";
-				return;
-			}
-		}
-		if (offlineCount > 0) {
-			readoutEl.textContent = `${pops.length - offlineCount}/${pops.length} edges online · click PoP to restore`;
-			readoutEl.dataset.active = "true";
-		} else {
-			readoutEl.textContent = "move for nearest edge · click PoP to fail over";
-			delete readoutEl.dataset.active;
-		}
-	}
-
 	function step(dt: number) {
 		for (const p of pops) p.flash = Math.max(0, p.flash - dt * 1.8);
 
@@ -468,10 +446,9 @@ export function mount(root: HTMLElement) {
 				ctx.fill();
 			}
 
-			const rtt = Math.max(6, Math.round((hit.dist / Math.max(w, 1)) * 110 + 7));
 			ctx.font = '500 10.5px "DM Mono", ui-monospace, monospace';
 			ctx.fillStyle = "rgba(74, 222, 128, 0.92)";
-			ctx.fillText(`→ ${target.code} · ~${rtt}ms sim`, pointer.x + 15, pointer.y - 10);
+			ctx.fillText(`→ ${target.code}`, pointer.x + 15, pointer.y - 10);
 		}
 
 		// 4. Traveling broadcast pulses.
@@ -598,7 +575,6 @@ export function mount(root: HTMLElement) {
 			}
 		}
 
-		updateReadout();
 		render();
 	}
 
@@ -630,7 +606,6 @@ export function mount(root: HTMLElement) {
 		}
 		hoveredPop = isControl(e.target) || isSelectableText(e.target) ? -1 : popAt(pt.x, pt.y);
 		surface.style.cursor = hoveredPop !== -1 ? "pointer" : "";
-		updateReadout();
 		if (!isLive) render();
 	});
 
@@ -639,7 +614,6 @@ export function mount(root: HTMLElement) {
 		hoveredPop = -1;
 		pendingTap = null;
 		surface.style.cursor = "";
-		updateReadout();
 		if (!isLive) render();
 	});
 
@@ -672,7 +646,6 @@ export function mount(root: HTMLElement) {
 					if (backup) broadcastFromPop(backup.index);
 				}
 			}
-			updateReadout();
 			if (!isLive) render();
 			return;
 		}
