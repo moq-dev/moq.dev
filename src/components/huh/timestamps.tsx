@@ -120,12 +120,18 @@ export default function TimestampsDiagram() {
 				aria-hidden="true"
 				onPointerDown={(e) => {
 					svg.setPointerCapture(e.pointerId);
-					drag(e);
+					// A touch may turn out to be a vertical scroll, which the browser takes over with `pointercancel`, so it
+					// moves the anchor only once it moves sideways or lifts.
+					if (e.pointerType !== "touch") drag(e);
 				}}
 				onPointerMove={(e) => {
 					if (svg.hasPointerCapture(e.pointerId)) drag(e);
 				}}
-				onPointerUp={() => describe()}
+				onPointerUp={(e) => {
+					drag(e);
+					describe();
+				}}
+				onPointerCancel={() => describe()}
 			>
 				<defs>
 					<pattern id={`${id}-cipher`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -227,7 +233,7 @@ export default function TimestampsDiagram() {
 				<rect
 					x={LEFT + 1}
 					y={PLAYER_Y}
-					width={(switched() ? x(at()) : RIGHT) - LEFT - 1}
+					width={Math.max(0, (switched() ? x(at()) : RIGHT) - LEFT - 1)}
 					height={ROW_H}
 					rx="4"
 					fill="rgba(56, 189, 248, 0.25)"

@@ -5,7 +5,7 @@
 const POSES = ["away", "turn", "huh", "lean", "oh"] as const;
 ---
 
-<button type="button" class="huh-cat" aria-label="The huh? cat. Click to change its pose." data-hidden>
+<button type="button" class="huh-cat" aria-label="The huh? cat. Click to change its pose." data-hidden data-loop>
 	<span class="bubble" aria-hidden="true">huh?</span>
 	{
 		POSES.map((pose, i) => (

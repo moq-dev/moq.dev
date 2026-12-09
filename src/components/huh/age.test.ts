@@ -199,6 +199,18 @@ describe("Sim", () => {
 		});
 	});
 
+	test("in congestion the widest budget's skips are the publisher's, since its clocks lead the relay's", () => {
+		const sim = scenario(
+			VIEWERS.map((v) => (v.name === "archive" ? { ...v, maxAge: 2 } : v)),
+			5,
+		);
+		const skips = sim.groups.map((g) => g.fates[1]).filter((f) => f.state === "skipped");
+		expect(skips.length).toBeGreaterThan(0);
+		for (const f of skips) expect(f).toMatchObject({ hop: "publisher" });
+		// Narrower budgets expire at the relay first.
+		expect(sim.groups.some((g) => g.fates[2].state === "skipped" && g.fates[2].hop === "relay")).toBe(true);
+	});
+
 	test("narrowing every budget while paused skips at the hop whose clock fired first", () => {
 		const sim = new Sim(
 			VIEWERS.map((v) => ({ ...v })),

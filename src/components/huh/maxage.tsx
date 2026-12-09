@@ -56,7 +56,7 @@ export default function MaxAgeDiagram() {
 	const settle = (seconds = 0) => {
 		if (!clock?.live()) {
 			sim.step(0);
-			advance(seconds, tick);
+			advance(seconds, (dt) => sim.step(dt));
 		}
 		redraw();
 	};

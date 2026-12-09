@@ -111,30 +111,37 @@ export class Sim {
 			}));
 	}
 
-	// The relay's view: every group that reached it, as far as it got.
+	// The relay's view: every group that reached it, as far as it got, unless the publisher reset its upload.
 	private atRelay(): Present[] {
 		const out: Present[] = [];
 		for (const g of this.groups) {
-			if (g.arrived === undefined) continue;
+			if (g.arrived === undefined || g.uplink.state === "expired" || g.uplink.state === "evicted") continue;
 			const first = g.sequence * GROUP;
 			out.push({ sequence: g.sequence, arrived: g.arrived, first, newest: first + Math.min(g.sent, GROUP - FRAME) });
 		}
 		return out;
 	}
 
-	// Applies every expiry due now, under the current settings, in causal order. The publisher's clocks run ahead of
-	// the relay's, so its eviction goes first: a group crossing both limits on one tick is gone upstream. The relay
-	// then judges each viewer on what it holds, so a group already past a viewer's budget there is skipped at the
-	// relay. Only what's still pending after that was cut off by the publisher. Every outcome is final: raising a
-	// limit later brings nothing back.
-	private settle() {
+	// Applies every expiry due now, under the current settings, in causal order; every outcome is final, so raising a
+	// limit later brings nothing back. Publisher eviction goes first: its clocks run ahead of the relay's, so a group
+	// crossing both limits on one tick is gone upstream. Then, for deadlines crossed while time passed, the uplink
+	// expires under the widest budget before the relay judges its viewers, for the same reason. For a setting just
+	// changed, the relay judges first: it acts on its own viewer's new budget at once, while the publisher only
+	// learns the new widest budget from the relay, so a group already past it at the relay is skipped there.
+	private settle(changed: boolean) {
 		const pub = this.atPublisher();
 		for (const g of this.groups) {
 			if (g.evicted || !expiry(pub, g.sequence, this.t, this.retention)) continue;
 			g.evicted = true;
 			if (g.uplink.state === "active") g.uplink = { state: "evicted" };
 		}
+		if (changed) this.judge();
+		this.expire(pub);
+		if (!changed) this.judge();
+	}
 
+	// The relay serves each pending viewer on its own budget.
+	private judge() {
 		const relay = this.atRelay();
 		for (const g of this.groups) {
 			this.viewers.forEach((v, i) => {
@@ -154,7 +161,10 @@ export class Sim {
 				else fate.received = g.sent;
 			});
 		}
+	}
 
+	// The publisher stops uploading what's older than the widest budget; whoever still waits on it skips it.
+	private expire(pub: Present[]) {
 		const wanted = this.upstream();
 		for (const g of this.groups) {
 			if (g.uplink.state !== "active") continue;
@@ -166,9 +176,10 @@ export class Sim {
 	}
 
 	step(dt: number) {
-		// Settle at the last tick's time before sending more: a group that expired by then gets nothing more, while one
-		// the uplink finishes during this tick, as its successor starts, was finished in time.
-		this.settle();
+		// Settle settings changed since the last tick, at its time, before sending more: a group that expired by then
+		// gets nothing more, while one the uplink finishes during this tick, as its successor starts, was finished in
+		// time.
+		this.settle(true);
 		this.t += dt;
 		while (this.groups.length === 0 || this.groups[this.groups.length - 1].sequence * GROUP + GROUP <= this.t) {
 			const sequence = this.groups.length
@@ -197,7 +208,7 @@ export class Sim {
 			if (g.sent >= GROUP - 1e-9) g.uplink = { state: "complete" };
 		}
 
-		this.settle();
+		this.settle(false);
 
 		// Forget what scrolled out of view long ago.
 		const keep = this.t - 60;
