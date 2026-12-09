@@ -339,12 +339,12 @@ function html(card: Card): string {
 		? 74
 		: blogOg
 			? plain.length <= 20
-				? 64
+				? 84
 				: plain.length <= 36
-					? 52
+					? 70
 					: plain.length <= 54
-						? 42
-						: 34
+						? 58
+						: 44
 			: pageOg
 				? plain.length <= 18
 					? 78
@@ -357,7 +357,7 @@ function html(card: Card): string {
 							? 60
 							: 50;
 	const subLen = card.sub?.length ?? 0;
-	const subSize = blogOg ? (subLen > 120 ? 21 : 24) : styledOg ? 27 : bare ? 34 : 23;
+	const subSize = blogOg ? (subLen > 150 ? 24 : subLen > 120 ? 27 : 32) : styledOg ? 27 : bare ? 34 : 23;
 	const codeLines = card.code?.split("\n") ?? [];
 	const longest = Math.max(0, ...codeLines.map((l) => l.length));
 	const codeSize = longest > 72 || codeLines.length > 7 ? 17 : longest > 56 ? 19 : 22;
@@ -441,7 +441,7 @@ body {
 	position: relative;
 	z-index: 2;
 	height: 100%;
-	padding: 52px 64px 48px;
+	padding: ${blogOg ? "40px 52px 36px" : "52px 64px 48px"};
 	display: flex;
 	flex-direction: column;
 }
@@ -450,26 +450,27 @@ body {
 	align-items: center;
 	justify-content: space-between;
 }
-.logo { height: ${styledOg ? 72 : 92}px; width: auto; display: block; }
+.logo { height: ${blogOg ? 96 : styledOg ? 72 : 92}px; width: auto; display: block; }
 .eyebrow, .note, .url {
 	font-family: var(--font-mono);
 	font-size: 17px;
 	font-weight: 700;
 	color: var(--green);
 	white-space: nowrap;
+	${blogOg ? "font-size: 24px;" : ""}
 }
 .eyebrow {
-	${pageOg || blogOg ? "font-size: 15px; letter-spacing: 0.09em; text-transform: uppercase; padding: 6px 14px; border-radius: 999px; background: rgba(34, 197, 94, 0.12); color: #4ade80;" : ""}
+	${blogOg ? "font-size: 22px; letter-spacing: 0.09em; text-transform: uppercase; padding: 8px 18px; border-radius: 999px; background: rgba(34, 197, 94, 0.12); color: #4ade80;" : pageOg ? "font-size: 15px; letter-spacing: 0.09em; text-transform: uppercase; padding: 6px 14px; border-radius: 999px; background: rgba(34, 197, 94, 0.12); color: #4ade80;" : ""}
 }
 /* Slack splits above and below the body, so a one-line card sits centered. */
-.body { margin: auto 0; padding: 32px 0 24px; }
+.body { margin: auto 0; padding: ${blogOg ? "16px 0 8px" : "32px 0 24px"}; }
 h1 {
 	font-family: var(--font-display);
 	font-size: ${titleSize}px;
 	font-weight: 700;
 	letter-spacing: -0.025em;
-	line-height: ${blogOg ? 1.22 : styledOg ? 1.12 : 1.08};
-	max-width: ${blogOg ? 600 : styledOg ? 640 : 1000}px;
+	line-height: ${blogOg ? 1.16 : styledOg ? 1.12 : 1.08};
+	max-width: ${blogOg ? 620 : styledOg ? 640 : 1000}px;
 }
 .emph, .blog-title {
 	text-decoration-line: underline;
@@ -503,25 +504,18 @@ h1 {
 }
 .blog-frame {
 	flex: none;
-	width: 420px;
-	height: 330px;
+	width: 500px;
+	height: 400px;
 	border-radius: 20px;
 	background: rgba(2, 6, 23, 0.72);
-	border: 1.5px solid rgba(44, 58, 87, 0.95);
-	box-shadow: 0 20px 54px rgba(0, 0, 0, 0.48), 0 0 0 10px rgba(34, 197, 94, 0.045);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	padding: 20px;
 	overflow: hidden;
 }
+/* The art fills the frame, cropping whatever overhangs it. */
 .blog-frame img {
-	max-width: 100%;
-	max-height: 100%;
-	width: auto;
-	height: auto;
-	object-fit: contain;
-	border-radius: 10px;
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
 }
 .shot {
 	flex: none;
@@ -533,11 +527,11 @@ h1 {
 	box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
 }
 .sub {
-	margin-top: ${blogOg ? 22 : styledOg ? 26 : bare ? 32 : 18}px;
+	margin-top: ${blogOg ? 24 : styledOg ? 26 : bare ? 32 : 18}px;
 	font-size: ${subSize}px;
 	line-height: 1.46;
 	color: var(--ink-soft);
-	max-width: ${blogOg ? 590 : styledOg ? 600 : 1020}px;
+	max-width: ${blogOg ? 620 : styledOg ? 600 : 1020}px;
 }
 .legend {
 	display: inline-flex;
