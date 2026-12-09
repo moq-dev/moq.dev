@@ -131,6 +131,20 @@ describe("Sim", () => {
 		});
 	});
 
+	test("a viewer whose budget covers Publisher Max Age never skips: the publisher evicts first", () => {
+		// The publisher's clocks run ahead of the relay's, so whatever this viewer's budget expires at the relay has
+		// already left the publisher's cache, even when both limits pass on the same tick.
+		for (const retention of [1, 2, 3, 5]) {
+			for (const extra of [0, 0.5]) {
+				const sim = scenario(
+					VIEWERS.map((v) => (v.name === "couch" ? { ...v, maxAge: retention + extra } : v)),
+					retention,
+				);
+				expect(sim.groups.filter((g) => g.fates[1].state === "skipped").map((g) => g.sequence)).toEqual([]);
+			}
+		}
+	});
+
 	test("the uplink sends each media second once, however many viewers", () => {
 		const sim = scenario(VIEWERS, 5);
 		for (const g of sim.groups) expect(g.sent).toBeLessThanOrEqual(GROUP + 1e-9);

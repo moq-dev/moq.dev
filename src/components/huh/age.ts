@@ -149,6 +149,10 @@ export class Sim {
 			budget -= n;
 		}
 
+		// Drop again at the new time, before the relay judges anything: the publisher's clocks run ahead of the
+		// relay's, so a group that just crossed both limits was evicted upstream, not skipped here.
+		this.drop();
+
 		// The relay serves each viewer on its own budget.
 		const relay = this.atRelay();
 		for (const g of this.groups) {
