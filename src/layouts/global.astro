@@ -1,6 +1,8 @@
 ---
 import MotionToggle from "@/components/motion-toggle.astro";
+import { day, jsonLd } from "@/lib/schema";
 import { markdownPath, SITE_DESCRIPTION } from "@/lib/site";
+import { homepage } from "@/socials";
 import "./global.css";
 
 // NOTE: This is magically used as the type for Astro.props
@@ -13,7 +15,10 @@ interface Props {
 
 	frontmatter?: {
 		title: string;
-		date: string;
+		// YAML parses an unquoted date into a Date.
+		date: Date | string;
+		// Set when a post is meaningfully revised; feeds dateModified and the sitemap's lastmod.
+		updated?: Date | string;
 		description: string;
 		author?: string;
 		cover?: string;
@@ -47,18 +52,29 @@ const nav = [
 	{ href: "/demo", word: "Demos" },
 	{ href: "/blog", word: "Blog" },
 	{ href: "https://doc.moq.dev", word: "Docs" },
-	{ href: "/#use-cases", word: "Use cases" },
+	{ href: "/#applications", word: "Applications" },
 ];
 const isActive = (href: string) =>
-	href === "/#use-cases" ? useCasePaths.some((p) => path.startsWith(p)) : path.startsWith(href);
-const date = frontmatter?.date
-	? new Date(frontmatter.date).toLocaleDateString("en-US", {
-			year: "numeric",
-			month: "long",
-			day: "numeric",
-			timeZone: "UTC",
-		})
-	: undefined;
+	href === "/#applications" ? useCasePaths.some((p) => path.startsWith(p)) : path.startsWith(href);
+const longDate = (value: Date | string) =>
+	new Date(value).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+const date = frontmatter?.date ? longDate(frontmatter.date) : undefined;
+const updated = frontmatter?.updated ? longDate(frontmatter.updated) : undefined;
+
+const schema = jsonLd(
+	blogSlug && frontmatter
+		? {
+				url: pageUrl,
+				title: frontmatter.title,
+				description: fullDescription,
+				image: ogImage,
+				author: frontmatter.author ?? "",
+				date: frontmatter.date,
+				// A blank `updated:` parses as null; treat it as unset, as the sitemap does.
+				updated: frontmatter.updated || undefined,
+			}
+		: undefined,
+);
 ---
 
 <!doctype html>
@@ -95,6 +111,8 @@ const date = frontmatter?.date
 
 		<!-- Theme color -->
 		<meta name="theme-color" content="#0f172a" />
+
+		<script type="application/ld+json" set:html={schema} />
 
 		<!-- `.js` gates the scribble draw-in so underlines stay visible if scripts never run.
 		The saved motion choice is applied before first paint so nothing starts and then stops. -->
@@ -209,11 +227,25 @@ const date = frontmatter?.date
 									<span aria-hidden="true">←</span> Blog
 								</a>
 								<span aria-hidden="true" class="text-line-strong">/</span>
-								<time datetime={frontmatter?.date}>{date}</time>
+								<time datetime={frontmatter?.date && day(frontmatter.date)}>{date}</time>
+								{updated && (
+									<>
+										<span aria-hidden="true" class="text-line-strong">/</span>
+										<span>
+											Updated <time datetime={frontmatter?.updated && day(frontmatter.updated)}>{updated}</time>
+										</span>
+									</>
+								)}
 								{frontmatter?.author && (
 									<>
 										<span aria-hidden="true" class="text-line-strong">/</span>
-										<span>{frontmatter.author}</span>
+										{frontmatter.author === "kixelated" ? (
+											<a href={homepage} class="text-ink-2 no-underline transition-colors hover:text-accent-ink">
+												{frontmatter.author}
+											</a>
+										) : (
+											<span>{frontmatter.author}</span>
+										)}
 									</>
 								)}
 							</p>
@@ -247,7 +279,7 @@ const date = frontmatter?.date
 						<a href="https://datatracker.ietf.org/wg/moq/about/" class="transition-colors hover:text-ink">IETF</a>
 					</div>
 					<div class="flex flex-col gap-2 text-[0.9rem] text-ink-2">
-						<span class="label mb-1">Use cases</span>
+						<span class="label mb-1">Applications</span>
 						<a href="/robotics" class="transition-colors hover:text-ink">Robotics</a>
 						<a href="/distribution" class="transition-colors hover:text-ink">Distribution</a>
 						<a href="/contribution" class="transition-colors hover:text-ink">Contribution</a>

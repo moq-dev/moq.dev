@@ -1,3 +1,6 @@
+// My homepage; the @kixelated name links here.
+export const homepage = "https://kixel.me";
+
 // Wherever you can find me. Rendered in the <Author /> sign-off at the bottom
 // of each post (and the homepage). The icons in public/icons/social/ are hand-drawn.
 // Ordered by how much I'd like you to use them.
