@@ -62,7 +62,6 @@ export default function MaxAgeDiagram() {
 	const view = createMemo(() => {
 		frame();
 		const from = sim.t - WINDOW - 1;
-		const kept = sim.kept();
 		const groups = sim.groups
 			.filter((g) => g.sequence * GROUP > from)
 			.map((g) => ({
@@ -70,7 +69,7 @@ export default function MaxAgeDiagram() {
 				x: RIGHT - (sim.t - g.sequence * GROUP) * PX,
 				produced: Math.min(1, Math.max(0, sim.t - g.sequence * GROUP) / GROUP),
 				sent: g.sent / GROUP,
-				publisher: kept.has(g.sequence) ? (g.dropped ?? "kept") : "evicted",
+				publisher: g.dropped?.why ?? "kept",
 				fates: g.fates.map((f) => ({ ...f })),
 			}));
 		return {

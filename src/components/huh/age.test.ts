@@ -71,7 +71,7 @@ describe("Sim", () => {
 			const sim = new Sim(viewers, 5);
 			run(sim, 10);
 			for (const g of sim.groups.slice(0, -1)) {
-				expect(g.dropped).toBeUndefined();
+				expect(g.dropped?.why).not.toBe("unwanted");
 				for (const f of g.fates) expect(f).toMatchObject({ state: "done", late: false });
 			}
 		}
@@ -99,7 +99,7 @@ describe("Sim", () => {
 		);
 		const got = (sim: Sim) => sim.groups.filter((g) => g.fates[2].state === "done").map((g) => g.sequence);
 		expect(got(wide)).toEqual(got(narrow));
-		expect(narrow.groups.some((g) => g.dropped === "evicted")).toBe(true);
+		expect(narrow.groups.some((g) => g.dropped?.why === "evicted")).toBe(true);
 	});
 
 	test("nobody wanting old groups means the publisher never sends them", () => {
@@ -107,8 +107,8 @@ describe("Sim", () => {
 			VIEWERS.map((v) => ({ ...v, maxAge: 0.5 })),
 			30,
 		);
-		expect(sim.groups.some((g) => g.dropped === "unwanted")).toBe(true);
-		expect(sim.groups.some((g) => g.dropped === "evicted")).toBe(false);
+		expect(sim.groups.some((g) => g.dropped?.why === "unwanted")).toBe(true);
+		expect(sim.groups.some((g) => g.dropped?.why === "evicted")).toBe(false);
 	});
 
 	test("lowering Publisher Max Age drops the backlog it no longer keeps before sending more of it", () => {
@@ -126,7 +126,7 @@ describe("Sim", () => {
 		sim.retention = 2;
 		sim.step(1); // enough uplink to finish every one of them
 		stale.forEach((g, i) => {
-			expect(g.dropped).toBe("evicted");
+			expect(g.dropped).toEqual({ why: "evicted" });
 			expect(g.sent).toBe(sent[i]);
 		});
 	});
@@ -151,7 +151,7 @@ describe("Sim", () => {
 			VIEWERS.map((v) => (v.name === "archive" ? { ...v, maxAge: 2 } : v)),
 			5,
 		);
-		expect(sim.groups.some((g) => g.dropped === "unwanted")).toBe(true);
+		expect(sim.groups.some((g) => g.dropped?.why === "unwanted")).toBe(true);
 		for (const viewer of [0, 1, 2]) {
 			expect(count(sim, viewer, (f) => f.state === "lost")).toBe(0);
 			expect(count(sim, viewer, (f) => f.state === "pending")).toBeLessThanOrEqual(1);
@@ -165,12 +165,38 @@ describe("Sim", () => {
 			5,
 		);
 		run(sim, 20);
-		const kept = sim.kept();
+		const evicted = sim.groups.filter((g) => g.dropped).map((g) => g.sequence);
 		for (const g of sim.groups) {
 			// Group g is superseded once g + 1 starts; the publisher keeps it until that is 5 s old.
-			expect(kept.has(g.sequence)).toBe(sim.t - (g.sequence + 1) * GROUP < 5);
+			expect(g.dropped?.why === "evicted").toBe(sim.t - (g.sequence + 1) * GROUP >= 5);
 			expect(g.fates.every((f) => f.state === "done" || g === sim.groups.at(-1))).toBe(true);
 		}
+		// Raising its max age doesn't bring them back.
+		sim.retention = 30;
+		sim.step(0);
+		expect(sim.groups.filter((g) => g.dropped).map((g) => g.sequence)).toEqual(evicted);
+	});
+
+	test("raising a budget after the publisher stopped sending a group leaves nobody waiting on it", () => {
+		const sim = new Sim(
+			VIEWERS.map((v) => ({ ...v })),
+			30,
+		);
+		run(sim, 5);
+		sim.congest();
+		run(sim, 3);
+		// Pause as the live group turns 0.5 s old at the publisher: younger at the relay, which got it a tick later.
+		const target = Math.floor(sim.t) + 1.5 + 1e-6;
+		while (sim.t + 1 / 30 < target) sim.step(1 / 30);
+		sim.step(target - sim.t);
+		// Everyone narrows to 0.5 s, so the publisher gives up the group before it, then the recorder widens again.
+		for (const v of sim.viewers) v.maxAge = 0.5;
+		sim.step(0);
+		const unwanted = sim.groups.filter((g) => g.dropped?.why === "unwanted");
+		expect(unwanted.length).toBeGreaterThan(0);
+		sim.viewers[2].maxAge = 60;
+		run(sim, 1);
+		for (const g of unwanted) for (const f of g.fates) expect(f.state).toBe("skipped");
 	});
 
 	test("a zero step applies a lowered budget at once", () => {

@@ -47,11 +47,12 @@ export interface Viewer {
 export type Fate =
 	| { state: "pending"; received: number } // media seconds of it received so far
 	| { state: "done"; at: number; late: boolean }
-	| { state: "skipped"; clock: Clock } // expired at the relay for this viewer
+	| { state: "skipped"; clock: Clock } // expired for this viewer, at the relay or upstream
 	| { state: "lost" }; // the publisher evicted it before the relay had it all
 
-// Why the publisher stopped sending a group: evicted from its cache, or older than anyone downstream asked for.
-export type Drop = "evicted" | "unwanted";
+// Why the publisher let a group go, for good: evicted from its cache, or (before the relay had it whole) older than
+// anyone downstream asked for, by `clock`.
+export type Drop = { why: "evicted" } | { why: "unwanted"; clock: Clock };
 
 export interface Group {
 	sequence: number;
@@ -89,16 +90,6 @@ export class Sim {
 		return Math.min(GROUP, Math.max(0, this.t - g.sequence * GROUP));
 	}
 
-	// Groups the publisher still keeps, whole at the relay or not.
-	kept(): Set<number> {
-		const pub = this.atPublisher();
-		const out = new Set<number>();
-		for (const g of this.groups) {
-			if (g.dropped !== "evicted" && !expiry(pub, g.sequence, this.t, this.retention)) out.add(g.sequence);
-		}
-		return out;
-	}
-
 	// The publisher's own view: every group it has started, frames up to now.
 	private atPublisher(): Present[] {
 		return this.groups
@@ -114,22 +105,28 @@ export class Sim {
 	private atRelay(): Present[] {
 		const out: Present[] = [];
 		for (const g of this.groups) {
-			if (g.dropped || g.arrived === undefined) continue;
+			// The relay keeps what it got whole, whatever the publisher did with it since.
+			if (g.arrived === undefined || (g.dropped && !whole(g))) continue;
 			const first = g.sequence * GROUP;
 			out.push({ sequence: g.sequence, arrived: g.arrived, first, newest: first + Math.min(g.sent, GROUP - FRAME) });
 		}
 		return out;
 	}
 
-	// The publisher gives up on what it no longer keeps, or what nobody downstream would take. A group the uplink
-	// already finished is whole at the relay, so it stays.
+	// The publisher evicts what it no longer keeps, and stops sending what nobody downstream would take. Either is
+	// final: raising a budget later doesn't bring a group back.
 	private drop() {
 		const pub = this.atPublisher();
 		const wanted = this.upstream();
 		for (const g of this.groups) {
-			if (g.dropped || g.sent >= GROUP - 1e-9) continue;
-			if (expiry(pub, g.sequence, this.t, this.retention)) g.dropped = "evicted";
-			else if (expiry(pub, g.sequence, this.t, wanted)) g.dropped = "unwanted";
+			if (g.dropped) continue;
+			if (expiry(pub, g.sequence, this.t, this.retention)) {
+				g.dropped = { why: "evicted" };
+				continue;
+			}
+			if (whole(g)) continue;
+			const clock = expiry(pub, g.sequence, this.t, wanted);
+			if (clock) g.dropped = { why: "unwanted", clock };
 		}
 	}
 
@@ -170,18 +167,21 @@ export class Sim {
 				const fate = g.fates[i];
 				if (fate.state !== "pending") return;
 				// A group that arrived whole was forwarded whole, whatever its successor's arrival now expires.
-				if (g.sent >= GROUP - 1e-9) {
+				if (whole(g)) {
 					g.fates[i] = { state: "done", at: this.t, late: this.t - (g.sequence + 1) * GROUP > 0.25 };
 					return;
 				}
-				if (g.dropped === "evicted") {
+				if (g.dropped?.why === "evicted") {
 					g.fates[i] = { state: "lost" };
 					return;
 				}
-				// An unwanted group was older than every viewer's budget at the publisher, whose clocks run ahead, so it
-				// stops arriving and each viewer skips it once its own clock at the relay catches up, even if none of it
-				// ever arrived.
-				const clock = g.arrived === undefined && !g.dropped ? undefined : expiry(relay, g.sequence, this.t, v.maxAge);
+				// An unwanted group was already older than the widest budget, so every viewer skips it on the clock that
+				// expired it upstream.
+				if (g.dropped) {
+					g.fates[i] = { state: "skipped", clock: g.dropped.clock };
+					return;
+				}
+				const clock = g.arrived === undefined ? undefined : expiry(relay, g.sequence, this.t, v.maxAge);
 				if (clock) g.fates[i] = { state: "skipped", clock };
 				else fate.received = g.sent;
 			});
@@ -191,4 +191,9 @@ export class Sim {
 		const keep = this.t - 60;
 		while (this.groups.length && this.groups[0].sequence * GROUP < keep) this.groups.shift();
 	}
+}
+
+// Whether the relay has all of a group.
+function whole(g: Group): boolean {
+	return g.sent >= GROUP - 1e-9;
 }

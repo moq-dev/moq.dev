@@ -32,7 +32,7 @@ export default function TimestampsDiagram() {
 	const [news, setNews] = createSignal("");
 	const id = createUniqueId();
 	// The anchor's label, kept inside the figure while its line sits at the edge.
-	const pill = () => Math.min(Math.max(x(at()), LEFT + 30), W - 30);
+	const pill = () => Math.min(Math.max(x(at()), 30), W - 30);
 
 	const name = (t: Track) => (e2ee() ? opaque(t.name) : t.name);
 	const groups = (t: Track) => {
