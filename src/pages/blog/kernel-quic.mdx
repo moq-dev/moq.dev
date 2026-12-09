@@ -7,143 +7,76 @@ cover: "/blog/quic-powers/vegeta.svg"
 date: 2026-12-02
 ---
 
-{/* NOTE: notes are MDX comments like this one, so they never render. Delete each as you resolve it.
-    Frontmatter: `description` is still the skeleton's TODO and shows on the OG card; `date` should be the publish date;
-    the cover is borrowed from quic-powers (rerun `just og og-blog-kernel-quic` after changing title, description, or cover). */}
-
 import Author from "@/components/author.astro";
 
 # The Kernel is QUIC
 
-**News Flash**: An in-kernel QUIC implementation was just merged, aimed for Linux 7.5.
-
-{/* NOTE: "merged" oversells it. On 2026-11-30 it was applied to net-next (lands in Linus' tree during the 7.5 merge window),
-    and it's only part 1, "infrastructure and core subcomponents": no frames, no send/receive queues, no sendmsg/recvmsg,
-    and listen/getname return -EOPNOTSUPP. So Linux 7.5 can't send a byte yet; the working stack is the out-of-tree module.
-    Suggest: "The first half of an in-kernel QUIC implementation was just merged into net-next, aimed for Linux 7.5."
-    Links: [net-next](https://lwn.net/Articles/1034269/), [LWN overview](https://lwn.net/Articles/1029851/),
-    [Phoronix](https://www.phoronix.com/news/Linux-7.5-Networking-QUIC), the module at [lxin/quic](https://github.com/lxin/quic).
-    Re-check right before publishing in case part 2 has been posted. */}
+**News Flash**: The first part of QUIC implementation in the Linux kernel was just merged (link).
 
 People keep asking me what I think, like my opinion even matters.
-I just write [cringe blog posts about datagrams](/blog/never-use-datagrams).
+I just write cringe blog posts.
+
+**Does MoQ benefit from QUIC in the kernel?**
 
 ## tl;dr
-irrelevant
-
-{/* NOTE: if you want a real one: "It's great that SMB and NFS get QUIC. For real-time media it's missing prioritization
-    and modern congestion control, and in our VM it was ~25× slower than a userspace stack." */}
+**no**
 
 ## Why is QUIC?
 QUIC is built on top of UDP for a few reasons:
 1. Operating systems only\* support TCP/UDP.
 
-{/* NOTE: the \* needs a payoff. Good one: the kernel has shipped SCTP for 20+ years, but middleboxes drop anything that isn't
-    TCP or UDP, so nobody can use it on the internet. Fun fact: Xin Long, who wrote kernel QUIC, is one of Linux's two SCTP
-    maintainers (MAINTAINERS, "SCTP PROTOCOL"). */}
-
 Okay, well it turns out there wasn't much choice.
-The only way to avoid TCP is to use UDP.
 
+QUIC uses UDP because it's the only way to avoid TCP without your packets getting dropped.
 But this means that every QUIC library **is in user-space**.
-Your application MUST ship with a linked QUIC library.
+Your application **must bundle or link a QUIC library**.
 
 With QUIC in the kernel, you *could* rely on the Linux QUIC implementation instead.
 But I'm here to be negative and say **you should not.**
 
-{/* NOTE: worth one line on *why* they built it, or HN will do it for you: the motivating users are in-kernel ones, SMB and NFS,
-    which can't link a userspace library. Windows already did exactly this: msquic ships in the Windows kernel as `msquic.sys`
-    for HTTP.sys and [SMB over QUIC](https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-over-quic),
-    while user-mode apps still ship their own `msquic.dll` (https://github.com/microsoft/msquic/blob/main/docs/Platforms.md).
-    That's basically your thesis, already proven on another OS. */}
+\* Technically, Linux has supported SCTP (over IP) for 20+ years.
+**Fun Fact**: Xin Long, who wrote the kernel QUIC, is one of the SCTP maintainers.
+
 
 ## Congestion Control
 The most important thing about a network protocol is **how it responds to congestion**.
 
-The benefit of shipping your own QUIC library is that you have full control.
+The benefit of shipping your own QUIC library is that you have **full control**.
 You choose when to transmit every packet, instead of being stuck with whatever defaults Microsoft/Linus decided to use.
 
 For example, the default congestion controller for TCP (and QUIC) is usually Reno/CUBIC.
 And these algorithms **are terrible for latency sensitive applications** because they suffer from [bufferbloat](https://www.bufferbloat.net/).
 
-{/* NOTE: kernel QUIC offers exactly these two: Reno (the default) and Cubic, picked per socket. No BBR, nothing delay-based.
-    Unlike TCP's `tcp_congestion_ops`, there's no pluggable module interface, so you can't even load your own. */}
-
 **It is a mistake** to rely on the congestion control algorithm shipped with the user's smart TV from 2018.
 But that's what **we've been forced to do** for TCP.
 
+Don't let them take back our freedom!
 
-## APIs
-I just [forked my own QUIC library](https://github.com/moq-dev/moq/tree/main/rs/kuic) to add new functionality and APIs.
-Stuff like prioritization, exposing acks, reserving flow control, probing higher bitrates.
-You know, **boring stuff**.
-
-But the kernel QUIC implementation will never expose functionality like this.
-
-{/* NOTE: "never" is easy to refute: lxin has an IETF draft for the socket API
-    ([draft-lxin-quic-socket-apis](https://datatracker.ietf.org/doc/draft-lxin-quic-socket-apis/)) and could add a priority sockopt.
-    Stronger argument: every knob becomes UAPI that can never change, and it only reaches users when their kernel upgrades.
-    So "won't expose this any time soon, and once it does, it's frozen forever." */}
-
-The `IPPROTO_QUIC` socket exposes TCP-like calls (`bind/connect/listen/accept`) with streams chosen per `sendmsg` through a `quic_stream_info` cmsg.
-**It's basic on purpose**
-
-{/* NOTE: concrete examples of "basic" from the source (lxin/quic a944c26):
-    - One FIFO send queue per connection, in `sendmsg` order (`outqueue.c`). No way to say "send the new frame first".
-    - Retransmissions go ahead of new data, so old lost data jumps the line.
-    - One receive queue per socket: `recvmsg` hands you whatever stream arrived next; you can't pick.
-    - Resetting a stale stream doesn't free its queued data until the peer acks the RESET_STREAM (`frame.c`), a full RTT later.
-    - The TLS handshake isn't in the kernel at all: you still link GnuTLS via libquic (or use tlshd), like kTLS. */}
-
-And that's fine, maybe **simple** is all your application needs.
-But like it's also **simple** to import a QUIC library.
 
 ## Performance
-The main justification for QUIC in the kernel is to avoid user-space -> kernel context switching.
+One of the strongest justifications for QUIC in the kernel is **perf**.
 
-{/* NOTE: two nits readers will pick:
-    1. Their stated justification is in-kernel users (SMB/NFS), plus a familiar socket API and future NIC crypto offload; perf is
-       secondary. Maybe "The main *performance* justification...".
-    2. A syscall is a mode switch, not a context switch. "user-space -> kernel transitions" or just "syscalls". */}
-
-See there was this spooky thing called spectre.
-To mitigate it and other potential exploits, syscalls are slow.
-
-{/* NOTE: the big syscall tax is Meltdown's mitigation, [KPTI](https://en.wikipedia.org/wiki/Kernel_page-table_isolation)
-    (2018), plus the Spectre ones. "spooky things called Meltdown and Spectre" keeps the joke. */}
+See there were these spooky thing called Meldown (link) and Spectre (link).
+To mitigate it and other potential exploits, syscalls are **slow on purpose**.
+Any leak during a mode switch from user-space to kernel-space can be exploited
 
 And QUIC involves **a lot of syscalls**. 
-6Mb/s of 1080p video is ~500 packets per second, each one a syscall for a **naive implementation**.
+6Mb/s of 1080p video is ~500 packets per second, each one a syscall with a **naive implementation**.
+Throw in 1k viewers and it's ~500k syscalls a second.
 
-{/* NOTE: 6 Mbit/s = 750 kB/s ≈ 520 packets/s at a 1500 MTU (~1450 B of QUIC each), or ~625/s at QUIC's 1200 B minimum, plus ACKs
-    coming back. Bigger hook: a relay sending that to 1,000 viewers is ~500k packets/s. */}
-
-The reason why TCP is faster than QUIC is because the application can send a chunk of that video in 1 `write` syscall.
+The reason why TCP is faster than QUIC is because the application can send a chunk of that video in **one syscall**.
 The kernel and NIC are responsible for breaking it into IP/TCP packets under the hood.
+It's why big cloud providers **use a stock Linux kernel** (+BBR).
 
 However, **stronk** QUIC implementations can already avoid a lot of this overhead.
-sendmmsg ([+GSO](https://blog.cloudflare.com/accelerating-udp-packet-transmission-for-quic/)) and recvmmsg lets you batch N packets efficiently with 1 syscall.
+sendmmsg ([+GSO](https://blog.cloudflare.com/accelerating-udp-packet-transmission-for-quic/)) and recvmmsg lets you batch `N` packets.
 There are more efficient options too, like io_uring, [AF_XDP](https://docs.kernel.org/networking/af_xdp.html), or [DPDK](https://www.dpdk.org/) to bypass the kernel entirely.
 
-{/* NOTE: fixed "DKDP" → DPDK. AF_XDP skips the network stack but not the kernel, so only DPDK is "entirely".
-    Added io_uring because kuic has an io_uring driver (moq-uring); drop it if you'd rather not.
-    Irony worth a line: kernel QUIC doesn't do GSO either. Their own README lists it as a cause of the gap. On a 100G NIC
-    with 64 KB writes they measured QUIC ~3.8 Gbit/s vs kTLS ~8.0, and with encryption off QUIC ~6.9 vs TCP 16.2
-    (https://github.com/lxin/quic, "Performance"). They never compare against a userspace QUIC stack; LWN noticed too. */}
-
-So it's not an automatic performance win for the kernel, and the only way to tell is...
+So it's not an automatic performance win just because QUIC be in the kernel.
 
 ## Benchmarks
-I told Claude to run some benchmarks.
-
-{/* NOTE: link the harness so people can rerun it: [moq-dev/moq#10356](https://github.com/moq-dev/moq/pull/10356) (still a draft;
-    merge it first so the link points at main, `just bench-kernel-quic`). One-line setup: a NixOS VM on kernel 7.3.5 with the
-    out-of-tree lxin/quic module (a944c26), two network namespaces over a veth, each side pinned to one vCPU. */}
-
-An incomplete QUIC stack in the kernel versus `kuic`, **who will win**???
-
-{/* NOTE: we benchmarked the complete out-of-tree module, the one that's being upstreamed in halves, not the incomplete net-next
-    part (that can't send data). So "incomplete" is unfair here; maybe "A brand new QUIC stack in the kernel". */}
+I told Claude to [run some benchmarks](https://github.com/moq-dev/moq/pull/10356).
+An incomplete QUIC stack versus `kuic`, **who will win**???
 
 (coughing baby vs hydrogen bomb)
 
@@ -152,47 +85,21 @@ An incomplete QUIC stack in the kernel versus `kuic`, **who will win**???
 | Bulk throughput, 1500 MTU | 0.09–0.15 Gb/s | 2.9–3.6 Gb/s |
 | CPU per GB sent, 1500 MTU | 80–100 CPU-s | 4–5 CPU-s |
 | Bulk throughput, 9000 MTU | 0.4–0.5 Gb/s | 1.1–1.4 Gb/s |
-| Video latency after congestion, p50 | 757 ms | 67 ms (Cubic), 28 ms (BBR3) |
-| Video frames arriving within 150 ms | 19% | 64% (Cubic), 87% (BBR3) |
 
-{/* NOTE: these are from single runs on a loaded host (load ~49 on 24 cores). Rerun on a quiet host with repetitions before
-    publishing; the bulk numbers especially move with host load. I can do that.
-    - Bulk: one stream of 64 KiB writes for 10 s. Kernel range covers Reno and Cubic, kuic covers Cubic and BBR3.
-      lxin's own perf_test tool got 87–529 Mbit/s in the same VM, so the kernel number isn't our harness.
-      Kernel CPU includes softirq time, since that's where kernel QUIC does its work.
-    - Expect "why 25× slower than their 3.8 Gbit/s?": a VM veth on one vCPU isn't a 100G NIC, and kernel QUIC builds and encrypts
-      every packet one by one with no GSO. Worth a `perf` profile in the VM before publishing so you can explain the number; I can.
-    - kuic is *slower* at 9000 MTU than 1500, which looks like a kuic bug. Either drop the 9000 row or I investigate first.
-    - Video: 4 Mbit/s at 30 fps, a new stream per 1 s group, 20 ms each way, through a bufferbloated bottleneck (750 kB queue)
-      that goes 6 → 2 → 6 Mbit/s at 10 s and 20 s. Latency rows are the recovery phase (after it's back to 6 Mbit/s), with
-      every sender resetting groups older than 1.5 s. kuic sends newest group first; the kernel can only do FIFO.
-    - Same Cubic on both and equal priorities gives the same latency, so it's the prioritization (and then BBR3) that wins,
-      not the QUIC implementation itself. That's a stronger and fairer claim than "kuic fast".
-    - Kernel resets also delivered fewer frames overall (66% vs 78%), because reset data stays queued until the RESET_STREAM is
-      acked, wasting the bandwidth on stale frames.
-    - A latency-over-time chart (three lines, the 2 Mbit/s dip shaded) would sell this better than the table. */}
+That's an oof.
 
-## Binary Size
-The main reason use the kernel QUIC implementation is to reduce the binary size.
-
-Seriously.
-
-{/* NOTE: careful, you still ship a TLS library: the handshake runs in userspace through libquic + GnuTLS (or tlshd). The savings
-    is just the transport state machine. I can measure what kuic adds to a stripped release binary if you want a number here. */}
 
 ## Real-Time Checklist
-What's missing in the kernel QUIC implementation that is **required for MoQ**:
+I'll try to be constructive, here's stuff missing in the kernel that we need/want for MoQ.
+
+**Required for MoQ**:
 
 - Stream prioritization.
-- Modern congestion control ([BBR](https://datatracker.ietf.org/doc/draft-ietf-ccwg-bbr/)).
+- Delay-based congestion control ([BBR](https://datatracker.ietf.org/doc/draft-ietf-ccwg-bbr/)).
 - [RESET_STREAM_AT](https://datatracker.ietf.org/doc/draft-ietf-quic-reliable-stream-reset/) (technically for WebTransport)
 
-{/* NOTE: removed two items the kernel actually has:
-    - Packet pacing: it paces with an hrtimer (`cong.c`, `timer.c`).
-    - DATAGRAM (RFC 9221): supported (`frame.c`). Also awkward to call datagrams "required" given your datagram post.
-    And BBR isn't delay-based; it's model-based (bandwidth and min RTT), so I changed "Delay-based (BBR)" to "Modern". */}
+**Wanted for MoQ**:
 
-What's missing in the kernel QUIC implementation that is **optimal for MoQ**:
 - Real-time congestion control ([GCC](https://datatracker.ietf.org/doc/html/draft-ietf-rmcat-gcc-02), [SCReAMv2](https://datatracker.ietf.org/doc/draft-ietf-ccwg-rfc8298bis-screamv2/))
 - [Multipath](https://datatracker.ietf.org/doc/draft-ietf-quic-multipath/) extension.
 - [ACK frequency](https://datatracker.ietf.org/doc/draft-ietf-quic-ack-frequency/), so the sender controls how often the receiver acks.
@@ -200,22 +107,34 @@ What's missing in the kernel QUIC implementation that is **optimal for MoQ**:
 - Choosing which stream to read next, instead of one receive queue per socket.
 - GSO/GRO.
 
-{/* NOTE: I filled in "(list the rest)". If you contrast with kuic here: GCC and SCReAMv2 are still lab-only in kongest
-    (`lab` feature); the shipping controllers are KBR (default), BBR3, and Cubic. */}
+    
+## Actual Use-Cases
+Claude is *um actuallling* me so here's a disclaimer.
+
+The main benefit of an in-kernel QUIC library is for SMB and NFS.
+**Windows already did exactly this**: msquic ships in the Windows kernel as `msquic.sys`, while user-mode apps still ship their own `msquic.dll`.
+
+And I guess you could reduce the size of your app by a few KB.
+
+Either way don't get excited.
+**Media over QUIC will not be using Linux QUIC any time soon.**
+
+unless Linus embraces vibe coding.
+
 
 ## The Future
 Hopefully, I'm not too negative.
 
 It's amazing to see QUIC in the kernel, but it's hard to get excited by the initial offering.
-I really wish they yoinked one of the many QUIC implementations optimized by huge cloud providers.
+I really wish they yoinked one of the many QUIC implementations optimized by huge cloud providers:
 
-{/* NOTE: name them: Microsoft's [msquic](https://github.com/microsoft/msquic) (C, and already runs in the Windows kernel),
-    Google's [quiche](https://github.com/google/quiche), Cloudflare's [quiche](https://github.com/cloudflare/quiche),
-    AWS's [s2n-quic](https://github.com/aws/s2n-quic), Meta's [mvfst](https://github.com/facebook/mvfst).
-    msquic is the punchline: a C stack Microsoft already runs in-kernel.
-    Possible constructive ending: what would change your mind? A priority sockopt in the socket API draft, and pluggable
-    congestion control like TCP's `tcp_congestion_ops` (could they reuse the kernel's BBR?). */}
+- Microsoft's [msquic](https://github.com/microsoft/msquic)
+- Google's [quiche](https://github.com/google/quiche)
+- Cloudflare's [quiche](https://github.com/cloudflare/quiche)
+- AWS's [s2n-quic](https://github.com/aws/s2n-quic)
+- Meta's [mvfst](https://github.com/facebook/mvfst)
 
 But choosers can't be beggars.
+
 
 <Author />
