@@ -1,13 +1,10 @@
 ---
-// Interactive QUIC multi-track stream lanes behind the Features + Libraries slice.
+// Interactive QUIC multi-track stream lanes behind the Features slice.
 ---
 
 <div class="streams-stage" data-streams-bg aria-hidden="true">
 	<canvas class="streams-canvas" data-streams-canvas></canvas>
 	<div class="streams-scrim"></div>
-	<div class="streams-badge-wrap">
-		<span class="streams-badge" data-streams-dropped>click &amp; hold to stall a flight</span>
-	</div>
 </div>
 
 <script>
@@ -40,16 +37,4 @@
 		);
 	}
 
-	.streams-badge-wrap {
-		@apply absolute inset-x-0 bottom-3 mx-auto flex max-w-6xl justify-end px-5 md:px-8;
-	}
-
-	.streams-badge {
-		@apply rounded-full border border-line bg-bg/75 px-2.5 py-1 font-mono text-[0.65rem] uppercase tracking-[0.06em] text-ink-3 backdrop-blur-sm transition-colors;
-		font-feature-settings: "tnum";
-	}
-
-	.streams-badge[data-active="true"] {
-		@apply border-accent/40 text-accent-ink;
-	}
 </style>
