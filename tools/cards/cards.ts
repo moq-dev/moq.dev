@@ -39,8 +39,10 @@ export type Card = {
 	mesh?: boolean;
 	// Path under public/ for a page OG card's hand-drawn hero artwork (circular medallion).
 	art?: string;
-	// Path under public/ for a blog post OG card's cover art (framed 16:10 showcase).
+	// Path under public/ for a blog post OG card's cover art, filling its frame.
 	blogCover?: string;
+	// `contain` fits the whole cover in the frame instead of cropping it, for art whose lettering a crop would cut.
+	blogCoverFit?: "cover" | "contain";
 	// Footer path displayed on per-page OG cards (defaults to `moq.dev`).
 	url?: string;
 	// Destination path relative to repo root when syncing OG cards via `render.ts --og`.

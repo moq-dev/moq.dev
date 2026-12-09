@@ -517,6 +517,7 @@ h1 {
 	height: 100%;
 	object-fit: cover;
 }
+.blog-frame.contain img { object-fit: contain; }
 .shot {
 	flex: none;
 	width: 420px;
@@ -648,7 +649,7 @@ ${pageOg || blogOg ? '<div class="page-art-aura"></div>' : ""}
 				${card.sub ? `<p class="sub">${inline(card.sub, "strong")}</p>` : ""}
 			</div>
 			${card.art ? `<div class="art-badge"><img src="${svgData(card.art)}" alt=""></div>` : ""}
-			${card.blogCover ? `<div class="blog-frame"><img src="${publicDataUrl(card.blogCover)}" alt=""></div>` : ""}
+			${card.blogCover ? `<div class="blog-frame${card.blogCoverFit === "contain" ? " contain" : ""}"><img src="${publicDataUrl(card.blogCover)}" alt=""></div>` : ""}
 			${card.image ? `<img class="shot" src="${dataUrl(join(HERE, card.image), card.image.endsWith(".png") ? "image/png" : "image/jpeg")}" alt="">` : ""}
 		</div>
 		${tiles(card)}
