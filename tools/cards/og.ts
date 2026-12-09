@@ -38,23 +38,11 @@ function blogCards(): Card[] {
 			if (fit !== undefined && fit !== "cover" && fit !== "contain") {
 				throw new Error(`${name}: coverFit must be cover or contain, not ${fit}`);
 			}
-			const date = fm.date
-				? new Date(fm.date).toLocaleDateString("en-US", {
-						year: "numeric",
-						month: "short",
-						day: "numeric",
-						timeZone: "UTC",
-					})
-				: undefined;
 			return {
 				slug: `og-blog-${slug}`,
-				eyebrow: date,
 				title: fm.title ?? slug,
-				sub: fm.description,
 				blogCover: fm.cover?.replace(/^\/+/, ""),
 				blogCoverFit: fit,
-				url: `moq.dev/blog/${slug}`,
-				note: fm.author ? `by ${fm.author}` : undefined,
 				ogOut: `public/og/blog/${slug}.png`,
 			};
 		});
