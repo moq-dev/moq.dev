@@ -135,14 +135,14 @@ BOTS.forEach((bot, i) => {
 	out.push(`| ${bot} | ${fmt(sum(groups))} | ${hosts.join(" | ")} |`);
 });
 
-// 404s are mostly stale links and probes; any other error is worth a look.
-out.push("", "## Bot errors other than 404", "");
+// 404s are mostly stale links and probes, but a rise in them can mean a deploy broke real pages.
+out.push("", "## Bot errors", "");
 const errors: string[] = [];
 BOTS.forEach((bot, i) => {
 	const groups: Group[] = zone[`bot${i}`];
 	for (const { count, dimensions: d } of groups) {
 		const status = Number(d.edgeResponseStatus);
-		if (status < 400 || status === 404) continue;
+		if (status < 400) continue;
 		errors.push(`| ${bot} | ${d.clientRequestHTTPHost} | ${status} | ${fmt(count)} |`);
 	}
 });
@@ -156,9 +156,8 @@ const blocked: Group[] = zone.blocked;
 if (blocked.length) {
 	out.push("| Host | Path | Action | Source | User agent | Requests |", "| --- | --- | --- | --- | --- | ---: |");
 	for (const { count, dimensions: d } of blocked.sort((a, b) => b.count - a.count)) {
-		const bot = BOTS.find((b) => String(d.userAgent).includes(b));
 		out.push(
-			`| ${d.clientRequestHTTPHost} | ${code(d.clientRequestPath)} | ${d.securityAction} | ${d.securitySource} | ${bot} | ${fmt(count)} |`,
+			`| ${d.clientRequestHTTPHost} | ${code(d.clientRequestPath)} | ${d.securityAction} | ${d.securitySource} | ${code(d.userAgent)} | ${fmt(count)} |`,
 		);
 	}
 } else {

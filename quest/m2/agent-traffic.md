@@ -19,8 +19,8 @@ prints, for the 7 days before today (UTC; pass an end date to shift the
 window, which the GraphQL Analytics API keeps for 31 days):
 
 - requests per bot, zone-wide and on moq.dev, doc.moq.dev, and new.moq.dev
-- bot errors other than 404, and the security actions on bot user agents with
-  their paths (adaptive analytics is sampled, so a rare one can be missed): a
+- bot errors, 404s included so a deploy that breaks pages shows as a rise,
+  and the security actions on bot user agents with their paths (adaptive analytics is sampled, so a rare one can be missed): a
   block on a real page is a finding, a scanner spoofing a bot to probe
   `/wp-config.php` is not
 - moq.dev requests to `/llms.txt`, `/sitemap.xml`, and `/robots.txt`,
