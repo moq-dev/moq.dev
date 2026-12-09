@@ -20,7 +20,7 @@ bun tools/rind/refresh.ts libraries <rind>   # libraries.json: every library's t
 
 ## Verified post
 
-The draft at `src/unreleased/verified-garbage/` charts rind's proofs.
+The verified post, `src/pages/blog/verified-garbage.mdx`, charts rind's proofs.
 Refresh both from a full (not shallow) rind clone of main, after its `benchmarks/report.json` re-renders:
 
 ```bash
