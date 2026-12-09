@@ -2,7 +2,7 @@
 layout: "@/layouts/global.astro"
 title: Zero point twenty two.
 author: kixelated
-description: "TODO"
+description: "The big release. "
 cover: "/blog/moq-onion/karp.svg"
 date: 2026-12-02
 ---
@@ -16,33 +16,8 @@ I've been vibe slopping and it's time to make a stable release.
 
 **This is huge turning point for this project.** (foreshadowing)
 
-## lite-07
-So I created MoQ a while ago.
-I wrote the first few IETF `moq-transport` drafts.
-I used to spend all my free time arguing about wire encoding.
-
-But ugh **standards work is not for me**. 
-Too much politics and too many debates, most of which will never be resolved.
-Especially when **AI can move WAY faster** and doesn't involve convincing career Cisco employees about how CDNs work.
-
-So I focus on my own `moq-lite` fork instead.
-Of course, **we will always support the official standard**, but it's officially a downgrade.
-
-[`moq-lite-07`](https://doc.moq.dev/draft/moq-lite) fixes a LOT of the correctness issues with `moq-transport`:
-- **Everything is deterministic**. There's no guess work or timers.
-- Subscriptions can be **seamlessly migrated/resumed** between connections.
-- There's live **track discovery** in addition to **broadcast discovery**.
-- Most **race conditions have been eliminated**, or formally proven (via [TLA+](https://github.com/moq-dev/moq/tree/main/rs/moq-net/verify))
-- It's a quarter of the size of the `moq-transport` specification. **it smol**
-- Ask Claude if you want a full list of differences I guess.
-
-And the part I'm **most proud about** is that there's a **gossip-based routing mechanism** built into `moq-lite`.
-A full blog post about it coming soon, [plus a teaser trailer](https://kixel.ai).
-
-**Fun Fact**: I'm calling it `kixel-net` because relay-to-relay is **explicitly out-of-scope** for MoQ.
-That's like saying `nginx` is not a supported HTTP use-case; **it's baffling**.
-
 ## Timestamps
+`moq-lite-07` is out and has many changes.
 But who cares about the underlying wire; **you care about the API**.
 
 Media is no stranger to timestamps.
@@ -239,6 +214,7 @@ even protobuf btw.
 Meanwhile **JSON Merge Patch** is json specific, doesn't support `null`, and not worth really.
 But you can use it via [moq-json] if thou so desire.
 
+
 ## Upgrade
 Everything MoQ related is 0.22.x now.
 Should be easier to keep track of, instead of the spagetti it was before.
@@ -250,6 +226,31 @@ Sup nerd, can you read https://doc.moq.dev/setup/upgrade and help me upgrade MoQ
 Also see https://moq.dev/blog/update-022#changelog it's a pretty cool blog.
 While you're at it, scan the available features/packages and suggest any could use.
 ```
+
+## moq-lite-07
+Ugh **standards work is not for me**. 
+
+I created MoQ but took a step back from the official standard.
+It involves much politics and too many debates, most of which will never be resolved.
+Especially when **AI can move WAY faster** and doesn't involve convincing career Cisco employees about how CDNs work.
+
+So I will continue to focus on my own `moq-lite` fork.
+Of course, **we will always support the official standard**, but it's officially a downgrade.
+
+[`moq-lite-07`](https://doc.moq.dev/draft/moq-lite) fixes a LOT of the correctness issues with `moq-transport`:
+- **Everything is deterministic**. There's no guess work or timers.
+- Subscriptions can be **seamlessly migrated/resumed** between connections.
+- There's live **track discovery** in addition to **broadcast discovery**.
+- Most **race conditions have been eliminated**, or formally proven (via [TLA+](https://github.com/moq-dev/moq/tree/main/rs/moq-net/verify))
+- It's a quarter of the size of the `moq-transport` specification. **it smol**
+- Ask Claude if you want a full list of differences I guess.
+
+And the part I'm **most proud about** is that there's a **gossip-based routing mechanism** built into `moq-lite`.
+A full blog post about it coming soon, [plus a teaser trailer](https://kixel.ai).
+
+**Fun Fact**: I'm calling it `kixel-net` because relay-to-relay is **explicitly out-of-scope** for MoQ.
+That's like saying `nginx` is not a supported HTTP use-case; **it's baffling**.
+
 
 ## SLOP
 This was a big one and I promise the next breaking release will be smaller.
