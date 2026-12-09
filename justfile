@@ -8,7 +8,7 @@ default:
 
 # Run the CI checks
 check:
-	bun i
+	bun install --frozen-lockfile
 
 	# Lint the JS packages
 	bunx biome check
@@ -18,6 +18,12 @@ check:
 
 	# Validate the quest tree
 	quest check
+
+# Run what CI runs: the checks and tests, a live build with its social cards checked, and the dev shell's pins.
+ci: check test
+	bun astro build --mode live
+	bun scripts/check-og.ts
+	nix eval --raw ".#devShells.$(nix eval --impure --raw --expr builtins.currentSystem).default.drvPath" > /dev/null
 
 # Automatically fix some issues.
 fix:
@@ -40,6 +46,11 @@ cards *args:
 	bun i
 	bun tools/cards/render.ts {{args}}
 
+# Regenerate every per-page and per-blog-post OG card under public/og/ and public/layout/og.png.
+og *args:
+	bun i
+	bun tools/cards/render.ts --og {{args}}
+
 # Trace hand-drawn PNGs into SVGs beside them (tools/drawn/trace.ts). Then delete
 # each PNG and point its references at the SVG; a cover still gets a PNG og:image.
 trace *args:
@@ -60,8 +71,11 @@ build mode="live":
 	bun vite build sites/pub --mode {{mode}}
 	bun vite build sites/watch --mode {{mode}}
 
-# Deploy all three sites to Cloudflare.
-deploy env="staging": (build env)
+# Build and deploy all three sites to Cloudflare.
+deploy env="staging": (build env) (deploy-upload env)
+
+# Upload the already built sites to Cloudflare.
+deploy-upload env="staging":
 	bun wrangler deploy --config sites/pub/wrangler.jsonc --env {{env}}
 	bun wrangler deploy --config sites/watch/wrangler.jsonc --env {{env}}
 	bun wrangler deploy --env {{env}}
