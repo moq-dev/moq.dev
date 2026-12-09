@@ -128,6 +128,8 @@ export default function TimestampsDiagram() {
 					if (svg.hasPointerCapture(e.pointerId)) drag(e);
 				}}
 				onPointerUp={(e) => {
+					// A press that started elsewhere, such as a text selection, doesn't move the anchor.
+					if (!svg.hasPointerCapture(e.pointerId)) return;
 					drag(e);
 					describe();
 				}}

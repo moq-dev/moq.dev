@@ -266,7 +266,8 @@ const [quic, congestion, groups, tracks, discovery, routing, timestamps, maxAge]
 		</p>
 		<p>
 			Trigger congestion: the operator skips, the couch viewer catches up late, and the recorder backfills whatever
-			the publisher kept. Each skipped group says which clock expired it.
+			the publisher kept. Each skipped group says which clock expired it, with an arrow (<code>↑ts</code>) when the
+			publisher's clock fired first and it stopped sending the group.
 		</p>
 		<MaxAge slot="figure" client:visible />
 	</Section>
