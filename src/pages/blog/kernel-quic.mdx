@@ -7,11 +7,12 @@ cover: "/blog/quic-powers/vegeta.svg"
 date: 2026-12-02
 ---
 
+import Latency from "@/components/kernel-quic/latency";
 import Author from "@/components/author.astro";
 
 # The Kernel is QUIC
 
-**News Flash**: The first part of QUIC implementation in the Linux kernel was just merged (link).
+**News Flash**: The first part of QUIC implementation in the Linux kernel was just [merged](https://lwn.net/Articles/1034269/).
 
 People keep asking me what I think, like my opinion even matters.
 I just write cringe blog posts.
@@ -56,7 +57,7 @@ Don't let them take back our freedom!
 ## Performance
 One of the strongest justifications for QUIC in the kernel is **perf**.
 
-See there were these spooky thing called Meldown (link) and Spectre (link).
+See there were these spooky thing called [Meltdown](https://meltdownattack.com/) and [Spectre](https://spectreattack.com/).
 To mitigate it and other potential exploits, syscalls are **slow on purpose**.
 Any leak during a mode switch from user-space to kernel-space can be exploited
 
@@ -82,11 +83,38 @@ An incomplete QUIC stack versus `kuic`, **who will win**???
 
 | test | kernel | kuic |
 |-|-|-|
-| Bulk throughput, 1500 MTU | 0.09–0.15 Gb/s | 2.9–3.6 Gb/s |
-| CPU per GB sent, 1500 MTU | 80–100 CPU-s | 4–5 CPU-s |
-| Bulk throughput, 9000 MTU | 0.4–0.5 Gb/s | 1.1–1.4 Gb/s |
+| Bulk throughput, 1500 MTU | 4.1–6.4 Gb/s | 11.7–16.9 Gb/s |
+| CPU per GB sent, 1500 MTU | 1.9–2.2 CPU-s | 1.0–1.3 CPU-s |
+| Bulk throughput, 9000 MTU | 20.4–20.8 Gb/s | 12.1–16.8 Gb/s |
+| Video latency after congestion, p50 | 757 ms | 63 ms (Cubic), 28 ms (BBR3) |
+| Video frames within 150 ms, after congestion | 20% | 64% (Cubic), 88% (BBR3) |
 
 That's an oof.
+
+<Latency client:visible />
+
+{/* NOTE: suggested chart, delete if you don't want it: every frame's latency in the median run of each stack, with the 2 Mbit/s
+    dip shaded and lost frames as ticks under each row. Hover shows all three at one capture time. Data:
+    src/components/kernel-quic/data/latency.json, exported from the 5-run matrix. */}
+
+{/* NOTE: the old numbers were wrong; this table is the rerun. The VM's clocksource had fallen back to acpi_pm, where every clock
+    read traps to the host: ~25% of both stacks' CPU, and kernel QUIC stamps and paces every packet in-kernel, so it took the
+    bigger hit. Pinned to kvm-clock now (the harness fails if it isn't). Each cell is the median of 5 runs; a range is across
+    congestion controllers (kernel Reno/Cubic, kuic Cubic/BBR3). Full results and per-run ranges: moq-dev/moq#10356.
+
+    What changed for the post:
+    - Bulk is no longer coughing baby vs hydrogen bomb: kuic is ~2.6× ahead at 1500 MTU, and the kernel *wins* at 9000 MTU.
+      Why: kuic hands the kernel ~13 KB GSO batches, and a veth never splits them, so on this path kuic skips segmentation
+      entirely; kernel QUIC has no GSO and pays per packet, until 9000-MTU packets (8 KB each) make that cost disappear.
+      So the bulk rows mostly measure "GSO vs no GSO", which supports your Performance section; a real NIC sits in between.
+    - The video rows are where the hydrogen bomb is, and they didn't move with the fix (757 ms vs 63/28 ms before and after).
+      With the same Cubic and equal priorities, kuic is as bad as the kernel (2.3 s vs 2.2 s), so it's prioritization and BBR
+      winning, not kuic being faster. "After congestion" = the 10 s after a 6 → 2 → 6 Mbit/s bottleneck, every sender
+      dropping groups older than 1.5 s.
+    - Kernel QUIC also delivered fewer frames overall (68% vs 78%): a reset stream's queued data is only purged once the
+      peer acks the RESET_STREAM, so bandwidth goes to stale frames.
+    - One of five kernel runs at 1500 MTU collapsed to 0.27 Gb/s with no extra loss. Unexplained so far.
+    Maybe drop the CPU row; it's the least interesting and the kernel's number swings 1.8–16 across runs. */}
 
 
 ## Real-Time Checklist
