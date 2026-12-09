@@ -33,14 +33,14 @@ Repository window (closed 2026-12-08, once `v0.30.0` released 2026-11-27 and mai
 
 - `quest` versions observed in `moq-dev/moq.dev`: `556d816002` (#294), `v0.27.0` (#295), then `v0.34.1` (#308). This repository never pinned `v0.28.x`, `v0.29.0`, or `v0.30.0` separately.
 - Lower bound: PR #294 (`chore(nix): bump quest to 556d816002`, merged `2026-11-25T07:42Z`).
-- Upper bound: PR #308 (`chore: bump quest to v0.34.1`, merged `2026-12-03T22:34Z`), the first pin at or past `v0.30.0`; later merges (#235, #333, ...) are out of scope.
+- Upper bound: PR #308 (`chore: bump quest to v0.34.1`, merged `2026-12-03T22:34Z`), the first pin at or past `v0.30.0`. Merges after it are out of scope unless the PR was already open at cutover with flat-policy reviews (for example #235, which step 1's cutover rule covers).
 - Candidates after excluding `moq-bot` and Dependabot PRs: #296-#305, #307, #312, #314, #315, #318 (15 PRs); #294 is a pin bump and #302 is a plan deletion, so step 2 likely drops both.
 - Reviewer-host binaries can run ahead of this repository's pin, so PRs merged from `v0.30.0`'s release (`2026-11-27T22:53Z`: #314, #315, #318) need their recorded review runs checked rather than assumed flat-policy.
 - Check both `quest review` commit statuses across each PR's commits and `## Review` PR bodies.
 
 Steps:
 
-1. Enumerate every non-bot PR merged in `moq-dev/moq.dev` starting at
+1. Enumerate every non-bot PR merged into `main` in `moq-dev/moq.dev` (not `release` backports such as #306) starting at
    PR #294 (`chore(nix): bump quest to 556d816002`, merged `2026-11-25T07:42Z`) and continuing through #308 (`chore: bump quest to v0.34.1`, merged `2026-12-03T22:34Z`), classifying PRs near both transitions by their recorded review runs. At cutover, also record every open PR carrying reviews from any in-scope flat-policy pin (`556d816002` or `v0.27.0`–`v0.29.0`) and keep it on the audit list through merge until recorded reviews verified to cover the merged diff satisfy every required seat and effort of its final `v0.30.0` rung.
 2. For each enumerated PR, apply `v0.30.0`'s risk rules to its merged diff
    (including the rule that any change adding or editing lines under `quest/`
