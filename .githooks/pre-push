@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run the repository's CI before every push, so a failure surfaces here instead of in the merge queue.
+# Run the repository's CI before every push: no CI runs on pull requests, so this is the only check before merge.
 # Delete this hook once this repository's kixel.quest merge queue is live.
 set -e
 # A push that only deletes refs carries no commits to check.

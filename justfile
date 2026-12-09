@@ -27,7 +27,7 @@ ci: check test
 
 	# This revision's dev shell, whose evaluation checks the Nix and package.json
 	# Bun pins, even from a shell entered at an older revision. Evaluating the
-	# Linux shell builds nothing, so it works from any host, Intel Macs included.
+	# Linux shell builds nothing, so it works from any host.
 	nix eval --raw .#devShells.x86_64-linux.default.drvPath > /dev/null
 
 # Automatically fix some issues.
