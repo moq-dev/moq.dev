@@ -34,6 +34,10 @@ function blogCards(): Card[] {
 		.map((name) => {
 			const slug = basename(name, ".mdx");
 			const fm = frontmatter(readFileSync(join(dir, name), "utf8"));
+			const fit = fm.coverFit;
+			if (fit !== undefined && fit !== "cover" && fit !== "contain") {
+				throw new Error(`${name}: coverFit must be cover or contain, not ${fit}`);
+			}
 			const date = fm.date
 				? new Date(fm.date).toLocaleDateString("en-US", {
 						year: "numeric",
@@ -48,6 +52,7 @@ function blogCards(): Card[] {
 				title: fm.title ?? slug,
 				sub: fm.description,
 				blogCover: fm.cover?.replace(/^\/+/, ""),
+				blogCoverFit: fit,
 				url: `moq.dev/blog/${slug}`,
 				note: fm.author ? `by ${fm.author}` : undefined,
 				ogOut: `public/og/blog/${slug}.png`,
