@@ -5,9 +5,6 @@
 <div class="edge-stage" data-edge-bg aria-hidden="true">
 	<canvas class="edge-canvas" data-edge-canvas></canvas>
 	<div class="edge-scrim"></div>
-	<div class="edge-badge-wrap">
-		<span class="edge-badge" data-edge-readout>move for nearest edge · click PoP to fail over</span>
-	</div>
 </div>
 
 <script>
@@ -42,16 +39,4 @@
 			linear-gradient(to bottom, rgba(15, 23, 42, 0.65) 0%, rgba(15, 23, 42, 0) 20%);
 	}
 
-	.edge-badge-wrap {
-		@apply absolute inset-x-0 bottom-5 mx-auto flex max-w-6xl justify-start px-5 md:px-8;
-	}
-
-	.edge-badge {
-		@apply rounded-full border border-line bg-bg/75 px-2.5 py-1 font-mono text-[0.65rem] uppercase tracking-[0.06em] text-ink-3 backdrop-blur-sm transition-colors;
-		font-feature-settings: "tnum";
-	}
-
-	.edge-badge[data-active="true"] {
-		@apply border-accent/40 text-accent-ink;
-	}
 </style>
