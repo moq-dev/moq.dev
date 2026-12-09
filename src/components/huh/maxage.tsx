@@ -1,7 +1,7 @@
 // Section 8: one broadcast, one relay, three viewers with their own `Subscriber Max Age`. Congest the uplink and
 // each viewer handles the backlog its own way, while the publisher still uploads every group once.
 import { createMemo, createSignal, createUniqueId, For, Index, onCleanup, onMount, Show } from "solid-js";
-import { CONGESTED, CONGESTION, type Fate, GROUP, NORMAL, Sim, type Viewer } from "./age";
+import { type Clock, CONGESTED, CONGESTION, type Fate, GROUP, NORMAL, Sim, type Viewer } from "./age";
 import { advance, animate } from "./clock";
 import { Button, COLOR, Figure, MONO, Slider, Swatch } from "./ui";
 
@@ -25,6 +25,8 @@ const VIEW_Y = RELAY_Y + ROW_H + 26;
 const VIEW_GAP = 8;
 const H = VIEW_Y + VIEWERS.length * (ROW_H + VIEW_GAP) + 2;
 const PRESEED = WINDOW + 2;
+
+const CLOCK: Record<Clock, string> = { timestamp: "ts", arrival: "arr" };
 
 const secs = (s: number) => (s < 1 && s > 0 ? `${s * 1000} ms` : `${s} s`);
 
@@ -69,7 +71,7 @@ export default function MaxAgeDiagram() {
 				x: RIGHT - (sim.t - g.sequence * GROUP) * PX,
 				produced: Math.min(1, Math.max(0, sim.t - g.sequence * GROUP) / GROUP),
 				sent: g.sent / GROUP,
-				publisher: g.dropped?.why ?? "kept",
+				evicted: g.evicted,
 				fates: g.fates.map((f) => ({ ...f })),
 			}));
 		return {
@@ -82,20 +84,24 @@ export default function MaxAgeDiagram() {
 	});
 
 	const summary = (i: number) => {
-		const skipped = { timestamp: 0, arrival: 0 };
+		// Skips counted per hop and clock, in a fixed order.
+		const skipped = new Map(["ts", "arr", "upstream ts", "upstream arr"].map((k) => [k, 0]));
 		let late = 0;
 		let lost = 0;
 		for (const g of view().groups) {
 			const f = g.fates[i];
-			if (f.state === "skipped") skipped[f.clock]++;
-			else if (f.state === "done" && f.late) late++;
+			if (f.state === "skipped") {
+				const key = `${f.hop === "publisher" ? "upstream " : ""}${CLOCK[f.clock]}`;
+				skipped.set(key, (skipped.get(key) ?? 0) + 1);
+			} else if (f.state === "done" && f.late) late++;
 			else if (f.state === "lost") lost++;
 		}
 		const parts = [];
-		const clocks = [skipped.timestamp && `${skipped.timestamp} ts`, skipped.arrival && `${skipped.arrival} arr`].filter(
-			Boolean,
-		);
-		if (clocks.length) parts.push(`skipped ${skipped.timestamp + skipped.arrival} (${clocks.join(", ")})`);
+		const clocks = [...skipped].filter(([, n]) => n > 0);
+		if (clocks.length) {
+			const total = clocks.reduce((sum, [, n]) => sum + n, 0);
+			parts.push(`skipped ${total} (${clocks.map(([k, n]) => `${n} ${k}`).join(", ")})`);
+		}
 		if (late) parts.push(`${late} late`);
 		if (lost) parts.push(`${lost} gone upstream`);
 		return parts.length ? parts.join(" · ") : "all on time";
@@ -211,18 +217,13 @@ export default function MaxAgeDiagram() {
 						<Index each={view().groups}>
 							{(g) => (
 								<g>
-									{/* Publisher: what it has made, and how much of that the relay has. */}
+									{/* Publisher: what it has made, hatched once evicted from its cache. */}
 									<Cell x={g().x} y={PUB_Y} fill={0} />
 									<Show
-										when={g().publisher !== "kept"}
+										when={g().evicted}
 										fallback={<Cell x={g().x} y={PUB_Y} fill={g().produced} color="rgba(34, 197, 94, 0.35)" />}
 									>
-										<Cell
-											x={g().x}
-											y={PUB_Y}
-											fill={1}
-											color={g().publisher === "evicted" ? `url(#${id}-gone)` : COLOR.line}
-										/>
+										<Cell x={g().x} y={PUB_Y} fill={1} color={`url(#${id}-gone)`} />
 									</Show>
 
 									<Cell x={g().x} y={RELAY_Y} fill={0} />
@@ -313,7 +314,8 @@ function Fated(props: { x: number; y: number; fate: Fate; gone: string }) {
 			case "lost":
 				return { fill: 1, color: props.gone };
 			case "skipped":
-				return { fill: 0, clock: f.clock === "arrival" ? "arr" : "ts" };
+				// An arrow marks a skip the publisher decided, on its own clock, before the relay had the group.
+				return { fill: 0, clock: `${f.hop === "publisher" ? "↑" : ""}${CLOCK[f.clock]}` };
 		}
 	};
 	return (

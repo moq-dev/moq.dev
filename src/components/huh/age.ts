@@ -44,21 +44,30 @@ export interface Viewer {
 	maxAge: number;
 }
 
+// Where a skip was decided: the relay expired it on this viewer's budget, or the publisher stopped sending it first
+// because it was older than the widest budget, which covers this viewer's.
+export type Hop = "publisher" | "relay";
+
 export type Fate =
 	| { state: "pending"; received: number } // media seconds of it received so far
 	| { state: "done"; at: number; late: boolean }
-	| { state: "skipped"; clock: Clock } // expired for this viewer, at the relay or upstream
+	| { state: "skipped"; clock: Clock; hop: Hop }
 	| { state: "lost" }; // the publisher evicted it before the relay had it all
 
-// Why the publisher let a group go, for good: evicted from its cache, or (before the relay had it whole) older than
-// anyone downstream asked for, by `clock`.
-export type Drop = { why: "evicted" } | { why: "unwanted"; clock: Clock };
+// The upload of one group, final once it leaves `active`: whole at the relay, cut off by publisher eviction, or cut
+// off because it got older than the widest budget (`upstream()`) on `clock` before it finished.
+export type Uplink =
+	| { state: "active" }
+	| { state: "complete" }
+	| { state: "evicted" }
+	| { state: "expired"; clock: Clock };
 
 export interface Group {
 	sequence: number;
 	sent: number; // media seconds the relay has received
 	arrived?: number; // when its first frame reached the relay
-	dropped?: Drop;
+	evicted: boolean; // gone from the publisher's cache (`Publisher Max Age`), whatever the upload did
+	uplink: Uplink;
 	fates: Fate[]; // per viewer
 }
 
@@ -90,10 +99,10 @@ export class Sim {
 		return Math.min(GROUP, Math.max(0, this.t - g.sequence * GROUP));
 	}
 
-	// The publisher's own view: every group it has started, frames up to now.
+	// The publisher's own view: every group still in its cache, frames up to now.
 	private atPublisher(): Present[] {
 		return this.groups
-			.filter((g) => !g.dropped)
+			.filter((g) => !g.evicted)
 			.map((g) => ({
 				sequence: g.sequence,
 				arrived: g.sequence * GROUP,
@@ -102,45 +111,76 @@ export class Sim {
 			}));
 	}
 
+	// The relay's view: every group that reached it, as far as it got.
 	private atRelay(): Present[] {
 		const out: Present[] = [];
 		for (const g of this.groups) {
-			// The relay keeps what it got whole, whatever the publisher did with it since.
-			if (g.arrived === undefined || (g.dropped && !whole(g))) continue;
+			if (g.arrived === undefined) continue;
 			const first = g.sequence * GROUP;
 			out.push({ sequence: g.sequence, arrived: g.arrived, first, newest: first + Math.min(g.sent, GROUP - FRAME) });
 		}
 		return out;
 	}
 
-	// The publisher evicts what it no longer keeps, and stops sending what nobody downstream would take. Either is
-	// final: raising a budget later doesn't bring a group back.
-	private drop() {
+	// Applies every expiry due now, under the current settings, in causal order. The publisher's clocks run ahead of
+	// the relay's, so its eviction goes first: a group crossing both limits on one tick is gone upstream. The relay
+	// then judges each viewer on what it holds, so a group already past a viewer's budget there is skipped at the
+	// relay. Only what's still pending after that was cut off by the publisher. Every outcome is final: raising a
+	// limit later brings nothing back.
+	private settle() {
 		const pub = this.atPublisher();
+		for (const g of this.groups) {
+			if (g.evicted || !expiry(pub, g.sequence, this.t, this.retention)) continue;
+			g.evicted = true;
+			if (g.uplink.state === "active") g.uplink = { state: "evicted" };
+		}
+
+		const relay = this.atRelay();
+		for (const g of this.groups) {
+			this.viewers.forEach((v, i) => {
+				const fate = g.fates[i];
+				if (fate.state !== "pending") return;
+				// A group that arrived whole was forwarded whole, whatever its successor's arrival now expires.
+				if (g.uplink.state === "complete") {
+					g.fates[i] = { state: "done", at: this.t, late: this.t - (g.sequence + 1) * GROUP > 0.25 };
+					return;
+				}
+				if (g.uplink.state === "evicted") {
+					g.fates[i] = { state: "lost" };
+					return;
+				}
+				const clock = g.arrived === undefined ? undefined : expiry(relay, g.sequence, this.t, v.maxAge);
+				if (clock) g.fates[i] = { state: "skipped", clock, hop: "relay" };
+				else fate.received = g.sent;
+			});
+		}
+
 		const wanted = this.upstream();
 		for (const g of this.groups) {
-			if (g.dropped) continue;
-			if (expiry(pub, g.sequence, this.t, this.retention)) {
-				g.dropped = { why: "evicted" };
-				continue;
-			}
-			if (whole(g)) continue;
+			if (g.uplink.state !== "active") continue;
 			const clock = expiry(pub, g.sequence, this.t, wanted);
-			if (clock) g.dropped = { why: "unwanted", clock };
+			if (!clock) continue;
+			g.uplink = { state: "expired", clock };
+			g.fates = g.fates.map((f) => (f.state === "pending" ? { state: "skipped", clock, hop: "publisher" } : f));
 		}
 	}
 
 	step(dt: number) {
-		// Drop at the last tick's time, under the current settings, before sending more: a group that expired by then
-		// gets nothing more, while one the uplink finishes during this tick, as its successor starts, was finished in
-		// time.
-		this.drop();
+		// Settle at the last tick's time before sending more: a group that expired by then gets nothing more, while one
+		// the uplink finishes during this tick, as its successor starts, was finished in time.
+		this.settle();
 		this.t += dt;
 		while (this.groups.length === 0 || this.groups[this.groups.length - 1].sequence * GROUP + GROUP <= this.t) {
 			const sequence = this.groups.length
 				? this.groups[this.groups.length - 1].sequence + 1
 				: Math.floor(this.t / GROUP);
-			this.groups.push({ sequence, sent: 0, fates: this.viewers.map(() => ({ state: "pending", received: 0 })) });
+			this.groups.push({
+				sequence,
+				sent: 0,
+				evicted: false,
+				uplink: { state: "active" },
+				fates: this.viewers.map(() => ({ state: "pending", received: 0 })),
+			});
 		}
 
 		// The uplink sends the newest group first, then fills in older ones with what's left. One copy, however many
@@ -148,52 +188,19 @@ export class Sim {
 		let budget = (this.congested() ? CONGESTED : NORMAL) * dt;
 		for (let i = this.groups.length - 1; i >= 0 && budget > 0; i--) {
 			const g = this.groups[i];
-			if (g.dropped) continue;
+			if (g.uplink.state !== "active") continue;
 			const n = Math.min(budget, this.produced(g) - g.sent);
 			if (n <= 0) continue;
 			g.sent += n;
 			g.arrived ??= this.t;
 			budget -= n;
+			if (g.sent >= GROUP - 1e-9) g.uplink = { state: "complete" };
 		}
 
-		// Drop again at the new time, before the relay judges anything: the publisher's clocks run ahead of the
-		// relay's, so a group that just crossed both limits was evicted upstream, not skipped here.
-		this.drop();
-
-		// The relay serves each viewer on its own budget.
-		const relay = this.atRelay();
-		for (const g of this.groups) {
-			this.viewers.forEach((v, i) => {
-				const fate = g.fates[i];
-				if (fate.state !== "pending") return;
-				// A group that arrived whole was forwarded whole, whatever its successor's arrival now expires.
-				if (whole(g)) {
-					g.fates[i] = { state: "done", at: this.t, late: this.t - (g.sequence + 1) * GROUP > 0.25 };
-					return;
-				}
-				if (g.dropped?.why === "evicted") {
-					g.fates[i] = { state: "lost" };
-					return;
-				}
-				// An unwanted group was already older than the widest budget, so every viewer skips it on the clock that
-				// expired it upstream.
-				if (g.dropped) {
-					g.fates[i] = { state: "skipped", clock: g.dropped.clock };
-					return;
-				}
-				const clock = g.arrived === undefined ? undefined : expiry(relay, g.sequence, this.t, v.maxAge);
-				if (clock) g.fates[i] = { state: "skipped", clock };
-				else fate.received = g.sent;
-			});
-		}
+		this.settle();
 
 		// Forget what scrolled out of view long ago.
 		const keep = this.t - 60;
 		while (this.groups.length && this.groups[0].sequence * GROUP < keep) this.groups.shift();
 	}
-}
-
-// Whether the relay has all of a group.
-function whole(g: Group): boolean {
-	return g.sent >= GROUP - 1e-9;
 }

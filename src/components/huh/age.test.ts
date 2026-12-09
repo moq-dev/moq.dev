@@ -71,7 +71,7 @@ describe("Sim", () => {
 			const sim = new Sim(viewers, 5);
 			run(sim, 10);
 			for (const g of sim.groups.slice(0, -1)) {
-				expect(g.dropped?.why).not.toBe("unwanted");
+				expect(g.uplink.state).not.toBe("expired");
 				for (const f of g.fates) expect(f).toMatchObject({ state: "done", late: false });
 			}
 		}
@@ -99,7 +99,7 @@ describe("Sim", () => {
 		);
 		const got = (sim: Sim) => sim.groups.filter((g) => g.fates[2].state === "done").map((g) => g.sequence);
 		expect(got(wide)).toEqual(got(narrow));
-		expect(narrow.groups.some((g) => g.dropped?.why === "evicted")).toBe(true);
+		expect(narrow.groups.some((g) => g.evicted && g.uplink.state === "evicted")).toBe(true);
 	});
 
 	test("nobody wanting old groups means the publisher never sends them", () => {
@@ -107,8 +107,8 @@ describe("Sim", () => {
 			VIEWERS.map((v) => ({ ...v, maxAge: 0.5 })),
 			30,
 		);
-		expect(sim.groups.some((g) => g.dropped?.why === "unwanted")).toBe(true);
-		expect(sim.groups.some((g) => g.dropped?.why === "evicted")).toBe(false);
+		expect(sim.groups.some((g) => g.uplink.state === "expired")).toBe(true);
+		expect(sim.groups.some((g) => g.evicted)).toBe(false);
 	});
 
 	test("lowering Publisher Max Age drops the backlog it no longer keeps before sending more of it", () => {
@@ -120,13 +120,14 @@ describe("Sim", () => {
 		sim.congest();
 		run(sim, CONGESTION);
 		// Superseded long enough ago that a 2 s retention no longer keeps them.
-		const stale = sim.groups.filter((g) => !g.dropped && g.sent < GROUP && g.sequence + 1 < sim.t - 2.5);
+		const stale = sim.groups.filter((g) => g.uplink.state === "active" && g.sequence + 1 < sim.t - 2.5);
 		expect(stale.length).toBeGreaterThan(0);
 		const sent = stale.map((g) => g.sent);
 		sim.retention = 2;
 		sim.step(1); // enough uplink to finish every one of them
 		stale.forEach((g, i) => {
-			expect(g.dropped).toEqual({ why: "evicted" });
+			expect(g.evicted).toBe(true);
+			expect(g.uplink).toEqual({ state: "evicted" });
 			expect(g.sent).toBe(sent[i]);
 		});
 	});
@@ -151,7 +152,7 @@ describe("Sim", () => {
 			VIEWERS.map((v) => (v.name === "archive" ? { ...v, maxAge: 2 } : v)),
 			5,
 		);
-		expect(sim.groups.some((g) => g.dropped?.why === "unwanted")).toBe(true);
+		expect(sim.groups.some((g) => g.uplink.state === "expired")).toBe(true);
 		for (const viewer of [0, 1, 2]) {
 			expect(count(sim, viewer, (f) => f.state === "lost")).toBe(0);
 			expect(count(sim, viewer, (f) => f.state === "pending")).toBeLessThanOrEqual(1);
@@ -165,19 +166,40 @@ describe("Sim", () => {
 			5,
 		);
 		run(sim, 20);
-		const evicted = sim.groups.filter((g) => g.dropped).map((g) => g.sequence);
+		const evicted = sim.groups.filter((g) => g.evicted).map((g) => g.sequence);
 		for (const g of sim.groups) {
 			// Group g is superseded once g + 1 starts; the publisher keeps it until that is 5 s old.
-			expect(g.dropped?.why === "evicted").toBe(sim.t - (g.sequence + 1) * GROUP >= 5);
+			expect(g.evicted).toBe(sim.t - (g.sequence + 1) * GROUP >= 5);
 			expect(g.fates.every((f) => f.state === "done" || g === sim.groups.at(-1))).toBe(true);
 		}
 		// Raising its max age doesn't bring them back.
 		sim.retention = 30;
 		sim.step(0);
-		expect(sim.groups.filter((g) => g.dropped).map((g) => g.sequence)).toEqual(evicted);
+		expect(sim.groups.filter((g) => g.evicted).map((g) => g.sequence)).toEqual(evicted);
 	});
 
-	test("raising a budget after the publisher stopped sending a group leaves nobody waiting on it", () => {
+	test("lowering Publisher Max Age evicts groups whose upload already expired, keeping their skips", () => {
+		// The widest budget (4 s) is under Publisher Max Age (5 s), so the backlog's uploads expire before eviction.
+		const sim = new Sim(
+			VIEWERS.map((v) => (v.name === "archive" ? { ...v, maxAge: 2 } : v)),
+			5,
+		);
+		run(sim, 5);
+		sim.congest();
+		run(sim, CONGESTION + 1);
+		const expired = sim.groups.filter((g) => g.uplink.state === "expired" && !g.evicted);
+		expect(expired.length).toBeGreaterThan(0);
+		const before = expired.map((g) => ({ uplink: { ...g.uplink }, fates: g.fates.map((f) => ({ ...f })) }));
+		sim.retention = 2;
+		sim.step(0);
+		expired.forEach((g, i) => {
+			expect(g.evicted).toBe(true);
+			expect(g.uplink).toEqual(before[i].uplink);
+			expect(g.fates).toEqual(before[i].fates);
+		});
+	});
+
+	test("narrowing every budget while paused skips at the hop whose clock fired first", () => {
 		const sim = new Sim(
 			VIEWERS.map((v) => ({ ...v })),
 			30,
@@ -189,14 +211,26 @@ describe("Sim", () => {
 		const target = Math.floor(sim.t) + 1.5 + 1e-6;
 		while (sim.t + 1 / 30 < target) sim.step(1 / 30);
 		sim.step(target - sim.t);
-		// Everyone narrows to 0.5 s, so the publisher gives up the group before it, then the recorder widens again.
+		const live = sim.groups[sim.groups.length - 1];
+		const boundary = sim.groups[sim.groups.length - 2];
+		const pending = (g: (typeof sim.groups)[number]) => g.fates[2].state === "pending";
+		// Older groups the recorder still waits on are already more than 0.5 s old at the relay.
+		const older = sim.groups.filter((g) => g.sequence < boundary.sequence && pending(g));
+		expect(older.length).toBeGreaterThan(0);
+		expect(pending(boundary)).toBe(true);
 		for (const v of sim.viewers) v.maxAge = 0.5;
 		sim.step(0);
-		const unwanted = sim.groups.filter((g) => g.dropped?.why === "unwanted");
-		expect(unwanted.length).toBeGreaterThan(0);
+		for (const g of older) expect(g.fates[2]).toMatchObject({ state: "skipped", hop: "relay" });
+		// Only the publisher's clock has expired the group just before the live one.
+		expect(boundary.uplink).toEqual({ state: "expired", clock: "timestamp" });
+		for (const f of boundary.fates) expect(f).toEqual({ state: "skipped", clock: "timestamp", hop: "publisher" });
+		expect(pending(live)).toBe(true);
+		// Widening the recorder again brings none of it back.
+		const settled = [...older, boundary];
+		const fates = settled.map((g) => structuredClone(g.fates));
 		sim.viewers[2].maxAge = 60;
 		run(sim, 1);
-		for (const g of unwanted) for (const f of g.fates) expect(f.state).toBe("skipped");
+		expect(settled.map((g) => g.fates)).toEqual(fates);
 	});
 
 	test("a zero step applies a lowered budget at once", () => {
