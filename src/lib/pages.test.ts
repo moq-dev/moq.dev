@@ -70,7 +70,7 @@ test("a blog post's JSON-LD dates and attributes it, falling back to its publish
 		headline: post.title,
 		description: post.description,
 		image: post.image,
-		author: { "@type": "Person", name: "kixelated", url: "https://github.com/kixelated" },
+		author: { "@type": "Person", name: "kixelated", url: "https://kixel.me" },
 		datePublished: "2026-01-02",
 		dateModified: "2026-01-02",
 	});

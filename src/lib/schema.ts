@@ -1,9 +1,10 @@
 // Schema.org JSON-LD for the page head, so answer engines can attribute and date a page from markup alone.
 
+import { homepage } from "../socials";
 import { SITE, SITE_DESCRIPTION } from "./site";
 
-/** Post authors by their frontmatter handle, each linked to a profile that identifies them. */
-const AUTHORS = new Map([["kixelated", { name: "kixelated", url: "https://github.com/kixelated" }]]);
+/** Post authors by their frontmatter handle, each linked to the same page as their byline. */
+const AUTHORS = new Map([["kixelated", { name: "kixelated", url: homepage }]]);
 
 export interface Post {
 	url: string;
