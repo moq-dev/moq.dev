@@ -3,9 +3,7 @@
 import { SITE, SITE_DESCRIPTION } from "./site";
 
 /** Post authors by their frontmatter handle, each linked to a profile that identifies them. */
-const AUTHORS: Record<string, { name: string; url: string }> = {
-	kixelated: { name: "kixelated", url: "https://github.com/kixelated" },
-};
+const AUTHORS = new Map([["kixelated", { name: "kixelated", url: "https://github.com/kixelated" }]]);
 
 export interface Post {
 	url: string;
@@ -20,11 +18,16 @@ export interface Post {
 	updated?: Date | string;
 }
 
-/** A frontmatter date as `YYYY-MM-DD`, throwing on anything unparseable. */
-export function day(value: Date | string): string {
+/** A frontmatter date as a `Date`, throwing on anything unparseable. */
+function parse(value: Date | string): Date {
 	const date = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(date.getTime())) throw new Error(`schema: invalid date ${String(value)}`);
-	return date.toISOString().slice(0, 10);
+	return date;
+}
+
+/** A frontmatter date as `YYYY-MM-DD`, throwing on anything unparseable. */
+export function day(value: Date | string): string {
+	return parse(value).toISOString().slice(0, 10);
 }
 
 /**
@@ -51,12 +54,15 @@ export function jsonLd(post?: Post): string {
 	const graph: object[] = [website, organization];
 
 	if (post) {
-		const author = AUTHORS[post.author];
+		const author = AUTHORS.get(post.author);
 		if (!author) throw new Error(`schema: unknown author ${post.author}, add them to AUTHORS`);
-		const published = day(post.date);
-		const modified = post.updated === undefined ? published : day(post.updated);
-		if (modified < published)
-			throw new Error(`schema: ${post.url} is updated ${modified} before its date ${published}`);
+		const date = parse(post.date);
+		const updated = post.updated === undefined ? date : parse(post.updated);
+		// Compare full timestamps: an update hours before publishing still lands on the same day.
+		if (updated < date)
+			throw new Error(`schema: ${post.url} is updated ${updated.toISOString()} before its date ${date.toISOString()}`);
+		const published = day(date);
+		const modified = day(updated);
 
 		graph.push({
 			"@type": "BlogPosting",
