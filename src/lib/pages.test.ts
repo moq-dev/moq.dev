@@ -80,9 +80,9 @@ test("a blog post's JSON-LD dates and attributes it, falling back to its publish
 
 test("a blog post's JSON-LD rejects an update before publishing and an unknown author", () => {
 	expect(() => jsonLd({ ...post, updated: "2026-01-01" })).toThrow("before its date");
-	expect(() =>
-		jsonLd({ ...post, date: "2026-01-02T18:00:00Z", updated: "2026-01-02T09:00:00Z" }),
-	).toThrow("before its date");
+	expect(() => jsonLd({ ...post, date: "2026-01-02T18:00:00Z", updated: "2026-01-02T09:00:00Z" })).toThrow(
+		"before its date",
+	);
 	expect(() => jsonLd({ ...post, author: "nobody" })).toThrow("unknown author");
 	expect(() => jsonLd({ ...post, author: "constructor" })).toThrow("unknown author");
 	expect(() => jsonLd({ ...post, date: "someday" })).toThrow("invalid date");
