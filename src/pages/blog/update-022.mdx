@@ -17,7 +17,7 @@ I've been vibe slopping and it's time to make a stable release.
 **This is huge turning point for this project.** (*foreshadowing*)
 
 ## Timestamps
-`moq-lite-07` is out and has many changes.
+[`moq-lite-07`](https://datatracker.ietf.org/doc/draft-lcurley-moq-lite/07/) is out and has many changes.
 But who cares about the underlying wire; **you care about the API**.
 
 Media is no stranger to timestamps.
@@ -64,9 +64,9 @@ So fuck it, **timestamps part of the transport layer now**.
 Omg it's such a breath of fresh air.
 
 And guess what?
-**This is compatible with the IETF moq-transport draft.**
+**This is compatible with the [IETF moq-transport draft](https://datatracker.ietf.org/doc/draft-ietf-moq-transport/).**
 It should work with 3rd party MoQ CDN.
-The [hack](https://doc.moq.dev/draft/moq-timestamp) is to smuggle the timestamp into the Group ID + Object ID.
+The [hack](https://datatracker.ietf.org/doc/draft-lcurley-moq-timestamp/02/) is to smuggle the timestamp into the Group ID + Object ID.
 
 That being said, `moq-transport` has a **huge number of flaws**, especially around how it handles gaps.
 And timestamps introduce a gap for every frame!
@@ -198,7 +198,7 @@ Wildcards were a mistake.
 Some nerds like to send JSON over MoQ, **and JSON is large**.
 I ran some tests using DEFLATE and/or JSON Merge Patch to see what saves the bytes.
 
-| | NO DELFATE | DEFLATE per frame | DEFLATE per group |
+| | NO DEFLATE | DEFLATE per frame | DEFLATE per group |
 |-|-|-|-|
 | No deltas | 0% | 39% | 89% |
 | JSON Merge Patch | 58% | 72% | 91% |
@@ -206,7 +206,7 @@ I ran some tests using DEFLATE and/or JSON Merge Patch to see what saves the byt
 - **DEFLATE per frame**: is gzip for each frame.
 - **DEFLATE per group**: is using `Z_SYNC_FLUSH` to reuse dictionaries.
 
-So **DEFLATE per group** is build into `moq-lite-07` natively; just set `compressed: true`.
+So [**DEFLATE per group**](https://datatracker.ietf.org/doc/draft-lcurley-moq-flate/01/) is built into `moq-lite-07` natively; just set `compressed: true`.
 **Any delta compressed format can benefit.**
 even protobuf btw.
 
@@ -238,7 +238,7 @@ Ugh **standards work is not for me**.
 So I will continue to focus on my own `moq-lite` fork.
 Of course, **we will always support the official standard**, but it's officially a downgrade.
 
-[`moq-lite-07`](https://doc.moq.dev/draft/moq-lite) fixes a LOT of the correctness issues with `moq-transport`:
+[`moq-lite-07`](https://datatracker.ietf.org/doc/draft-lcurley-moq-lite/07/) fixes a LOT of the correctness issues with `moq-transport`:
 - **Everything is deterministic**. There's no guess work or timers.
 - Subscriptions can be **seamlessly migrated/resumed** between connections.
 - There's live **track discovery** in addition to **broadcast discovery**.
@@ -251,6 +251,12 @@ A full blog post about it coming soon, [plus a teaser trailer](https://kixel.ai)
 
 **Fun Fact**: I'm calling it `kixel-net` because relay-to-relay is **explicitly out-of-scope** for MoQ.
 That's like saying `nginx` is not a supported HTTP use-case; **it's baffling**.
+
+{/* Claude: the same routing ships for moq-transport as an extension,
+    https://datatracker.ietf.org/doc/draft-lcurley-moq-cluster/02/ (HOP_PATH + ROUTE_COST). Worth a link here if you
+    want to say "relay-to-relay works on the IETF draft too". The other new drafts (hidden, solicit, namespace-count,
+    socket, e2ee, mpegts, qmux-websocket, hang) are listed at the top of the AI Changelog; none are linked in the prose
+    since the prose never mentions them. */}
 
 
 ## SLOP
@@ -273,6 +279,23 @@ until next time.
 
 The full list of 0.22 features and changes, grouped for AI agents and skimmers. Before upgrading a deployment, read the [upgrade guide](https://doc.moq.dev/setup/upgrade).
 
+### IETF drafts
+
+Published 2026-12-08 alongside the release.
+
+- [draft-lcurley-moq-lite-07](https://datatracker.ietf.org/doc/draft-lcurley-moq-lite/07/): the moq-lite wire protocol: timestamp-addressed groups, multi-range subscriptions, path-vector relay routing
+- [draft-lcurley-moq-hang-04](https://datatracker.ietf.org/doc/draft-lcurley-moq-hang/04/): the hang catalog and media container
+- [draft-lcurley-moq-timestamp-02](https://datatracker.ietf.org/doc/draft-lcurley-moq-timestamp/02/): timestamps carried in moq-transport Group and Object IDs
+- [draft-lcurley-moq-flate-01](https://datatracker.ietf.org/doc/draft-lcurley-moq-flate/01/): DEFLATE-compressed tracks, one sync-flushed stream per group
+- [draft-lcurley-moq-cluster-02](https://datatracker.ietf.org/doc/draft-lcurley-moq-cluster/02/): relay mesh routing for moq-transport (`HOP_PATH`, `ROUTE_COST`)
+- [draft-lcurley-moq-e2ee-01](https://datatracker.ietf.org/doc/draft-lcurley-moq-e2ee/01/): end-to-end encryption profile for application payloads
+- [draft-lcurley-moq-mpegts-01](https://datatracker.ietf.org/doc/draft-lcurley-moq-mpegts/01/): MPEG-TS catalog section for lossless TS passthrough
+- [draft-lcurley-moq-hidden-00](https://datatracker.ietf.org/doc/draft-lcurley-moq-hidden/00/): hide `.`-prefixed namespaces from moq-transport discovery
+- [draft-lcurley-moq-solicit-01](https://datatracker.ietf.org/doc/draft-lcurley-moq-solicit/01/): require advertisements to be solicited with `SUBSCRIBE_NAMESPACE`
+- [draft-lcurley-moq-namespace-count-00](https://datatracker.ietf.org/doc/draft-lcurley-moq-namespace-count/00/): tell a namespace subscriber when it has synced
+- [draft-lcurley-qmux-websocket-01](https://datatracker.ietf.org/doc/draft-lcurley-qmux-websocket/01/): QMux over WebSocket, the fallback when UDP is blocked
+- [draft-lcurley-moq-socket-00](https://datatracker.ietf.org/doc/draft-lcurley-moq-socket/00/): client/server sockets over MoQ with no wire extensions (draft only, not implemented in 0.22)
+
 ### Protocol: moq-lite
 
 - moq-lite-07 is final and the default version; `moq-lite-07-wip` is no longer accepted, and the lite-06 ALPN is `moq-lite-06` [#10595](https://github.com/moq-dev/moq/pull/10595), [#3939](https://github.com/moq-dev/moq/pull/3939)
@@ -293,15 +316,15 @@ The full list of 0.22 features and changes, grouped for AI agents and skimmers. 
 ### Protocol: moq-transport
 
 - Drafts 14 through 17, 19, and 21 dropped; drafts 18, 20, and 22 offered by default, draft 23 opt-in (`moq-transport-23`), [#6753](https://github.com/moq-dev/moq/pull/6753), [#6754](https://github.com/moq-dev/moq/pull/6754), [#7190](https://github.com/moq-dev/moq/pull/7190), [#8975](https://github.com/moq-dev/moq/pull/8975)
-- Timed tracks carry moq-timestamp Object IDs on every draft [#10632](https://github.com/moq-dev/moq/pull/10632), [#9794](https://github.com/moq-dev/moq/pull/9794)
+- Timed tracks carry [moq-timestamp](https://datatracker.ietf.org/doc/draft-lcurley-moq-timestamp/02/) Object IDs on every draft [#10632](https://github.com/moq-dev/moq/pull/10632), [#9794](https://github.com/moq-dev/moq/pull/9794)
 - Datagrams carried as `OBJECT_DATAGRAM`, in Rust and JavaScript [#4979](https://github.com/moq-dev/moq/pull/4979), [#7959](https://github.com/moq-dev/moq/pull/7959)
 - `SUBSCRIBE_TRACKS` in Rust and JavaScript [#6280](https://github.com/moq-dev/moq/pull/6280), [#6336](https://github.com/moq-dev/moq/pull/6336), [#6167](https://github.com/moq-dev/moq/pull/6167)
 - FETCH: Rust serves FETCH within one group and asks missing runs upstream as one range; JavaScript publishers refuse FETCH (served briefly, then dropped in [#8445](https://github.com/moq-dev/moq/pull/8445)) [#7793](https://github.com/moq-dev/moq/pull/7793), [#6724](https://github.com/moq-dev/moq/pull/6724), [#4971](https://github.com/moq-dev/moq/pull/4971)
 - JavaScript answers `TRACK_STATUS`, and fetch-only demand uses it [#5468](https://github.com/moq-dev/moq/pull/5468), [#4974](https://github.com/moq-dev/moq/pull/4974)
 - Relays pass `NEW_GROUP_REQUEST` to `DYNAMIC_GROUPS` publishers, preserve object fields, forward unknown track properties, and follow the aggregate subscriber priority upstream [#5708](https://github.com/moq-dev/moq/pull/5708), [#5494](https://github.com/moq-dev/moq/pull/5494), [#5923](https://github.com/moq-dev/moq/pull/5923), [#5922](https://github.com/moq-dev/moq/pull/5922)
 - Subscription range updates and negotiated subscriber max age [#6815](https://github.com/moq-dev/moq/pull/6815), [#5993](https://github.com/moq-dev/moq/pull/5993)
-- Compressed tracks negotiated from draft 17 [#6228](https://github.com/moq-dev/moq/pull/6228)
-- `AUTH_OK` carries grant patterns; MoQ Active Count for namespace subscriptions [#6621](https://github.com/moq-dev/moq/pull/6621), [#4268](https://github.com/moq-dev/moq/pull/4268)
+- Compressed tracks ([moq-flate](https://datatracker.ietf.org/doc/draft-lcurley-moq-flate/01/)) negotiated from draft 17 [#6228](https://github.com/moq-dev/moq/pull/6228)
+- `AUTH_OK` carries grant patterns; MoQ Active Count ([moq-namespace-count](https://datatracker.ietf.org/doc/draft-lcurley-moq-namespace-count/00/)) for namespace subscriptions [#6621](https://github.com/moq-dev/moq/pull/6621), [#4268](https://github.com/moq-dev/moq/pull/4268)
 - The in-band AUTH extension and broadcast epochs removed from moq-transport [#8444](https://github.com/moq-dev/moq/pull/8444), [#7239](https://github.com/moq-dev/moq/pull/7239)
 
 ### Timestamps & subscriptions
@@ -353,7 +376,7 @@ The full list of 0.22 features and changes, grouped for AI agents and skimmers. 
 - qlog always compiled in; session stats count credit stalls, receive-window stalls, congestion-held sends, and lost bytes [#8853](https://github.com/moq-dev/moq/pull/8853), [#9328](https://github.com/moq-dev/moq/pull/9328), [#9398](https://github.com/moq-dev/moq/pull/9398), [#9446](https://github.com/moq-dev/moq/pull/9446)
 - qmux runs in tree on the QUIC stream state machine as one caller-spawned driver, with receive credit leases [#6231](https://github.com/moq-dev/moq/pull/6231), [#7494](https://github.com/moq-dev/moq/pull/7494), [#7624](https://github.com/moq-dev/moq/pull/7624)
 - qmux holds TCP's unsent queue to the congestion window and counts kernel TCP bytes as wire bytes [#9242](https://github.com/moq-dev/moq/pull/9242), [#9400](https://github.com/moq-dev/moq/pull/9400)
-- A WebSocket fallback session upgrades back to QUIC once UDP works [#4180](https://github.com/moq-dev/moq/pull/4180), [#8330](https://github.com/moq-dev/moq/pull/8330)
+- A WebSocket fallback ([qmux-websocket](https://datatracker.ietf.org/doc/draft-lcurley-qmux-websocket/01/)) session upgrades back to QUIC once UDP works [#4180](https://github.com/moq-dev/moq/pull/4180), [#8330](https://github.com/moq-dev/moq/pull/8330)
 
 ### Relay & operations
 
@@ -430,7 +453,7 @@ The full list of 0.22 features and changes, grouped for AI agents and skimmers. 
 
 ### Containers & gateways
 
-- MPEG-TS passthrough: import carries the multiplex whole, export writes it back on a fixed delay, and raw TS rides hang and MSFTS [#5003](https://github.com/moq-dev/moq/pull/5003), [#5349](https://github.com/moq-dev/moq/pull/5349), [#10304](https://github.com/moq-dev/moq/pull/10304)
+- MPEG-TS passthrough ([moq-mpegts](https://datatracker.ietf.org/doc/draft-lcurley-moq-mpegts/01/)): import carries the multiplex whole, export writes it back on a fixed delay, and raw TS rides hang and MSFTS [#5003](https://github.com/moq-dev/moq/pull/5003), [#5349](https://github.com/moq-dev/moq/pull/5349), [#10304](https://github.com/moq-dev/moq/pull/10304)
 - TS import splices or restarts on clock steps, and exports follow restarted imports and moved PMT PIDs [#9069](https://github.com/moq-dev/moq/pull/9069), [#9385](https://github.com/moq-dev/moq/pull/9385), [#7144](https://github.com/moq-dev/moq/pull/7144), [#7182](https://github.com/moq-dev/moq/pull/7182)
 - TS export: fixed-delay jitter buffer, per-PID T-STD admission, `--follow`, and `--stitch` [#4645](https://github.com/moq-dev/moq/pull/4645), [#6656](https://github.com/moq-dev/moq/pull/6656), [#5147](https://github.com/moq-dev/moq/pull/5147)
 - TS import counts TR 101 290 errors and reports health [#4750](https://github.com/moq-dev/moq/pull/4750), [#5849](https://github.com/moq-dev/moq/pull/5849)
@@ -461,7 +484,7 @@ The full list of 0.22 features and changes, grouped for AI agents and skimmers. 
 
 ### End-to-end encryption
 
-- moq-e2ee publishes its finished format, moq-e2ee-01 [#10184](https://github.com/moq-dev/moq/pull/10184)
+- moq-e2ee publishes its finished format, [moq-e2ee-01](https://datatracker.ietf.org/doc/draft-lcurley-moq-e2ee/01/) [#10184](https://github.com/moq-dev/moq/pull/10184)
 - Semantic track names through broadcast wrappers, with reversible physical names [#5876](https://github.com/moq-dev/moq/pull/5876), [#6665](https://github.com/moq-dev/moq/pull/6665), [#7307](https://github.com/moq-dev/moq/pull/7307)
 
 ### Bindings (C, C++, Python, Go, Swift, Kotlin, Dart)
