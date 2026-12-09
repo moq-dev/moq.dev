@@ -159,9 +159,9 @@ export default function Proofs() {
 }
 
 const MARKS: Series[] = [
-	{ key: "full", label: "✓ fully proven", value: (d) => d.verified.full },
-	{ key: "assumed", label: "? proven under a stated assumption", value: (d) => d.verified.assumed },
-	{ key: "partial", label: "◐ partly proven", value: (d) => d.verified.partial },
+	{ key: "full", label: "fully proven", value: (d) => d.verified.full },
+	{ key: "assumed", label: "proven under a stated assumption", value: (d) => d.verified.assumed },
+	{ key: "partial", label: "partly proven", value: (d) => d.verified.partial },
 ];
 
 // The checkmarks over time, including the day rind split ✓ into ✓, ?, and ◐ and downgraded itself.

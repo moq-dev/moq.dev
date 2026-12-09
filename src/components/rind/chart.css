@@ -611,6 +611,82 @@
 	border: 1px solid var(--line);
 }
 
+/* Speed × proof matrix: a shaded bar per library and family, marked with its proof */
+.rind-fig .tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 20px;
+}
+.rind-fig .tabs button {
+	padding: 3px 10px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	font-family: var(--mono);
+	font-size: 11px;
+	color: var(--ink-2);
+	cursor: pointer;
+}
+.rind-fig .tabs button[aria-selected="true"] {
+	border-color: var(--rind);
+	background: rgb(34 197 94 / 10%);
+	color: var(--rind);
+}
+.rind-fig .heat.matrix {
+	grid-template-columns: auto repeat(var(--libs), 58px);
+	min-width: 590px;
+}
+.rind-fig .matrix .head {
+	align-self: end;
+	text-align: center;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	line-height: 1.15;
+}
+.rind-fig .speed {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+}
+.rind-fig .shade {
+	display: block;
+	width: 38px;
+	height: 10px;
+	border-radius: 3px;
+}
+.rind-fig .shade.ramp {
+	width: 64px;
+}
+.rind-fig .unproven > .shade {
+	opacity: 0.25;
+}
+.rind-fig .speed b,
+.rind-fig .glyph {
+	width: 10px;
+	font-size: 11px;
+	line-height: 1;
+	text-align: center;
+}
+.rind-fig .full > b,
+.rind-fig .glyph.full {
+	color: var(--rind);
+}
+.rind-fig .assumed > b,
+.rind-fig .glyph.assumed {
+	color: var(--warn);
+}
+.rind-fig .partial > b::before,
+.rind-fig .glyph.partial::before {
+	content: "";
+	display: block;
+	width: 9px;
+	height: 9px;
+	border: 1.5px solid var(--rind);
+	border-radius: 50%;
+	box-sizing: border-box;
+	background: linear-gradient(90deg, var(--rind) 50%, transparent 50%);
+}
+
 /* Trust: what agents wrote, what machines check, what you trust */
 .rind-fig .trust {
 	display: grid;
@@ -659,7 +735,7 @@
 	font-family: var(--mono);
 	font-size: 12.5px;
 }
-.rind-fig .trust .box span {
+.rind-fig .trust .detail {
 	color: var(--ink-2);
 }
 .rind-fig .trust .wrote .heading,

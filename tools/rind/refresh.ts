@@ -4,7 +4,7 @@
 //   bun tools/rind/refresh.ts build <rind>                benchmarks/data/*.json build_cost
 //   bun tools/rind/refresh.ts libraries <rind>            benchmarks/data/*.json times + verified.toml + admin/bench-report
 //   bun tools/rind/refresh.ts runtimes <out> <out>/*.tsv  runtimes.sh's rounds
-//   bun tools/rind/refresh.ts grades <rind>               benchmarks/report.json's per-host proof grades
+//   bun tools/rind/refresh.ts matrix <rind>               benchmarks/report.json's speed and proof grades
 //   bun tools/rind/refresh.ts proofs <rind>               proofs/ and verified.toml, every day of git history
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -312,23 +312,22 @@ function runtimes(out: string, files: string[]) {
 	});
 }
 
-// The verified post's hosts: report.json's, named by CPU. ovh-sea is ovh-iad's twin and mini (Apple M5 Pro)
-// grades the same as kixtop, so both are left out to fit the grid in the post's column.
-const GRADE_HOSTS: Record<string, string> = {
-	nixos: "Zen 3",
+// The verified post's hosts: report.json's, named by CPU. mini (Apple M5 Pro) runs the same code as
+// kixtop, so it is left out.
+const MATRIX_HOSTS: Record<string, string> = {
 	fedora: "Zen 5",
+	nixos: "Zen 3",
 	desktop: "Arrow Lake",
-	"ovh-iad": "Haswell",
 	kixtop: "Apple M4",
 };
 
-// The grade grid's rows, matched against report operations without their size. Every operation rind
-// is timed on must match one, so a new algorithm fails the refresh rather than vanishing.
+// The matrix's rows, matched against report operations. Every operation must match one, so a new
+// algorithm fails the refresh rather than vanishing.
 const FAMILIES: { section: string; name: string; pattern: RegExp }[] = [
 	{ section: "Symmetric", name: "AES-GCM", pattern: /^aes(128|256)-gcm/ },
-	{ section: "Symmetric", name: "ChaCha20-Poly1305", pattern: /^x?chacha20poly1305$/ },
+	{ section: "Symmetric", name: "ChaCha20-Poly1305", pattern: /^x?chacha20poly1305/ },
 	{ section: "Symmetric", name: "QUIC header protection", pattern: /^quic-header-protection\// },
-	{ section: "Hashes", name: "SHA-2", pattern: /^sha(256|512)$/ },
+	{ section: "Hashes", name: "SHA-2", pattern: /^sha(256|512)\// },
 	{ section: "Hashes", name: "SHA-3", pattern: /^sha3-/ },
 	{ section: "Hashes", name: "HMAC, HKDF", pattern: /^(hmac|hkdf)-/ },
 	{ section: "Hashes", name: "Argon2id", pattern: /^argon2id-/ },
@@ -350,69 +349,87 @@ const FAMILIES: { section: string; name: string; pattern: RegExp }[] = [
 ];
 // Composite rows (whole TLS handshakes) and the DIT-per-call variants repeat other rows' code.
 const SKIPPED = /^(rustls-|dit-per-call\/)/;
-const SIZE = /\/\d+(\.\d+)?[KM]?B$/;
+const SIZE = /\/(\d+(\.\d+)?[KM]?B)$/;
 const GRADES = ["unproven", "partial", "assumed", "full"] as const;
 type Grade = (typeof GRADES)[number];
-const weaker = (a: Grade, b: Grade) => (GRADES.indexOf(a) <= GRADES.indexOf(b) ? a : b);
 
-// Per host and operation, rind's grade from report.json: ✓ full, ? assumed, ◐ partial, or unproven.
-// An operation timed at several sizes takes its weakest.
-function grades(rind: string) {
+// A family's points along its speed bar: its input sizes, smallest first, or else its operations.
+const stop = (op: string) => op.match(SIZE)?.[1] ?? op.slice(op.lastIndexOf("/") + 1);
+const geomean = (xs: number[]) => Math.exp(xs.reduce((a, x) => a + Math.log(x), 0) / xs.length);
+const round = (x: number) => Math.round(x * 100) / 100;
+
+// Per host, family, and library: the library's time over the fastest library's at each stop
+// (geometric mean over the family's operations there), and one grade for the family. ✓ or ? only
+// when every operation has it; ◐ when some are proven and some not.
+function matrix(rind: string) {
+	type Time = [string, number, number] | null; // display time, rank, ratio to the fastest
 	const report = read(join(rind, "benchmarks/report.json")) as {
+		libraries: { id: string; name: string }[];
 		verified: { status: Grade }[];
 		hosts: {
 			name: string;
 			cpu: string;
 			arch: string;
 			date: string;
-			commit: string;
+			libraries: string[];
+			times: Record<string, Time[]>;
 			grid: Record<string, Record<string, number | string>>;
 		}[];
 	};
-	const hosts = Object.keys(GRADE_HOSTS).map((name) => {
+	const libraries = report.libraries.map((l) => l.id);
+	const hosts = Object.keys(MATRIX_HOSTS).map((name) => {
 		const host = report.hosts.find((h) => h.name === name);
 		if (!host) throw new Error(`report.json lacks host ${name}`);
+		if (host.libraries.join() !== libraries.join()) throw new Error(`${name} times other libraries`);
 		return host;
 	});
 
-	const ops = new Map<string, Map<string, Grade>>(); // op -> host -> grade
-	for (const h of hosts)
-		for (const [id, libs] of Object.entries(h.grid)) {
-			const mark = libs.rind;
-			if (SKIPPED.test(id) || mark === undefined || mark === "untimed") continue;
-			const op = id.replace(SIZE, "");
-			const grade: Grade = mark === "unproven" ? "unproven" : report.verified[mark as number].status;
-			const byHost = ops.get(op) ?? new Map<string, Grade>();
-			byHost.set(h.name, weaker(byHost.get(h.name) ?? "full", grade));
-			ops.set(op, byHost);
-		}
-
-	const families = FAMILIES.map((f) => ({ ...f, ops: [] as string[] }));
-	for (const op of [...ops.keys()].sort()) {
+	// Every family's operations and stops, in report order.
+	const families = FAMILIES.map((f) => ({ ...f, ops: [] as string[], stops: [] as string[] }));
+	for (const op of new Set(hosts.flatMap((h) => Object.keys(h.times)))) {
+		if (SKIPPED.test(op)) continue;
 		const family = families.find((f) => f.pattern.test(op));
 		if (!family) throw new Error(`no FAMILIES row matches ${op}`);
 		family.ops.push(op);
+		if (!family.stops.includes(stop(op))) family.stops.push(stop(op));
 	}
 	const empty = families.filter((f) => f.ops.length === 0);
 	if (empty.length) throw new Error(`FAMILIES rows match nothing: ${empty.map((f) => f.name).join(", ")}`);
 
-	write("grades.json", {
+	const cell = (h: (typeof hosts)[number], f: (typeof families)[number], lib: number) => {
+		const timed = f.ops.filter((op) => h.times[op]?.[lib]);
+		if (!timed.length) return null;
+		const grades = timed.map((op): Grade => {
+			const mark = h.grid[op]?.[libraries[lib]];
+			if (mark === undefined || mark === "untimed") throw new Error(`${op} on ${h.name} is timed but ungraded`);
+			return mark === "unproven" ? "unproven" : report.verified[mark as number].status;
+		});
+		const all = (g: Grade) => grades.every((x) => x === g);
+		const grade: Grade = all("full")
+			? "full"
+			: grades.every((g) => g === "full" || g === "assumed")
+				? "assumed"
+				: all("unproven")
+					? "unproven"
+					: "partial";
+		const ratios = f.stops.map((s) => {
+			const at = timed.filter((op) => stop(op) === s).map((op) => (h.times[op][lib] as [string, number, number])[2]);
+			return at.length ? round(geomean(at)) : null;
+		});
+		return { grade, ratios };
+	};
+
+	write("matrix.json", {
 		source: { rind: commit(rind), file: "benchmarks/report.json", generated: today() },
+		libraries: report.libraries,
+		families: families.map((f) => ({ section: f.section, name: f.name, stops: f.stops })),
 		hosts: hosts.map((h) => ({
-			name: GRADE_HOSTS[h.name],
+			name: MATRIX_HOSTS[h.name],
 			cpu: h.cpu,
 			arch: h.arch,
-			// The grid is re-rendered from verified.toml at the rind commit; only the timings are this old.
+			// The grades are re-rendered from verified.toml at the rind commit; only the timings are this old.
 			measured: h.date,
-		})),
-		families: families.map((f) => ({
-			section: f.section,
-			name: f.name,
-			ops: f.ops.map((op) => ({
-				id: op,
-				// A host that didn't time the op leaves it out, as `null`.
-				grades: hosts.map((h) => ops.get(op)?.get(h.name) ?? null),
-			})),
+			cells: families.map((f) => libraries.map((_, lib) => cell(h, f, lib))),
 		})),
 	});
 }
@@ -489,7 +506,7 @@ const [cmd, ...args] = process.argv.slice(2);
 if (cmd === "build" && args.length === 1) build(args[0]);
 else if (cmd === "libraries" && args.length === 1) libraries(args[0]);
 else if (cmd === "runtimes" && args.length >= 2) runtimes(args[0], args.slice(1));
-else if (cmd === "grades" && args.length === 1) grades(args[0]);
+else if (cmd === "matrix" && args.length === 1) matrix(args[0]);
 else if (cmd === "proofs" && args.length === 1) proofs(args[0]);
 else {
 	console.error("usage: see the top of tools/rind/refresh.ts");

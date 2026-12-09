@@ -46,7 +46,7 @@ function Column(props: { kind: string; heading: string; sub: string; boxes: Box[
 				{(b) => (
 					<div class="box">
 						<b>{b.title}</b>
-						<span>{b.detail}</span>
+						<span class="detail">{b.detail}</span>
 					</div>
 				)}
 			</For>

@@ -1,8 +1,8 @@
 {
 	"source": {
-		"rind": "4e00a023291c52311f938d1cadf92a01e5c78567",
+		"rind": "60cbffe9802edbf126914f30ad50c20c2ada28f3",
 		"files": ["proofs/", "benchmarks/verified.toml"],
-		"generated": "2026-12-07"
+		"generated": "2026-12-09"
 	},
 	"days": [
 		{
@@ -436,7 +436,7 @@
 		},
 		{
 			"date": "2026-12-07",
-			"rind": "4e00a023291c",
+			"rind": "85712ba3d659",
 			"lean": 264154,
 			"vendored": 43420,
 			"hol": 90845,
@@ -444,6 +444,32 @@
 			"verified": {
 				"full": 108,
 				"assumed": 56,
+				"partial": 7
+			}
+		},
+		{
+			"date": "2026-12-08",
+			"rind": "6dfc10683498",
+			"lean": 296871,
+			"vendored": 116651,
+			"hol": 90799,
+			"theorems": 14783,
+			"verified": {
+				"full": 130,
+				"assumed": 42,
+				"partial": 7
+			}
+		},
+		{
+			"date": "2026-12-09",
+			"rind": "60cbffe9802e",
+			"lean": 299960,
+			"vendored": 116651,
+			"hol": 90799,
+			"theorems": 14890,
+			"verified": {
+				"full": 130,
+				"assumed": 45,
 				"partial": 7
 			}
 		}

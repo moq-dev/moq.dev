@@ -8,13 +8,13 @@ date: 2026-12-07
 ---
 
 import Proofs, { Checkmarks } from "@/components/rind/proofs";
-import Grades from "@/components/rind/grades";
+import Matrix from "@/components/rind/matrix";
 import Trust from "@/components/rind/trust";
 import Author from "@/components/author.astro";
 
 {/* DRAFT. Every paragraph is placeholder prose for kixelated to rewrite; the facts are checked against
-    kixel-ai/rind main at 4e00a023 (2026-12-07). The page is unreleased: only `just dev` and staging serve it.
-    To publish: rerun `bun tools/rind/refresh.ts grades|proofs <rind>`, recheck every number below against the
+    kixel-ai/rind main at 60cbffe9 (2026-12-08). The page is unreleased: only `just dev` and staging serve it.
+    To publish: rerun `bun tools/rind/refresh.ts matrix|proofs <rind>`, recheck every number below against the
     charts, move post.mdx to src/pages/blog/verified-garbage.mdx, delete this directory, and drop its UNRELEASED entry in astro.config.ts.
     rind's quest/m4/correctness-announcement.md waits on this post: it also wants rind.kixel.ai announced with it,
     and lists proofs that should land first (external Lean kernels, a concrete rfcx25519, tested Core.lean). */}
@@ -47,18 +47,16 @@ I just didn't read it, because I don't read anything any more.
 That's [fixed now](https://github.com/kixel-ai/rind/pull/1525): the VAES kernels and the dispatch that picks them are proven too.
 I only had to wait a month and not write anything.
 
-{/* TODO(kixelated): grades.json was generated at 4e00a023, before kixel-ai/rind#1525 merged, so the chart still
-    shows AES-GCM unproven on Zen 3, Zen 5, and Arrow Lake. Rerun `bun tools/rind/refresh.ts grades <rind>` once
-    rind's report.json re-renders with it, and check those squares turned green before keeping the line above. */}
-
 <figure>
-	<Grades client:visible />
+	<Matrix client:visible />
 	<figcaption>TODO: caption.</figcaption>
 </figure>
 
 So rule number one for this post: **every claim comes from a machine**.
 The chart above is generated from rind's own benchmark report, which grades every operation by the code each CPU actually runs.
-If a square is green, a proof covers it. If not, it doesn't.
+The color is speed: green is the fastest library, red is 8× slower, left to right from tiny inputs to big ones.
+The mark is proof: ✓ means a proof covers it, and a faded bar means nothing does.
+Other libraries get graded by the same rules, and their proofs count too.
 
 ## What does "verified" even mean?
 A ✓ in rind means: **for every possible input**, the function returns exactly what the spec says.
@@ -139,7 +137,7 @@ What you **do** have to trust is much smaller:
 </figure>
 
 The important part is the right column.
-You don't need to read 300k lines of Lean.
+You don't need to read 400k lines of Lean.
 You need to believe the **spec** says what FIPS 197 says, and that the checker is sound.
 The specs are short, they're transliterated from the standards, and rind runs them against the published test vectors to catch a typo.
 
@@ -163,7 +161,7 @@ Like, suspiciously good.
 </figure>
 
 On launch day there were about 20k lines of Lean.
-A month later there are over 300k lines of Lean and 90k lines of HOL Light, nearly 11k theorems, all checked.
+A month later there are half a million: 300k lines of Lean written for rind, 117k more vendored from verified-garbage and re-checked, and 90k lines of HOL Light. Nearly 15k theorems, all checked.
 
 Proofs used to be the thing you did after a crypto library existed for a decade, with a team of PhDs and a grant.
 Now it's a `/goal` and a usage reset.
@@ -218,20 +216,20 @@ Chrome and rustls already negotiate **X25519MLKEM768** by default: a hybrid, so 
 If the X25519 half is weaker than we thought, ML-KEM is the half doing the work.
 So a bug in ML-KEM is no longer a "defense in depth" bug. It's **the** bug.
 
-And ML-KEM is exactly where rind's grid is yellow.
-The fast paths are proven against FIPS 203, but every one of them assumes the rejection sampler finishes, and ML-KEM-768 encapsulation on x86_64 isn't proven at all.
+And ML-KEM is exactly where rind's grid says "?".
+Every path is now proven against FIPS 203 on every CPU, the last being [x86_64 encapsulation](https://github.com/kixel-ai/rind/pull/1558).
+But every one of them assumes the rejection sampler finishes, which nobody has proven for every input.
 That's the next thing Claude works on.
 
 {/* TODO(kixelated): this section and "What's left" assume the ML-KEM-first priority; rewrite if you pick another. */}
 
 ## What's left
 The honest list, straight from the grid:
-- ML-KEM-768 encapsulation on x86_64, and rind's glue around verified-garbage's ML-KEM routines (AVX-512, aarch64 with SHA-3). See above.
-- ML-KEM and ML-DSA: proven, but "?" until a proof covers the rejection sampling loops.
+- ML-KEM and ML-DSA: proven, but "?" until a proof covers the rejection sampling loops. See above.
 - ML-DSA's streaming `Signer` and `Verifier`.
 - ChaCha20-Poly1305 on x86 without AVX-512 IFMA.
-- RSA signing, P-521, SLH-DSA, HPKE, SPAKE2+, Argon2id: nothing yet.
-- X-Wing: no grade yet, though it's only ML-KEM-768 plus X25519, so it can be proven exactly as far as ML-KEM-768 is.
+- RSA signing, P-521, HPKE, Blind RSA, SPAKE2+, Argon2id: nothing yet.
+- X-Wing: proven only on aarch64 without the SHA-3 instructions so far, though it's only ML-KEM-768 plus X25519, so it can be proven exactly as far as ML-KEM-768 is.
 - The cold tiers: old x86 without AES-NI, aarch64 without the crypto extension, most of armv7.
 
 There are about 60 quests in [the backlog](https://github.com/kixel-ai/rind/tree/main/quest) to close these.
