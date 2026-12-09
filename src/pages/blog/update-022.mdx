@@ -2,8 +2,8 @@
 layout: "@/layouts/global.astro"
 title: Zero point twenty two.
 author: kixelated
-description: "The big release. "
-cover: "/blog/moq-onion/karp.svg"
+description: "Once upon a time, I decided to cut a release."
+cover: "/blog/update-022/first.svg"
 date: 2026-12-02
 ---
 
@@ -14,7 +14,7 @@ import Author from "@/components/author.astro";
 sup nerds.
 I've been vibe slopping and it's time to make a stable release.
 
-**This is huge turning point for this project.** (foreshadowing)
+**This is huge turning point for this project.** (*foreshadowing*)
 
 ## Timestamps
 `moq-lite-07` is out and has many changes.
@@ -36,7 +36,10 @@ But, ugh it's so annoying.
 
 So fuck it, **timestamps part of the transport layer now**.
 
-(time meme)
+<figure>
+	![claude](/blog/update-022/first.svg)
+	<figcaption>me when I explain how b-frames work</figcaption>
+</figure>
 
 ---
 
@@ -49,10 +52,6 @@ So fuck it, **timestamps part of the transport layer now**.
 - You can figure out how **stale a subscription is**, for analytics.
 - You can avoid (re)transmitting **late frames**.
 - You can **expire frames** based on encode time, not receive time. 
-
-{/* Claude: "not receive time" is still inaccurate in 0.22: a superseded group expires when its timestamp age OR its
-    arrival age passes Max Age (moq#5548, upgrade guide "Max age and max delay count wall-clock time too"), per group,
-    and the newest group never expires. "based on encode time, not just receive time" would be true. */}
 
 **TERMS AND REGULATIONS**:
 - Timestamps **MUST NOT** go backwards. Use CTS for B-frames.
@@ -122,7 +121,7 @@ Sorry if you're one of the one peoples who used wildcards (ex. `meeting/**/alice
 ## Media
 The M.
 
-I'm doing a lot more native stuff (foreshadowing).
+I'm doing a lot more native stuff (*foreshadowing*).
 **Fuck wrapping ffmpeg**, we've got vibe coded Rust wrappers around **hardware encoders** for every platform.
 
 [moq-video](https://github.com/moq-dev/moq/tree/main/rs/moq-video) supports:
@@ -190,7 +189,7 @@ Use a `moq-relay` server instead for any peers over the internet.
 
 I also removed [WASM support](https://github.com/moq-dev/moq/pull/7475) for now.
 [This is the 2nd time](/blog/to-wasm), and probably not the last.
-(foreshadowing)
+(*foreshadowing*)
 
 [`moq-pattern`](https://github.com/moq-dev/moq/pull/9800) is also rip.
 Wildcards were a mistake.
@@ -212,7 +211,7 @@ So **DEFLATE per group** is build into `moq-lite-07` natively; just set `compres
 even protobuf btw.
 
 Meanwhile **JSON Merge Patch** is json specific, doesn't support `null`, and not worth really.
-But you can use it via [moq-json] if thou so desire.
+But you can use it via [`moq-json`](https://github.com/moq-dev/moq/tree/main/rs/moq-json) if thou so desire.
 
 
 ## Upgrade
@@ -223,17 +222,19 @@ Anyway, **tell your agent to upgrade**:
 
 ```
 Sup nerd, can you read https://doc.moq.dev/setup/upgrade and help me upgrade MoQ?
-Also see https://moq.dev/blog/update-022#changelog it's a pretty cool blog.
+Also see https://moq.dev/blog/update-022#ai-changelog it's a pretty cool blog.
 While you're at it, scan the available features/packages and suggest any could use.
 ```
 
 ## moq-lite-07
-Ugh **standards work is not for me**. 
+For the nerds that actually care about the wire transport.
+
 
 I created MoQ but took a step back from the official standard.
 It involves much politics and too many debates, most of which will never be resolved.
-Especially when **AI can move WAY faster** and doesn't involve convincing career Cisco employees about how CDNs work.
+Especially when **AI can move WAY faster** and doesn't involve convincing career Cisco employees not to foot their gun.
 
+Ugh **standards work is not for me**. 
 So I will continue to focus on my own `moq-lite` fork.
 Of course, **we will always support the official standard**, but it's officially a downgrade.
 
@@ -264,7 +265,7 @@ Hopefully.
 whew.
 until next time.
 
-(foreshadowing)
+(*foreshadowing*)
 
 <Author />
 
