@@ -39,8 +39,9 @@ closest available proxy for citations.
 Each run compares its numbers with the previous run's and files a fix quest
 for any block or unexplained collapse. If `/.well-known/search` starts
 receiving agent requests, it plans a quest to reconsider Cloudflare Search for
-Agents (turned down on 2026-11-28; see
-[structured data](/quest/m2/structured-data.md)).
+Agents (turned down on 2026-11-28: mainstream agents search their own index
+and then fetch pages rather than call a site's search, and its Markdown front
+matter needs a toggle the zone's Free plan lacks).
 
 Recurrence: the PR that finishes a run re-creates this quest at the same path
 (or wherever m2's work has moved), with `Scheduled` one month after that run.
@@ -66,4 +67,3 @@ run records them.
 
 ## Related
 
-- [Structured data](/quest/m2/structured-data.md) - JSON-LD whose effect later runs can watch for
