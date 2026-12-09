@@ -120,7 +120,7 @@ function Key(props: { series: Series[] }) {
 const LINES: Series[] = [
 	{ key: "hol", label: "HOL Light, rind's own", value: (d) => d.hol },
 	{ key: "lean", label: "Lean, rind's own", value: (d) => d.lean },
-	{ key: "vendored", label: "Lean, vendored and re-checked", value: (d) => d.vendored },
+	{ key: "vendored", label: "Lean, vendored from upstream", value: (d) => d.vendored },
 ];
 
 // TODO(kixelated): every headline and kicker here is placeholder copy.
@@ -145,7 +145,8 @@ export default function Proofs() {
 				<>
 					rind's <code>proofs/</code> at the last commit of each day (UTC), through {commit(json.source.rind)}.
 					Vendored: pyca/verified-garbage's and the Beneficial AI Foundation's curve25519-dalek proofs, which rind
-					copies and re-checks. Theorems count Lean <code>theorem</code> and <code>lemma</code> declarations.
+					copies; it rebuilds the parts its own proofs import. Theorems count Lean <code>theorem</code> and{" "}
+					<code>lemma</code> declarations.
 				</>
 			}
 		>

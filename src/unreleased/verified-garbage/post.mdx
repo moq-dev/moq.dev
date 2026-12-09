@@ -19,6 +19,26 @@ import Author from "@/components/author.astro";
     rind's quest/m4/correctness-announcement.md waits on this post: it also wants rind.kixel.ai announced with it,
     and lists proofs that should land first (external Lean kernels, a concrete rfcx25519, tested Core.lean). */}
 
+{/* OUTLINE: the argument, for a reader who knows nothing about Lean or rind. Each section opens with an OUTLINE
+    comment: what it has to land, a plain-English way to say it, and the facts behind it, with where each lives in
+    kixel-ai/rind. Delete them as you write.
+
+    1. The worry. AI agents wrote rind's crypto. Crypto bugs are silent: a broken signature check still says
+       "valid", and you find out when an attacker does. Tests only cover the inputs someone thought to try.
+    2. The answer is a proof, not a review. A proof covers every possible input, and a machine checks it.
+    3. Lean is that machine. Writing a proof is hard; checking one is mechanical. So it doesn't matter who wrote it,
+       a human or Claude: a wrong proof fails to compile. This is the whole "trust the slop" idea.
+    4. The proofs are about the real code: rind's Rust, translated to Lean by a tool rather than by hand, and the
+       exact machine code that ships, compared byte for byte.
+    5. "Correct" means "matches the standard": every input gives exactly what FIPS or the RFC says, for the whole
+       operation (parsing, padding, encoding), not just the math in the middle.
+    6. What you still have to trust is short, written down, and each item has its own check.
+    7. rind grades itself in public (✓ ? ◐), from its own report, including what it can't prove yet.
+    8. Proofs don't cover everything: timing leaks, memory safety, randomness, misuse. Other checks cover those.
+       And nobody outside the project has audited rind yet. Say so; it buys credibility.
+    9. None of this costs speed: the matrix shows rind proven and fastest at once.
+    10. Why now: AI just found a lattice attack and proved it in Lean. The defense should meet the same bar. */}
+
 # Verified Garbage
 Last month I [vibe slopped some cryptography](/blog/rind).
 The post was 90% benchmarks.
@@ -35,6 +55,13 @@ This post is about how that works, and why you can trust the output without trus
 Because the author is a language model and I don't trust it either.
 
 ## I lied (a little)
+{/* OUTLINE: a proof covers exactly the code it's about, on the CPU that runs it.
+    - rind picks different code per CPU at runtime: VAES instructions on newer x86, plain AES-NI on older, NEON on
+      ARM. Each path needs its own proof, so "proven" is per CPU. That's why the matrix has a tab per CPU.
+    - Owning the launch post's overclaim up front shows the grading is mechanical, not marketing: the grid comes from
+      rind's benchmark report (benchmarks/report.json), which grades each cell from benchmarks/verified.toml.
+    - How to read the matrix, in one line each: color is speed (green fastest, red slowest), left to right is small
+      inputs to big ones, the mark is the proof, and a faded bar means nothing proves it. */}
 The launch post said AES-GCM was "faster AND formally verified".
 That was true on some CPUs.
 Specifically the ones that **aren't** the fastest.
@@ -59,6 +86,14 @@ The mark is proof: ✓ means a proof covers it, and a faded bar means nothing do
 Other libraries get graded by the same rules, and their proofs count too.
 
 ## What does "verified" even mean?
+{/* OUTLINE: a test checks some inputs; a proof covers all of them.
+    - Analogy: checking a formula with x = 2 and x = 3 is a test; the algebra that shows it for every x is a proof.
+    - Scale: an X25519 key is one of 2^255 values. Testing every input isn't slow, it's impossible.
+    - "The whole operation" matters because real bugs live in the glue: length checks, padding, key parsing,
+      encodings. Many libraries prove only the inner math loop; that's a ◐ here. rind's rule for a ✓ is the `rule`
+      field of benchmarks/report.json: all the code computing the operation, as that CPU runs it, for every input.
+    - What "correct" is measured against: the standard itself (FIPS 197 for AES, RFC 7748 for X25519, FIPS 203 for
+      ML-KEM), written out in Lean. */}
 A ✓ in rind means: **for every possible input**, the function returns exactly what the spec says.
 Not "for the test vectors". Not "for the inputs the fuzzer tried". Every input.
 
@@ -73,6 +108,14 @@ What a ✓ does **not** cover (yet):
 - **Memory safety and panics.** Separate checks, below.
 
 ## We graded ourselves harder
+{/* OUTLINE: an honest proof says what it assumes.
+    - ? means: proven, given one assumption the proof writes down. Example in plain English: ML-KEM builds its keys
+      by drawing random-looking numbers and throwing away any that are too big, until it has enough (FIPS 203's
+      SampleNTT). That loop finishes with overwhelming probability, but no proof shows it finishes for every possible
+      input, so the proof assumes it.
+    - The assumptions aren't hidden: each theorem's are pinned in proofs/Rind/<Arch>/Axioms.lean, so adding one
+      fails the build, and admin/ledger lists them by source.
+    - The takeaway: downgrading 40-odd checkmarks overnight is the system working. */}
 On December 6th, I decided a ✓ was too generous.
 Some proofs rested on an assumption that no proof discharged.
 So now there are three marks:
@@ -93,6 +136,16 @@ The next day, dozens of green checkmarks turned yellow.
     because NSym's proof needs 8-byte aligned input (kixel-ai/rind#1559). Pick one example and run with it. */}
 
 ## Lean, for people who don't do math
+{/* OUTLINE: Lean is a programming language whose compiler checks proofs.
+    - A theorem is a claim, written like a function signature. A proof is code. Lean's kernel, a small program,
+      checks every step; if any step is wrong, it doesn't compile.
+    - Lean can't read Rust or assembly, so each is brought in a different way:
+      Rust: Charon and Aeneas translate it to Lean functions mechanically, and the theorems are about those.
+      Assembly: a model of each x86 or ARM instruction in Lean (or HOL Light, another proof checker), so the proof
+      walks the actual instructions.
+      Someone else's proof (AWS's s2n-bignum, HACL*, verified-garbage): rind imports the theorem, citing its
+      source at a pinned commit, and proves its own code calls it correctly.
+    - Don't explain tactics, types, or Mathlib. The reader needs "claim, proof, checker", nothing more. */}
 I didn't know what Lean was a month ago either.
 
 [Lean](https://lean-lang.org) is a programming language where **a proof is a program**.
@@ -123,6 +176,27 @@ How does Lean know what the Rust does?
 - **Other people's proofs:** where somebody already proved a routine (AWS's [s2n-bignum](https://github.com/awslabs/s2n-bignum), [HACL\*/Vale](https://github.com/hacl-star/hacl-star)), rind imports their theorem and proves the glue around it.
 
 ## Why you can trust the slop
+{/* OUTLINE: checking is independent of writing, so the author doesn't matter.
+    - Analogy: a sudoku is hard to solve, but anyone can check a filled-in grid in a minute. Lean checks proofs
+      like that, every step, every time. A tired or hallucinating author can't sneak a wrong proof past it.
+    - So trust moves from "who wrote 400k lines" to a short list. Each item and its check (proofs/README.md,
+      "TCB & Axiom Ledger"):
+      Lean's kernel: every proof is replayed through a fresh kernel (admin/kernel-replay.lean), so a buggy
+        tactic can't skip it.
+      The Rust-to-Lean translation: Aeneas's own tests, plus rind's differential tests (admin/spec-tests).
+      Hand models, where Aeneas can't translate yet (function pointers): each quotes the Rust it models, and the
+        build fails if that Rust changes.
+      The specs: transliterated from the standards, and run against published test vectors and random inputs.
+      The CPU models: cosimulated against real CPUs, Intel SDE, and qemu, instruction by instruction.
+      Other people's theorems: cited at a pinned commit; the citation and the machine code are both checked.
+      The shipped bytes: admin/prove bytes fails if the build's machine code differs from what was proven.
+      Not checked by anything: the CPU itself, and Lean's compiler where a proof uses bv_decide (a SAT solver).
+    - Shortcuts are banned mechanically: admin/ledger fails on any `sorry` (Lean's "skip this proof") or
+      native_decide, and Axioms.lean pins every assumption.
+    - When it runs: the full proof check runs nightly and on every push to main that touches rind's code or proofs.
+      A failure alerts rather than blocking the merge, and a release publishes only once the proofs pass on the
+      exact code being released.
+    - Anyone can re-run it: `nix develop .#prove --command admin/prove` on x86_64 Linux with AVX2. */}
 Here's the trick. **It doesn't matter who wrote the proof.**
 
 A proof is checked, not trusted.
@@ -152,6 +226,10 @@ And then a bunch of paranoia so the proofs can't drift from what ships:
     agree". */}
 
 ## Proof go brrr
+{/* OUTLINE: the scale is new, and it only works because every piece is checked.
+    - Before: proving one primitive took years of expert time (HACL*, s2n-bignum, Vale are multi-year research).
+      Now an agent writes thousands of lines a day, and the kernel checks every one.
+    - Lines are a measure of effort, not quality. The number that matters is the ✓ count in the chart above. */}
 The fun part: Claude is **really good** at this.
 Like, suspiciously good.
 
@@ -161,7 +239,7 @@ Like, suspiciously good.
 </figure>
 
 On launch day there were about 20k lines of Lean.
-A month later there are half a million: 300k lines of Lean written for rind, 117k more vendored from verified-garbage and re-checked, and 90k lines of HOL Light. Nearly 15k theorems, all checked.
+A month later there are half a million: 300k lines of Lean written for rind, 117k more vendored from verified-garbage, and 90k lines of HOL Light. Nearly 15k theorems, all checked.
 
 Proofs used to be the thing you did after a crypto library existed for a decade, with a team of PhDs and a grant.
 Now it's a `/goal` and a usage reset.
@@ -170,17 +248,34 @@ Now it's a `/goal` and a usage reset.
     proof work; ask for one if you want a number. */}
 
 ## Standing on the shoulders of slop
+{/* OUTLINE: reuse checked work, but check the seams.
+    - pyca/verified-garbage (VG) is another AI-written, Lean-proven crypto library. rind runs some of its assembly.
+    - What rind checks rather than trusting VG: that it runs VG's exact bytes (admin/vg-bytes); that each VG
+      theorem it relies on is the one for that routine, at a pinned commit (admin/vg-binding); and that VG's model of
+      the CPU matches real CPUs, which VG's own CI doesn't test (admin/prove vg cosimulates it). The VG proof files
+      rind's own proofs import are rebuilt and replayed through rind's kernel check.
+    - VG's top-level theorems are cited, not re-run by rind. Don't claim more. */}
 rind isn't the only one doing this.
 [pyca/verified-garbage](https://github.com/pyca/verified-garbage) is "an experimental cryptography library, implemented entirely by LLMs", every primitive verified in Lean.
 Yes, I stole the name for this post. It's too good.
 
-rind copies its fastest assembly, but doesn't take its word for it: rind vendors verified-garbage's proofs and **re-checks them itself**.
+rind copies its fastest assembly, but doesn't take its word for it: rind checks it runs verified-garbage's **exact bytes**, and tests verified-garbage's model of the CPU against real CPUs, which verified-garbage itself doesn't.
 Trust nobody, including other people's slop.
 
 Credit where due: [s2n-bignum](https://github.com/awslabs/s2n-bignum), [HACL\*](https://github.com/hacl-star/hacl-star), [aws-lc-verification](https://github.com/awslabs/aws-lc-verification), [mlkem-native](https://github.com/pq-code-package/mlkem-native), the Beneficial AI Foundation's curve25519-dalek proofs, and the Aeneas folks.
 Actual humans did the hard part of making any of this possible.
 
 ## Proofs aren't enough
+{/* OUTLINE: a proof says what the code computes, not how it computes it.
+    - Separate risks, each in a sentence:
+      Timing leaks: an attacker measures how long an operation takes and learns the key.
+      Memory safety: assembly can read or write outside its buffers.
+      Randomness: a perfect signature with a predictable nonce leaks the key.
+      Misuse: reusing a nonce breaks AES-GCM, however correct the code is.
+    - Each gets its own check (the list below, from TESTING.md). AUDIT-SCOPE.md's "What is machine-checked, and
+      what needs a human" table is the honest map of where those checks stop.
+    - Say plainly: no outside party has audited rind (README.md, "Before you depend on it"). AUDIT-SCOPE.md is
+      written for when one does. */}
 Proofs cover what the code computes.
 They don't cover **how long it takes** (timing leaks) or **what it touches** (memory).
 And half the grid is still unproven.
@@ -224,6 +319,9 @@ That's the next thing Claude works on.
 {/* TODO(kixelated): this section and "What's left" assume the ML-KEM-first priority; rewrite if you pick another. */}
 
 ## What's left
+{/* OUTLINE: trusting a project includes knowing its gaps.
+    - Everything below comes from the matrix, not from memory, and rind.kixel.ai/verified keeps it live.
+    - End with how a reader checks for themselves: read the matrix, read the specs, or re-run the proofs. */}
 The honest list, straight from the grid:
 - ML-KEM and ML-DSA: proven, but "?" until a proof covers the rejection sampling loops. See above.
 - ML-DSA's streaming `Signer` and `Verifier`.
