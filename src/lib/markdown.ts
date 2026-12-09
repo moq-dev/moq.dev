@@ -78,6 +78,14 @@ function prune(el: Element, url: URL) {
 		);
 	}
 
+	// Shiki labels a block's language on the `<pre>`, but hast-util-to-mdast reads it from the `<code>`'s class.
+	const language = el.tagName === "pre" ? el.properties.dataLanguage : undefined;
+	if (typeof language === "string") {
+		for (const child of el.children) {
+			if (child.type === "element" && child.tagName === "code") child.properties.className = [`language-${language}`];
+		}
+	}
+
 	for (const attr of URLS[el.tagName] ?? []) {
 		const value = el.properties[attr];
 		if (typeof value !== "string" || !value) continue;

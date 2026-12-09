@@ -52,3 +52,8 @@ test("rejects a page without content", () => {
 	expect(() => markdown("<html><body><p>no main</p></body></html>", url)).toThrow();
 	expect(() => markdown(page('<div aria-hidden="true">only decoration</div>'), url)).toThrow();
 });
+
+test("keeps a code block's language", () => {
+	const md = markdown(page('<h1>Post</h1><pre data-language="toml"><code>a = 1</code></pre>'), url);
+	expect(md).toContain("```toml\na = 1\n```");
+});
