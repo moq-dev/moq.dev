@@ -31,6 +31,8 @@ export default function TimestampsDiagram() {
 	const [e2ee, setE2ee] = createSignal(false);
 	const [news, setNews] = createSignal("");
 	const id = createUniqueId();
+	// The anchor's label, kept inside the figure while its line sits at the edge.
+	const pill = () => Math.min(Math.max(x(at()), LEFT + 30), W - 30);
 
 	const name = (t: Track) => (e2ee() ? opaque(t.name) : t.name);
 	const groups = (t: Track) => {
@@ -265,9 +267,9 @@ export default function TimestampsDiagram() {
 					stroke={COLOR.green}
 					stroke-width="2"
 				/>
-				<rect x={x(at()) - 30} y={AXIS_Y - 12} width="60" height="16" rx="8" fill={COLOR.green} />
+				<rect x={pill() - 30} y={AXIS_Y - 12} width="60" height="16" rx="8" fill={COLOR.green} />
 				<text
-					x={x(at())}
+					x={pill()}
 					y={AXIS_Y}
 					text-anchor="middle"
 					fill="#052e16"

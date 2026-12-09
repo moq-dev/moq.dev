@@ -49,15 +49,20 @@ export default function MaxAgeDiagram() {
 		onCleanup(() => clock?.stop());
 	});
 
-	// With motion paused, play a change out at once so its effect shows, and redraw even when there's nothing to play.
-	const settle = (seconds: number) => {
-		if (!clock?.live()) advance(seconds, tick);
+	// With motion paused, apply a change at the current time (a zero step re-judges every pending group under the new
+	// budgets), then play it out so its effect shows.
+	const settle = (seconds = 0) => {
+		if (!clock?.live()) {
+			sim.step(0);
+			advance(seconds, tick);
+		}
 		redraw();
 	};
 
 	const view = createMemo(() => {
 		frame();
 		const from = sim.t - WINDOW - 1;
+		const kept = sim.kept();
 		const groups = sim.groups
 			.filter((g) => g.sequence * GROUP > from)
 			.map((g) => ({
@@ -65,7 +70,7 @@ export default function MaxAgeDiagram() {
 				x: RIGHT - (sim.t - g.sequence * GROUP) * PX,
 				produced: Math.min(1, Math.max(0, sim.t - g.sequence * GROUP) / GROUP),
 				sent: g.sent / GROUP,
-				dropped: g.dropped,
+				publisher: kept.has(g.sequence) ? (g.dropped ?? "kept") : "evicted",
 				fates: g.fates.map((f) => ({ ...f })),
 			}));
 		return {
@@ -78,17 +83,20 @@ export default function MaxAgeDiagram() {
 	});
 
 	const summary = (i: number) => {
-		let skipped = 0;
+		const skipped = { timestamp: 0, arrival: 0 };
 		let late = 0;
 		let lost = 0;
 		for (const g of view().groups) {
 			const f = g.fates[i];
-			if (f.state === "skipped") skipped++;
+			if (f.state === "skipped") skipped[f.clock]++;
 			else if (f.state === "done" && f.late) late++;
 			else if (f.state === "lost") lost++;
 		}
 		const parts = [];
-		if (skipped) parts.push(`skipped ${skipped}`);
+		const clocks = [skipped.timestamp && `${skipped.timestamp} ts`, skipped.arrival && `${skipped.arrival} arr`].filter(
+			Boolean,
+		);
+		if (clocks.length) parts.push(`skipped ${skipped.timestamp + skipped.arrival} (${clocks.join(", ")})`);
 		if (late) parts.push(`${late} late`);
 		if (lost) parts.push(`${lost} gone upstream`);
 		return parts.length ? parts.join(" · ") : "all on time";
@@ -124,7 +132,7 @@ export default function MaxAgeDiagram() {
 						onInput={(i) => {
 							sim.retention = RETENTION[i];
 							setNews(`The publisher now keeps superseded groups for ${secs(RETENTION[i])}.`);
-							settle(0);
+							settle();
 						}}
 					/>
 					<span class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -207,14 +215,14 @@ export default function MaxAgeDiagram() {
 									{/* Publisher: what it has made, and how much of that the relay has. */}
 									<Cell x={g().x} y={PUB_Y} fill={0} />
 									<Show
-										when={g().dropped}
+										when={g().publisher !== "kept"}
 										fallback={<Cell x={g().x} y={PUB_Y} fill={g().produced} color="rgba(34, 197, 94, 0.35)" />}
 									>
 										<Cell
 											x={g().x}
 											y={PUB_Y}
 											fill={1}
-											color={g().dropped === "evicted" ? `url(#${id}-gone)` : COLOR.line}
+											color={g().publisher === "evicted" ? `url(#${id}-gone)` : COLOR.line}
 										/>
 									</Show>
 
@@ -253,7 +261,7 @@ export default function MaxAgeDiagram() {
 										setNews(
 											`${v.name} now drops superseded groups ${secs(AGES[n])} behind; the relay asks upstream for ${secs(sim.upstream())}, the widest budget.`,
 										);
-										settle(0);
+										settle();
 									}}
 								/>
 								<span class="font-mono text-xs text-ink-3">{summary(i())}</span>

@@ -79,15 +79,16 @@ const POSES = ["away", "turn", "huh", "lean", "oh"] as const;
 		/* The 832px column inside max-w-4xl's padding, a 160px gutter (w-36 and right-4) on each side, and room for a
 		   classic scrollbar. In px, since the root font size is fixed at 16px but a rem media query follows the
 		   browser's default. */
-		@apply fixed bottom-4 right-4 z-10 hidden w-36 cursor-pointer transition-[translate,opacity] duration-300 min-[1176px]:block;
+		@apply fixed bottom-4 right-4 z-10 hidden w-36 cursor-pointer transition-[translate,opacity,visibility] duration-300 min-[1176px]:block;
 		aspect-ratio: 896 / 784;
 
 		@variant still {
 			transition: none;
 		}
 	}
+	/* Invisible too, so keyboard focus skips it; visibility flips at the end of the fade out. */
 	.huh-cat[data-hidden] {
-		@apply pointer-events-none translate-y-6 opacity-0;
+		@apply pointer-events-none invisible translate-y-6 opacity-0;
 	}
 	.huh-cat img {
 		@apply absolute inset-0 h-full w-full;

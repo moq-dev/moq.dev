@@ -48,7 +48,7 @@ export type Fate =
 	| { state: "pending"; received: number } // media seconds of it received so far
 	| { state: "done"; at: number; late: boolean }
 	| { state: "skipped"; clock: Clock } // expired at the relay for this viewer
-	| { state: "lost"; why: Drop }; // the publisher gave it up before the relay had it all
+	| { state: "lost" }; // the publisher evicted it before the relay had it all
 
 // Why the publisher stopped sending a group: evicted from its cache, or older than anyone downstream asked for.
 export type Drop = "evicted" | "unwanted";
@@ -87,6 +87,16 @@ export class Sim {
 
 	private produced(g: Group) {
 		return Math.min(GROUP, Math.max(0, this.t - g.sequence * GROUP));
+	}
+
+	// Groups the publisher still keeps, whole at the relay or not.
+	kept(): Set<number> {
+		const pub = this.atPublisher();
+		const out = new Set<number>();
+		for (const g of this.groups) {
+			if (g.dropped !== "evicted" && !expiry(pub, g.sequence, this.t, this.retention)) out.add(g.sequence);
+		}
+		return out;
 	}
 
 	// The publisher's own view: every group it has started, frames up to now.
@@ -159,16 +169,19 @@ export class Sim {
 			this.viewers.forEach((v, i) => {
 				const fate = g.fates[i];
 				if (fate.state !== "pending") return;
-				if (g.dropped) {
-					g.fates[i] = { state: "lost", why: g.dropped };
-					return;
-				}
 				// A group that arrived whole was forwarded whole, whatever its successor's arrival now expires.
 				if (g.sent >= GROUP - 1e-9) {
 					g.fates[i] = { state: "done", at: this.t, late: this.t - (g.sequence + 1) * GROUP > 0.25 };
 					return;
 				}
-				const clock = g.arrived === undefined ? undefined : expiry(relay, g.sequence, this.t, v.maxAge);
+				if (g.dropped === "evicted") {
+					g.fates[i] = { state: "lost" };
+					return;
+				}
+				// An unwanted group was older than every viewer's budget at the publisher, whose clocks run ahead, so it
+				// stops arriving and each viewer skips it once its own clock at the relay catches up, even if none of it
+				// ever arrived.
+				const clock = g.arrived === undefined && !g.dropped ? undefined : expiry(relay, g.sequence, this.t, v.maxAge);
 				if (clock) g.fates[i] = { state: "skipped", clock };
 				else fate.received = g.sent;
 			});

@@ -243,6 +243,12 @@ export default function RoutingDiagram() {
 							pressed={shortcut()}
 							onClick={() => {
 								setShortcut(!shortcut());
+								// It comes back up, not still cut from last time.
+								if (cut().has(linkKey(SHORTCUT))) {
+									const next = new Set(cut());
+									next.delete(linkKey(SHORTCUT));
+									setCut(next);
+								}
 								describe(
 									shortcut()
 										? "dai and emi also connect over their office LAN."

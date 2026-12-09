@@ -145,6 +145,49 @@ describe("Sim", () => {
 		}
 	});
 
+	test("groups the publisher stops sending because nobody wants them read as skips, not as gone upstream", () => {
+		// The widest budget (4 s) is under Publisher Max Age (5 s), so the backlog is dropped as unwanted, never evicted.
+		const sim = scenario(
+			VIEWERS.map((v) => (v.name === "archive" ? { ...v, maxAge: 2 } : v)),
+			5,
+		);
+		expect(sim.groups.some((g) => g.dropped === "unwanted")).toBe(true);
+		for (const viewer of [0, 1, 2]) {
+			expect(count(sim, viewer, (f) => f.state === "lost")).toBe(0);
+			expect(count(sim, viewer, (f) => f.state === "pending")).toBeLessThanOrEqual(1);
+		}
+		expect(count(sim, 1, (f) => f.state === "skipped")).toBeGreaterThan(0);
+	});
+
+	test("the publisher evicts groups past its max age even after the relay has them whole", () => {
+		const sim = new Sim(
+			VIEWERS.map((v) => ({ ...v })),
+			5,
+		);
+		run(sim, 20);
+		const kept = sim.kept();
+		for (const g of sim.groups) {
+			// Group g is superseded once g + 1 starts; the publisher keeps it until that is 5 s old.
+			expect(kept.has(g.sequence)).toBe(sim.t - (g.sequence + 1) * GROUP < 5);
+			expect(g.fates.every((f) => f.state === "done" || g === sim.groups.at(-1))).toBe(true);
+		}
+	});
+
+	test("a zero step applies a lowered budget at once", () => {
+		const sim = new Sim(
+			VIEWERS.map((v) => ({ ...v })),
+			30,
+		);
+		run(sim, 5);
+		sim.congest();
+		run(sim, 4);
+		const pending = () => count(sim, 2, (f) => f.state === "pending");
+		expect(pending()).toBeGreaterThan(1);
+		sim.viewers[2].maxAge = 0;
+		sim.step(0);
+		expect(pending()).toBe(1);
+	});
+
 	test("the uplink sends each media second once, however many viewers", () => {
 		const sim = scenario(VIEWERS, 5);
 		for (const g of sim.groups) expect(g.sent).toBeLessThanOrEqual(GROUP + 1e-9);

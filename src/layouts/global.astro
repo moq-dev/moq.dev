@@ -114,7 +114,7 @@ const date = frontmatter?.date
 					<img src="/home/logo.svg" class="-mb-0.5 h-8 w-auto sm:h-9" alt="Media over QUIC" />
 				</a>
 
-				<nav class="hidden items-center gap-1 text-[0.92rem] font-medium text-ink-2 sm:gap-2 md:flex" aria-label="Main">
+				<nav class="hidden items-center gap-1 text-[0.92rem] font-medium text-ink-2 sm:gap-2 lg:flex" aria-label="Main">
 					{
 						nav.map(({ href, word }) => (
 							<a
@@ -134,14 +134,14 @@ const date = frontmatter?.date
 				<div class="flex items-center gap-2.5 sm:gap-4">
 					<a
 						href="https://github.com/moq-dev/moq"
-						class="hidden items-center gap-1.5 opacity-90 transition hover:-translate-y-px hover:opacity-100 md:flex"
+						class="hidden items-center gap-1.5 opacity-90 transition hover:-translate-y-px hover:opacity-100 lg:flex"
 					>
 						<img src="/layout/github-icon.svg" class="h-7 w-auto" alt="GitHub" />
 						<span data-stat="stars" data-short class="font-mono text-[0.75rem] font-medium text-accent"></span>
 					</a>
 					<a
 						href="https://discord.moq.dev"
-						class="hidden items-center gap-1.5 opacity-90 transition hover:-translate-y-px hover:opacity-100 md:flex"
+						class="hidden items-center gap-1.5 opacity-90 transition hover:-translate-y-px hover:opacity-100 lg:flex"
 					>
 						<img src="/layout/discord-icon.svg" class="h-7 w-auto" alt="Discord" />
 						<span data-stat="chatters" data-short class="font-mono text-[0.75rem] font-medium text-accent"></span>
@@ -151,7 +151,7 @@ const date = frontmatter?.date
 						moq.pro <span class="hidden sm:inline" aria-hidden="true">→</span>
 					</a>
 					<!-- Smaller screens get every nav and community link in a drop-down. -->
-					<details class="menu md:hidden" data-menu>
+					<details class="menu lg:hidden" data-menu>
 						<summary aria-label="Menu">
 							<span class="menu-bars" aria-hidden="true"><i /><i /><i /></span>
 						</summary>
