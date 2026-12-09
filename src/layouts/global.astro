@@ -1,6 +1,7 @@
 ---
 import MotionToggle from "@/components/motion-toggle.astro";
 import { SITE_DESCRIPTION } from "@/lib/site";
+import { homepage } from "@/socials";
 import "./global.css";
 
 // NOTE: This is magically used as the type for Astro.props
@@ -210,7 +211,7 @@ const date = frontmatter?.date
 									<>
 										<span aria-hidden="true" class="text-line-strong">/</span>
 										{frontmatter.author === "kixelated" ? (
-											<a href="https://kixel.me" class="text-ink-2 no-underline transition-colors hover:text-accent-ink">
+											<a href={homepage} class="text-ink-2 no-underline transition-colors hover:text-accent-ink">
 												{frontmatter.author}
 											</a>
 										) : (

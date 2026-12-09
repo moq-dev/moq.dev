@@ -35,7 +35,8 @@ Recommendations:
   `src/layouts/global.astro`, and unit-test it in `src/lib/pages.test.ts`
   (valid JSON, required fields present, `dateModified >= datePublished`).
   That test is the breakage signal.
-- `author: kixelated` maps to a `Person` whose URL is the GitHub profile.
+- `author: kixelated` maps to a `Person` whose URL is `homepage` from
+  `src/socials.ts` (https://kixel.me), matching the byline link.
 - Omit `<lastmod>` on non-blog pages, which have no trustworthy date. Search
   engines ignore `lastmod` values once they find them wrong.
 - When a post sets `updated:`, show it next to the publish date, so the visible
