@@ -4,7 +4,7 @@ title: Zero point twenty two.
 author: kixelated
 description: "Once upon a time, I decided to cut a release."
 cover: "/blog/update-022/first.svg"
-date: 2026-12-02
+date: 2026-12-08
 ---
 
 import Author from "@/components/author.astro";
@@ -34,10 +34,10 @@ Your application is supposed to stamp the times, while all the relay sees is a `
 But, ugh it's so annoying.
 **EVERYTHING** live needs timestamps; media, sensor data, chat messages, you name it.
 
-So fuck it, **timestamps part of the transport layer now**.
+So fuck it, **timestamps are part of the transport layer now**.
 
 <figure>
-	![claude](/blog/update-022/first.svg)
+	![A man with a noose around his neck asking "First time?"](/blog/update-022/first.svg)
 	<figcaption>me when I explain how b-frames work</figcaption>
 </figure>
 
@@ -126,10 +126,10 @@ I'm doing a lot more native stuff (*foreshadowing*).
 
 [moq-video](https://github.com/moq-dev/moq/tree/main/rs/moq-video) supports:
 
-- **Encode**: VideoToolbox (macOS), Media Foundation (Windows), NVENC + VAAPI (Linux), MediaCodec (Android);
-- **Decode**: NVDEC, DXVA, AV1 (NVDEC, MediaCodec), and VP8/VP9 via libvpx.
-- **Capture**: AVFoundation + ScreenCaptureKit, V4L2 + X11 + PipeWire portal, Media Foundation + Windows.Graphics.Capture.
-- **Render**: ^ all of the above supports zero copy.
+- **Encode**: VideoToolbox (macOS), Media Foundation (Windows), NVENC + VAAPI (Linux), MediaCodec (Android), and OpenH264 in software.
+- **Decode**: VideoToolbox (macOS/iOS), Media Foundation + DXVA (Windows), NVDEC + VAAPI (Linux), MediaCodec (Android), and VP8/VP9 via libvpx. AV1 too on NVDEC and MediaCodec.
+- **Capture**: AVFoundation + ScreenCaptureKit (macOS), V4L2 + X11 + PipeWire portal (Linux), Media Foundation + Windows.Graphics.Capture (Windows).
+- **Render**: wgpu, zero copy from ^ all of the above wherever the GPU can import the frame.
 
 We've also got some other goodies:
 
@@ -165,15 +165,6 @@ Or you can dump a fMP4 to disk via [`moq-mux`](https://github.com/moq-dev/moq/tr
 **Upsell alert**: All this is available on [moq.pro](https://moq.pro) *soon*.
 give me ur data.
 
-{/* Claude:
-    - "a few moq-lite-07 message (TRACKS)": probably "a new ... message".
-    - `paused=1` is draft-23 only; on drafts 18/20/22 the same trick is SUBSCRIBE_TRACKS with FORWARD=0.
-    - Archive format is version 2 in 0.22 and a 0.22 reader only reads v2 (moq#8932); anyone with old recordings needs a
-      fresh prefix. Probably belongs in the Changelog, not here.
-    - moq-mux: `moq export mp4` writes fragmented while recording and finishes a regular MP4 (like OBS), `moq repair`
-      fixes a crashed one, and chapters are new. "crash-safe MP4" is the selling point if you want it.
-    - moq-hls "has gotten better": segments number on the catalog's `sync.interval`, so renditions don't need aligned
-      groups (moq#7652), and it serves DASH too. */}
 
 ## RIP
 Some stuff got removed.
@@ -184,7 +175,7 @@ Use [iroh-live](https://github.com/n0-computer/iroh-live) instead if you need th
 Why? **Because I have opinionated opinions.**
 
 MoQ has **[native P2P support](https://doc.moq.dev/bin/relay/cluster#lan-discovery)** but **ONLY on local networks**.
-I explicitly don't the hole-punching provided by Iroh **because it doesn't fan out**, which is like the whole point of MoQ.
+I explicitly don't use the hole-punching provided by Iroh **because it doesn't fan out**, which is like the whole point of MoQ.
 Use a `moq-relay` server instead for any peers over the internet.
 
 I also removed [WASM support](https://github.com/moq-dev/moq/pull/7475) for now.
@@ -216,14 +207,14 @@ But you can use it via [`moq-json`](https://github.com/moq-dev/moq/tree/main/rs/
 
 ## Upgrade
 Everything MoQ related is 0.22.x now.
-Should be easier to keep track of, instead of the spagetti it was before.
+Should be easier to keep track of, instead of the spaghetti it was before.
 
 Anyway, **tell your agent to upgrade**:
 
 ```
 Sup nerd, can you read https://doc.moq.dev/setup/upgrade and help me upgrade MoQ?
 Also see https://moq.dev/blog/update-022#ai-changelog it's a pretty cool blog.
-While you're at it, scan the available features/packages and suggest any could use.
+While you're at it, scan the available features/packages and suggest any I could use.
 ```
 
 ## moq-lite-07
@@ -252,11 +243,6 @@ A full blog post about it coming soon, [plus a teaser trailer](https://kixel.ai)
 **Fun Fact**: I'm calling it `kixel-net` because relay-to-relay is **explicitly out-of-scope** for MoQ.
 That's like saying `nginx` is not a supported HTTP use-case; **it's baffling**.
 
-{/* Claude: the same routing ships for moq-transport as an extension,
-    https://datatracker.ietf.org/doc/draft-lcurley-moq-cluster/02/ (HOP_PATH + ROUTE_COST). Worth a link here if you
-    want to say "relay-to-relay works on the IETF draft too". The other new drafts (hidden, solicit, namespace-count,
-    socket, e2ee, mpegts, qmux-websocket, hang) are listed at the top of the AI Changelog; none are linked in the prose
-    since the prose never mentions them. */}
 
 
 ## SLOP
