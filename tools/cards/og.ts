@@ -34,22 +34,15 @@ function blogCards(): Card[] {
 		.map((name) => {
 			const slug = basename(name, ".mdx");
 			const fm = frontmatter(readFileSync(join(dir, name), "utf8"));
-			const date = fm.date
-				? new Date(fm.date).toLocaleDateString("en-US", {
-						year: "numeric",
-						month: "short",
-						day: "numeric",
-						timeZone: "UTC",
-					})
-				: undefined;
+			const fit = fm.coverFit;
+			if (fit !== undefined && fit !== "cover" && fit !== "contain") {
+				throw new Error(`${name}: coverFit must be cover or contain, not ${fit}`);
+			}
 			return {
 				slug: `og-blog-${slug}`,
-				eyebrow: date,
 				title: fm.title ?? slug,
-				sub: fm.description,
 				blogCover: fm.cover?.replace(/^\/+/, ""),
-				url: `moq.dev/blog/${slug}`,
-				note: fm.author ? `by ${fm.author}` : undefined,
+				blogCoverFit: fit,
 				ogOut: `public/og/blog/${slug}.png`,
 			};
 		});
