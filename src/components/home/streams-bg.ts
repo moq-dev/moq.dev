@@ -1,4 +1,4 @@
-// Interactive QUIC multi-track stream lanes for the Features + Libraries slice.
+// Interactive QUIC multi-track stream lanes for the Features slice.
 // Each video group (keyframe + delta frames) rides on its own QUIC stream.
 // Click and hold anywhere in the background to inject congestion/packet loss:
 // - Frames inside a hit group stall and queue up while QUIC retransmits.
@@ -95,7 +95,6 @@ export function mount(root: HTMLElement) {
 	const ctx: CanvasRenderingContext2D = foundCtx;
 
 	const surface = root.closest("section") ?? root;
-	const counterEl = root.querySelector<HTMLElement>("[data-streams-dropped]");
 
 	let w = 0;
 	let h = 0;
@@ -104,8 +103,6 @@ export function mount(root: HTMLElement) {
 	let frame = 0;
 	let last = 0;
 	let time = 0;
-	let droppedGroups = 0;
-	let retransmitted = 0;
 
 	const lanes: Lane[] = LANE_SPECS.map((spec, i) => ({
 		...spec,
@@ -155,24 +152,8 @@ export function mount(root: HTMLElement) {
 		});
 	}
 
-	function updateCounter() {
-		if (!counterEl) return;
-		if (droppedGroups > 0 || retransmitted > 0) {
-			const parts: string[] = [];
-			if (retransmitted > 0) parts.push(`${retransmitted} retransmitted`);
-			if (droppedGroups > 0) parts.push(`${droppedGroups} stale ${droppedGroups === 1 ? "group" : "groups"} dropped`);
-			counterEl.textContent = parts.join(" · ");
-			counterEl.dataset.active = "true";
-		} else {
-			counterEl.textContent = "click & hold to stall a flight";
-			delete counterEl.dataset.active;
-		}
-	}
-
 	function dropGroup(g: StreamGroup) {
 		const lane = lanes[g.lane];
-		droppedGroups++;
-		updateCounter();
 		const head = g.frames[0];
 		const hy = laneY(lane, head.x);
 		tags.push({ x: head.x, y: hy - 14, text: "reset_stream", a: 1, rgb: "251, 113, 133" });
@@ -251,8 +232,6 @@ export function mount(root: HTMLElement) {
 				// Loss cleared before the next flight caught up: retransmit succeeds and the queued group resumes.
 				g.stalled = false;
 				g.recoveredFlash = 1;
-				retransmitted++;
-				updateCounter();
 				tags.push({ x: head.x, y: headY - 12, text: "retransmit ok", a: 0.9, rgb: "252, 211, 77" });
 			}
 
