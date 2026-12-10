@@ -769,6 +769,77 @@
 	}
 }
 
+/* Proof stack layers: spec -> Rust -> assembly -> CPU */
+.rind-fig .layers {
+	display: grid;
+	gap: 6px;
+	margin-top: 22px;
+}
+.rind-fig .layer {
+	padding: 12px 14px;
+	border: 1px solid var(--line);
+	border-left: 3px solid var(--rival);
+	border-radius: 8px;
+	background: var(--frame-2);
+}
+.rind-fig .layer.spec {
+	border-left-color: var(--warn);
+}
+.rind-fig .layer.invented {
+	border-left-color: var(--rind);
+}
+.rind-fig .layer.borrowed {
+	border-left-color: var(--rind-deep);
+}
+.rind-fig .layer-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 6px 12px;
+}
+.rind-fig .layer-title {
+	font-family: var(--mono);
+	font-size: 13px;
+	color: var(--ink);
+}
+.rind-fig .layer .tag {
+	font-family: var(--mono);
+	font-size: 10.5px;
+	padding: 1px 7px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	color: var(--ink-2);
+}
+.rind-fig .layer.spec .tag {
+	border-color: rgb(245 158 11 / 45%);
+	color: var(--warn);
+}
+.rind-fig .layer.invented .tag {
+	border-color: rgb(34 197 94 / 45%);
+	color: var(--rind);
+}
+.rind-fig .layer .detail {
+	margin: 5px 0 0;
+	font-size: 12.5px;
+	line-height: 1.45;
+	color: var(--ink-2);
+}
+.rind-fig .bridge {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-left: 14px;
+	font-family: var(--mono);
+	font-size: 11px;
+	color: var(--ink-3);
+}
+.rind-fig .bridge-arrow {
+	font-size: 14px;
+	line-height: 1;
+	color: var(--rind);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.rind-fig .bar .fill,
 	.rind-fig .growth .reveal {

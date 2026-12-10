@@ -28,8 +28,21 @@ interface Series {
 	value: (d: Day) => number;
 }
 
-// A stacked area or step chart of `series`, with y gridlines every `step`, and the launch marked.
-function Stack(props: { series: Series[]; step: number; format: (n: number) => string; steps?: boolean }) {
+// Milestone vertical markers drawn on the timeline.
+interface Mark {
+	date: string;
+	label: string;
+	align?: "start" | "end";
+}
+
+// A stacked area or step chart of `series`, with y gridlines every `step`, and milestone markers.
+function Stack(props: {
+	series: Series[];
+	step: number;
+	format: (n: number) => string;
+	steps?: boolean;
+	marks?: Mark[];
+}) {
 	// A step chart gives each day its own width, so the last day shows; an area chart ends on the last day.
 	const span = props.steps ? days.length : days.length - 1;
 	const x = (i: number) => PAD.left + (i / span) * (W - PAD.left - PAD.right);
@@ -51,7 +64,9 @@ function Stack(props: { series: Series[]; step: number; format: (n: number) => s
 		return `M${[...top, ...bottom].join("L")}Z`;
 	};
 
-	const launch = days.findIndex((d) => d.date === LAUNCH);
+	const marks = (props.marks ?? [])
+		.map((m) => ({ ...m, index: days.findIndex((d) => d.date === m.date) }))
+		.filter((m) => m.index >= 0);
 	let clip: SVGRectElement | undefined;
 	// Refs run only in the browser, where matchMedia exists.
 	const reveal = (el: SVGSVGElement) => {
@@ -82,14 +97,19 @@ function Stack(props: { series: Series[]; step: number; format: (n: number) => s
 			<g clip-path={`url(#reveal-${props.series[0].key})`}>
 				<For each={props.series}>{(s, k) => <path class={`band ${s.key}`} d={band(k())} />}</For>
 			</g>
-			{launch >= 0 && (
-				<>
-					<line class="mark" x1={x(launch)} x2={x(launch)} y1={PAD.top} y2={H - PAD.bottom} />
-					<text class="tick" x={x(launch) + 5} y={PAD.top + 10}>
-						launch post
-					</text>
-				</>
-			)}
+			<For each={marks}>
+				{(m) => {
+					const end = m.align === "end";
+					return (
+						<>
+							<line class="mark" x1={x(m.index)} x2={x(m.index)} y1={PAD.top} y2={H - PAD.bottom} />
+							<text class="tick" x={x(m.index) + (end ? -5 : 5)} y={PAD.top + 10} text-anchor={end ? "end" : "start"}>
+								{m.label}
+							</text>
+						</>
+					);
+				}}
+			</For>
 			<text class="tick" x={x(0)} y={H - 8}>
 				{date(days[0].date)}
 			</text>
@@ -123,6 +143,16 @@ const LINES: Series[] = [
 	{ key: "vendored", label: "Lean, vendored from upstream", value: (d) => d.vendored },
 ];
 
+const PROOF_MARKS: Mark[] = [
+	{ date: LAUNCH, label: "launch post" },
+	{ date: "2026-11-17", label: "+vendored Lean" },
+];
+
+const CHECK_MARKS: Mark[] = [
+	{ date: LAUNCH, label: "launch post" },
+	{ date: "2026-12-07", label: "stricter grading", align: "end" },
+];
+
 // TODO(kixelated): every headline and kicker here is placeholder copy.
 export default function Proofs() {
 	const total = last.lean + last.hol + last.vendored;
@@ -150,7 +180,7 @@ export default function Proofs() {
 				</>
 			}
 		>
-			<Stack series={LINES} step={100_000} format={(n) => (n ? thousands(n) : "0")} />
+			<Stack series={LINES} step={100_000} format={(n) => (n ? thousands(n) : "0")} marks={PROOF_MARKS} />
 			<Key series={LINES} />
 			<p class="fine">
 				{last.theorems.toLocaleString("en-US")} Lean theorems as of {date(last.date)}.
@@ -170,7 +200,7 @@ export function Checkmarks() {
 	const total = (d: Day) => d.verified.full + d.verified.assumed + d.verified.partial;
 	return (
 		<Figure
-			kicker="Proven operations, per architecture"
+			kicker="Proven operations × architectures"
 			number={`${total(last)}`}
 			headline={
 				<>
@@ -188,11 +218,11 @@ export function Checkmarks() {
 				<>
 					rind's <code>benchmarks/verified.toml</code> at the last commit of each day (UTC), through{" "}
 					{commit(json.source.rind)}: its rind entries, as distinct operation and architecture pairs, by status. An
-					entry can cover some of an architecture's CPUs only; the grade grid shows which.
+					entry can cover some of an architecture's CPUs only; the matrix shows which.
 				</>
 			}
 		>
-			<Stack series={MARKS} step={50} format={(n) => `${n}`} steps />
+			<Stack series={MARKS} step={50} format={(n) => `${n}`} steps marks={CHECK_MARKS} />
 			<Key series={MARKS} />
 		</Figure>
 	);
