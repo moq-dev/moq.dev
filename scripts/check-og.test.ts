@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { fingerprint, LOCK, type Lock, ogCards, sha256 } from "../tools/cards/og.ts";
 import { dimensions } from "./check-og";
 
@@ -47,7 +46,7 @@ describe("committed OG cards", () => {
 	test("no card is left over from a removed page or post", () => {
 		const live = new Set(cards.map((card) => card.ogOut));
 		const orphaned = ["public/og/blog", "public/og/page"]
-			.flatMap((dir) => readdirSync(dir).map((name) => join(dir, name)))
+			.flatMap((dir) => readdirSync(dir).map((name) => `${dir}/${name}`))
 			.filter((path) => !live.has(path));
 		expect(orphaned).toEqual([]);
 	});
