@@ -4,10 +4,10 @@
 
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { type Card, OG_CARDS } from "./cards.ts";
 
-const ROOT = join(dirname(new URL(import.meta.url).pathname), "..", "..");
+const ROOT = join(import.meta.dirname, "..", "..");
 
 // Maps each card's `ogOut` to the fingerprint of the inputs it was rendered
 // from and the digest of the PNG that render wrote.
