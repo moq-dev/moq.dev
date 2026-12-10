@@ -28,7 +28,7 @@ const WIDTH = 1200;
 const HEIGHT = 675;
 const SCALE = 2;
 
-const HERE = dirname(new URL(import.meta.url).pathname);
+const HERE = import.meta.dirname;
 const ROOT = join(HERE, "..", "..");
 const OUT = join(HERE, "out");
 
@@ -41,7 +41,7 @@ function dataUrl(path: string, type: string): string {
 const LOGO = dataUrl(join(ROOT, "public/home/logo.svg"), "image/svg+xml");
 const MARK = dataUrl(join(ROOT, "public/layout/favicon.svg"), "image/svg+xml");
 const FONT = dataUrl(join(HERE, "jetbrains-mono-latin.woff2"), "font/woff2");
-const FONT_DISPLAY = dataUrl(join(ROOT, "src/assets/fonts/bricolage-grotesque-latin.woff2"), "font/woff2");
+const FONT_DISPLAY = dataUrl(join(ROOT, "src/assets/fonts/public-sans-latin.woff2"), "font/woff2");
 const FONT_SANS = dataUrl(join(ROOT, "src/assets/fonts/dm-sans-latin.woff2"), "font/woff2");
 const FONT_DM_MONO = dataUrl(join(ROOT, "src/assets/fonts/dm-mono-500-latin.woff2"), "font/woff2");
 
@@ -352,7 +352,7 @@ function ogHtml(card: Card): string {
 <meta charset="utf-8">
 <style>
 @font-face {
-	font-family: "Bricolage Grotesque";
+	font-family: "Public Sans";
 	font-weight: 500 800;
 	src: url("${FONT_DISPLAY}") format("woff2");
 }
@@ -378,7 +378,7 @@ body {
 	background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1.3px, transparent 1.3px);
 	background-size: 34px 34px;
 	color: var(--ink);
-	font-family: "Bricolage Grotesque", "DM Sans", system-ui, sans-serif;
+	font-family: "Public Sans", "DM Sans", system-ui, sans-serif;
 	-webkit-font-smoothing: antialiased;
 }
 .mesh-art {

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import { Glob } from "bun";
 import { createServer } from "vite";
 import { jsonLd, type Post } from "./schema";
@@ -13,10 +14,11 @@ test("sitemap.xml and llms.txt list every page file once, and no 404", async () 
 		const sitemap: string = await (await (await vite.ssrLoadModule("/src/pages/sitemap.xml.ts")).GET()).text();
 		const llms: string = await (await (await vite.ssrLoadModule("/src/pages/llms.txt.ts")).GET()).text();
 
-		const root = new URL("../pages/", import.meta.url).pathname;
+		const root = join(import.meta.dirname, "..", "pages");
 		const expected = [...new Glob("**/*.{astro,mdx}").scanSync(root)]
 			.map((file) =>
 				file
+					.replaceAll("\\", "/")
 					.replace(/\.(astro|mdx)$/, "")
 					.replace(/(^|\/)index$/, "")
 					.replace(/\/$/, ""),
