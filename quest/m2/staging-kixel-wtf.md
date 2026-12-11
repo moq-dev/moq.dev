@@ -21,12 +21,13 @@ Steps:
   `https://kixel.wtf` (optionally deduplicating `proUrl` into `src/lib/site.ts`).
 - Update `.env.staging` from `https://cdn.moq.wtf` and `https://api.moq.wtf` to
   `https://cdn.kixel.wtf` and `https://api.kixel.wtf`.
-- Verify `rg --hidden "moq\.wtf"` returns no hits outside git history, run
-  `just build staging` and `just ci`, and check that the built staging site
-  links to `https://kixel.wtf` and configures the `kixel.wtf` relay/API URLs.
-  After staging deploys, verify anonymous publishing (`POST /try/token`) and
-  opening the tokenless share link in a separate browser session
-  (`POST /try/watch`) both succeed against `api.kixel.wtf` and `cdn.kixel.wtf`.
+- After deleting this quest, verify `rg --hidden --glob '!.git/**' "moq\.wtf"`
+  returns no hits. Run `just build staging` and check that the built staging
+  output links to `https://kixel.wtf` and configures the `kixel.wtf` relay/API
+  URLs, then run `just ci` (which overwrites `dist/` with a live build). After
+  staging deploys, verify anonymous publishing (`POST /try/token`) and opening
+  the tokenless share link in a separate browser session (`POST /try/watch`)
+  both succeed against `api.kixel.wtf` and `cdn.kixel.wtf`.
 
 ## Waiting
 

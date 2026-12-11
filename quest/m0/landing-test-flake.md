@@ -24,9 +24,9 @@ under load on PR #325).
 Steps:
 
 - Reproduce the cold-start cost deterministically by pinning the test process to
-  one core (`taskset -c 0`) after clearing `node_modules/.vite`, and log Astro
-  at `info` level if needed to check whether Vite dep re-optimization also
-  restarts the server.
+  one CPU allowed by the environment's cpuset (`taskset -c <cpu>`) after
+  clearing `node_modules/.vite`, and log Astro at `info` level if needed to
+  check whether Vite dep re-optimization also restarts the server.
 - Replace the live `dev()` server in `src/lib/landing.test.ts` with a
   non-dev-server render path:
   - Prefer Astro's Container API (`astro/container`) via Vite SSR
