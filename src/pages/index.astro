@@ -2,7 +2,6 @@
 import FanoutMap from "@/components/fanout/map.astro";
 import EdgeBg from "@/components/home/edge-bg.astro";
 import StreamsBg from "@/components/home/streams-bg.astro";
-import Cat from "@/components/voice/cat";
 import Layout from "@/layouts/global.astro";
 
 interface Post {
@@ -33,12 +32,6 @@ const demos = [
 		icon: "/demo/carla.svg",
 		body: "Steer simulated vehicles over MoQ. Cameras on demand, controls and telemetry on one link.",
 		href: "/carla",
-	},
-	{
-		title: "Voice AI",
-		cat: true,
-		body: "Talk to a Pipecat voice agent over MoQ. Faster-than-real-time reply and instant barge-in.",
-		href: "/voice",
 	},
 	{
 		title: "Big Buck Bunny",
@@ -204,16 +197,10 @@ const useCases = [
 							rel={demo.external ? "noreferrer" : undefined}
 							class:list={[
 								"group grid grid-cols-[5rem_1fr_1.25rem] items-center gap-4 border-b border-line py-5 transition-colors hover:bg-tint sm:gap-5",
-								i % 2 === 0 ? "md:border-r md:pr-7 md:pl-2" : "md:pl-7 md:pr-2",
+								i % 2 === 0 ? ["md:pr-7 md:pl-2", i < demos.length - 1 && "md:border-r"] : "md:pl-7 md:pr-2",
 							]}
 						>
-							{demo.cat ? (
-								<div class="flex justify-center">
-									<Cat client:visible babble class="h-14 w-14" />
-								</div>
-							) : (
-								<img src={demo.icon} class="boil mx-auto h-14 w-20 object-contain" alt="" />
-							)}
+							<img src={demo.icon} class="boil mx-auto h-14 w-20 object-contain" alt="" />
 							<div>
 								<h3 class="text-[1.05rem] font-semibold text-ink transition-colors group-hover:text-accent-ink">
 									{demo.title}

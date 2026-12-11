@@ -114,12 +114,6 @@ export const OG_CARDS: Card[] = [
 		ogOut: "public/og/page/carla.png",
 	},
 	{
-		slug: "og-voice",
-		title: "**Voice AI**",
-		art: "voice/ai.svg",
-		ogOut: "public/og/page/voice.png",
-	},
-	{
 		slug: "og-publish",
 		title: "**Publish** live",
 		art: "icons/use-case/contribution.svg",

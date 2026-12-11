@@ -7,7 +7,3 @@ Run the `ci` audit: `quest audit ci` prints what it checks, what each finding be
 ## Audit
 
 - ci
-
-## Required
-
-- [m1](/quest/m1/README.md) - the audit runs after it
