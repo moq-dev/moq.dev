@@ -18,3 +18,5 @@
 
 # The hosted Voice AI demo was withdrawn.
 /voice /demo 301
+/voice/ /demo 301
+/og/page/voice.png /og/page/demo.png 301

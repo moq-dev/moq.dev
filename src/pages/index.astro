@@ -197,7 +197,7 @@ const useCases = [
 							rel={demo.external ? "noreferrer" : undefined}
 							class:list={[
 								"group grid grid-cols-[5rem_1fr_1.25rem] items-center gap-4 border-b border-line py-5 transition-colors hover:bg-tint sm:gap-5",
-								i % 2 === 0 ? "md:border-r md:pr-7 md:pl-2" : "md:pl-7 md:pr-2",
+								i % 2 === 0 ? ["md:pr-7 md:pl-2", i < demos.length - 1 && "md:border-r"] : "md:pl-7 md:pr-2",
 							]}
 						>
 							<img src={demo.icon} class="boil mx-auto h-14 w-20 object-contain" alt="" />
