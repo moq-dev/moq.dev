@@ -6,8 +6,8 @@ Staging builds of `moq.dev`, `moq.pub`, and `moq.watch` point at `kixel.wtf`
 instead of the retiring `moq.wtf` domain, with zero remaining `moq.wtf`
 references in the repository.
 
-Non-goals: changing live (`moq.pro` / `cdn.moq.dev` / `api.moq.pro`) or local
-development endpoints.
+Non-goals: changing live (`moq.pro`, the live relay, and `api.moq.pro`) or
+local development endpoints.
 
 ## Plan
 
@@ -24,13 +24,17 @@ Steps:
 - Verify `rg --hidden "moq\.wtf"` returns no hits outside git history, run
   `just build staging` and `just ci`, and check that the built staging site
   links to `https://kixel.wtf` and configures the `kixel.wtf` relay/API URLs.
+  After staging deploys, verify anonymous publishing (`POST /try/token`) and
+  opening the tokenless share link in a separate browser session
+  (`POST /try/watch`) both succeed against `api.kixel.wtf` and `cdn.kixel.wtf`.
 
 ## Waiting
 
 - kixel.wtf: `https://kixel.wtf`, `https://cdn.kixel.wtf`, and
-  `https://api.kixel.wtf` are live and serving staging traffic; check with
-  `curl -fsSI https://kixel.wtf` and confirming staging `/try` and relay
-  endpoints answer on `kixel.wtf` before switching.
+  `https://api.kixel.wtf` (both `POST /try/token` and `POST /try/watch`) are
+  live and serving staging traffic; check with `curl -fsSI https://kixel.wtf`
+  and confirming both `/try` routes and the relay respond on `kixel.wtf` before
+  switching.
 
 ## Closes
 

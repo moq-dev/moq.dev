@@ -33,7 +33,8 @@ Leave `src/pages/blog/*.mdx` untouched as historical posts.
 
 Verify with `just ci`, check `rg "cdn\.moq\.pro"` confirms only historical blog
 posts remain, and verify live `/watch?project=demo&name=bbb.hang` connects to
-`cdn.moq.dev` in `just dev`.
+`cdn.moq.dev` with `bun astro dev --mode live` (or `just prod`, since plain
+`just dev` loads `.env.development` and points at `http://localhost:4443`).
 
 ## Related
 

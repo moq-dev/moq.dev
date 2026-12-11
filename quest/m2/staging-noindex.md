@@ -2,8 +2,9 @@
 
 ## Goal
 
-Every page on `moq.dev` declares `<link rel="canonical" href="https://moq.dev/...">`,
-and staging builds (`new.moq.dev`, plus `new.moq.pub` and `new.moq.watch`) send
+Every live non-404 page on `moq.dev` declares
+`<link rel="canonical" href="https://moq.dev/...">`, and staging builds
+(`new.moq.dev`, plus `new.moq.pub` and `new.moq.watch`) send
 `X-Robots-Tag: noindex` on both static asset responses and Worker responses so
 search engines stop indexing staging as a duplicate of production.
 
@@ -19,10 +20,13 @@ Googlebot made 341 requests to `new.moq.dev` in one week (versus 1,456 to
 
 Steps:
 
-- In `src/layouts/global.astro`, add `<link rel="canonical" href={pageUrl} />`
-  in `<head>` (uses `Astro.site`, so both staging and live point at
-  `https://moq.dev/...`). Add a unit/build assertion confirming canonical tags
-  appear on built pages.
+- In `src/layouts/global.astro`, emit `<link rel="canonical" href={pageUrl} />`
+  in `<head>` for non-404 pages (`src/pages/404.mdx` is served for missing
+  paths and excluded from the sitemap in `src/lib/pages.ts`) on live builds
+  only (omitting canonical on staging builds avoids mixing `rel="canonical"`
+  with `X-Robots-Tag: noindex`, which Google advises against). Assert in a
+  post-build check that every live built page except `404.html` carries its
+  canonical tag.
 - On `moq.dev` staging builds (`--mode staging`, used by `just build staging`
   and `.github/workflows/deploy.yml`), emit `X-Robots-Tag: noindex` for static
   assets by appending a `/*` rule to `dist/_headers` during staging builds only
@@ -38,9 +42,10 @@ Steps:
 - Apply the same staging `X-Robots-Tag: noindex` behavior to `new.moq.pub` and
   `new.moq.watch` (`sites/lib/worker.ts` and their staging Vite builds).
 - Add unit tests in `worker/index.test.ts` (and `sites/` worker tests) verifying
-  `X-Robots-Tag: noindex` is set on staging and absent on live, plus a build
-  check verifying `dist/_headers` has `noindex` for `--mode staging` and does
-  not for `--mode live`.
+  `X-Robots-Tag: noindex` is set on staging and absent on live, plus unit tests
+  on the `_headers` helper verifying `noindex` is emitted for `staging` and
+  omitted for `live` (so `just ci` keeps one full live build instead of
+  doubling build time on every PR).
 - Verify with `just ci`, and after staging deploys confirm with `curl -sI` on
   `https://new.moq.dev/`, `https://new.moq.dev/sitemap.xml`, and
   `https://moq.dev/`.

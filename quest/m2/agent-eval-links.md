@@ -44,9 +44,9 @@ Steps:
 
 - moq-dev/moq: the factual WebRTC / LL-HLS comparison page
   ([use-case-compare.md](https://github.com/moq-dev/moq/blob/main/quest/0.22.x/use-case-compare.md))
-  lands and publishes on `doc.moq.dev`; check once that quest file is deleted on
-  `moq-dev/moq`'s `main` and the published URL under
-  `https://doc.moq.dev/concept/use-case/` returns 200.
+  lands and publishes on `doc.moq.dev`; check once its PR merges on
+  `moq-dev/moq`'s `main` and the new comparison page URL (not just the existing
+  `/concept/use-case/` index) is live and returns HTTP 200 on `doc.moq.dev`.
 
 ## Required
 
