@@ -11,6 +11,7 @@ import SpeechToText from "@/components/voice/stt";
 import TextToSpeech from "@/components/voice/tts";
 import Interrupt from "@/components/voice/interrupt";
 import Budget from "@/components/voice/budget";
+import VoiceDemo from "@/components/voice-demo.astro";
 import Author from "@/components/author.astro";
 import Meme from "@/components/meme.astro";
 
@@ -279,6 +280,19 @@ A voice agent should **instead** ask the **transport** to retransmit a prompt.
 
 [Pipecat now supports MoQ](https://github.com/pipecat-ai/pipecat/pull/4629)!
 A huge thank you to [Vanessa](https://github.com/vipyne) and [Claude Code](https://claude.com/claude-code) for putting in the work and putting up with my constant "improvements".
+
+Here's a crude demo with my credit card deets attached. 
+please don't milk me dry.
+
+<VoiceDemo />
+
+Note that I've only spent like a day of ~work~ prompting on this.
+It took me significantly longer to write this damn blog post.
+Don't judge too harshly pls.
+
+And yes, it sometimes says "can you repeat that?" which is **hilariously ironic**.
+The first/last hop is MoQ, but I don't control the rest of the pipeline.
+If Deepgram, OpenAI, or Cartesia drop ur packets then there's nothing I can do about it.
 
 ## Interruptions
 We're not done yet.
