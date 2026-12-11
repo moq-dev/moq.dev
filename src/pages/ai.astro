@@ -10,7 +10,6 @@ import UseCasePage from "@/components/use-case-page.astro";
 	scribble="Voice and video AI"
 	pitch="Your voice AI shouldn't keep asking 'can you repeat that?' Stream audio reliably within your latency budget, burst TTS faster than real time, and interrupt cleanly."
 	docsHref="https://doc.moq.dev/concept/use-case/ai"
-	demo={{ label: "Try Voice AI", href: "/voice" }}
 	art="/blog/webrtc-is-still-the-problem/context.svg"
 	artAlt="Voice AI context over MoQ"
 	points={[
@@ -66,8 +65,6 @@ import UseCasePage from "@/components/use-case-page.astro";
 			alt: "Instant barge-in",
 			body: "When the user interrupts a monologue, swapping to a new audio track tells the player to drop the queued reply without bespoke signaling.",
 			caption: "Works on any generic MoQ player.",
-			href: "/voice",
-			linkText: "Try the Voice AI demo →",
 		},
 		{
 			title: "Shrink the lossy first and last mile",
@@ -81,6 +78,5 @@ import UseCasePage from "@/components/use-case-page.astro";
 	reading={[
 		{ title: "OpenAI still has a WebRTC Problem", href: "/blog/webrtc-is-still-the-problem" },
 		{ title: "OpenAI has a WebRTC Problem", href: "/blog/webrtc-is-the-problem" },
-		{ title: "Voice AI demo", href: "/voice" },
 	]}
 />
