@@ -12,7 +12,7 @@ const DIST = "dist";
 /** The built HTML for a route, failing when the build lacks it. */
 function page(route: string): Response {
 	const path = join(DIST, route, "index.html");
-	if (!existsSync(path)) throw new Error(`no ${path}: run \`astro build --mode staging\` first`);
+	if (!existsSync(path)) throw new Error(`no ${path}: run \`bun astro build --mode live\` first`);
 	return new Response(Bun.file(path));
 }
 
