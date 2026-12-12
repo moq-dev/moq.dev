@@ -80,5 +80,5 @@ Recommendations:
   (`huh?`) to enlightened (`oh!`), and allow clicking it to cycle poses.
 - Unit-test pure routing/failover path selection, timestamp-to-group resolution,
   and multi-subscriber `max_age` expiration math with `bun test`.
-- Check `src/lib/landing.test.ts` (and update if it asserts the exact homepage
+- Check `scripts/check-pages.ts` (and update if it asserts the exact homepage
   hero buttons or nav links) and verify on desktop and mobile in `just dev`.
