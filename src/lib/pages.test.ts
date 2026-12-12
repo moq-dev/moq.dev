@@ -4,7 +4,7 @@ import { Glob } from "bun";
 import { createServer } from "vite";
 import { jsonLd, type Post } from "./schema";
 
-test("sitemap.xml and llms.txt list every page file once, and no 404", async () => {
+test("sitemap.xml lists every page file once, llms.txt its Markdown, and no 404", async () => {
 	const vite = await createServer({
 		server: { middlewareMode: true, watch: null },
 		appType: "custom",
@@ -39,7 +39,10 @@ test("sitemap.xml and llms.txt list every page file once, and no 404", async () 
 		}
 
 		const links = [...llms.matchAll(/^- \[.+\]\((https:\/\/moq\.dev\/\S*)\)/gm)].map((match) => match[1]).sort();
-		expect(links).toEqual(expected);
+		const markdown = expected.map((url) =>
+			url === "https://moq.dev/" ? "https://moq.dev/index.md" : url.replace(/\/$/, ".md"),
+		);
+		expect(links).toEqual(markdown.sort());
 		expect(llms).toContain("- [doc.moq.dev](https://doc.moq.dev/llms.txt)");
 	} finally {
 		await vite.close();

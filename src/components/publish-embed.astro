@@ -1,5 +1,6 @@
 ---
 import PublishEmbed from "@/components/publish-embed.tsx";
+// Rendered at build time too, so the page's Markdown version carries the snippet.
 ---
 
-<PublishEmbed client:only="solid-js" />
+<PublishEmbed client:load />
