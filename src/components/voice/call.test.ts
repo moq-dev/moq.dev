@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { align, CallLog } from "./call";
+import { align, CallLog, Timeline } from "./call";
 
 // Millisecond ticks, so media times read as written.
 const arrival = (capture: number, arrive: number) => ({
@@ -369,5 +369,50 @@ describe("align", () => {
 		log.agent(word("user", "hello", 0, 80));
 
 		expect(log.userWords).toHaveLength(1);
+	});
+});
+
+describe("timeline", () => {
+	const applied = (timeline: Timeline, records: [number, ReturnType<typeof arrival>][]) =>
+		records.filter(([index, record]) => timeline.accept(index, record)).map(([index]) => index);
+
+	test("a restated window applies each record once", () => {
+		const timeline = new Timeline();
+		expect(
+			applied(timeline, [
+				[0, arrival(0, 10)],
+				[1, arrival(20, 30)],
+			]),
+		).toEqual([0, 1]);
+		expect(
+			applied(timeline, [
+				[0, arrival(0, 10)],
+				[1, arrival(20, 30)],
+				[2, arrival(40, 50)],
+			]),
+		).toEqual([2]);
+	});
+
+	test("a restarted producer counting from 0 is applied, not skipped", () => {
+		const timeline = new Timeline();
+		applied(timeline, [
+			[0, arrival(0, 10)],
+			[1, arrival(20, 30)],
+			[2, arrival(40, 50)],
+		]);
+		// The new producer's records, then its window restated after a reconnect.
+		expect(
+			applied(timeline, [
+				[0, arrival(60, 70)],
+				[1, arrival(80, 90)],
+			]),
+		).toEqual([0, 1]);
+		expect(
+			applied(timeline, [
+				[0, arrival(60, 70)],
+				[1, arrival(80, 90)],
+				[2, arrival(100, 110)],
+			]),
+		).toEqual([2]);
 	});
 });

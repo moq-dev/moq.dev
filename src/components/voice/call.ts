@@ -108,6 +108,29 @@ function slots(word: Word): number[] {
 	return Array.from({ length: count }, (_, i) => word.start + (i + 0.5) * FRAME_MS);
 }
 
+/**
+ * Applies each `voice.json` record once across the window restating itself on every resubscribe.
+ *
+ * The worker restarting a call's pipeline under the same call id starts a new producer counting
+ * from 0, so an index alone can't tell a restated record from a new one: a repeated index with a
+ * different record means a new producer, and everything from that index on is forgotten.
+ */
+export class Timeline {
+	#applied = new Map<number, string>();
+
+	/** Whether the record at `index` is new and should be applied. */
+	accept(index: number, record: AgentRecord): boolean {
+		const key = JSON.stringify(record);
+		const prior = this.#applied.get(index);
+		if (prior === key) return false;
+		if (prior !== undefined) {
+			for (const i of this.#applied.keys()) if (i >= index) this.#applied.delete(i);
+		}
+		this.#applied.set(index, key);
+		return true;
+	}
+}
+
 export class CallLog {
 	mic: MicFrame[] = [];
 	reply: ReplyFrame[] = [];

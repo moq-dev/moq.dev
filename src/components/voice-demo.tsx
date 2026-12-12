@@ -13,7 +13,7 @@ import "@moq/watch/element";
 import type MoqWatch from "@moq/watch/element";
 import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import * as Voice from "../lib/voice";
-import { type AgentRecord, CallLog } from "./voice/call";
+import { type AgentRecord, CallLog, Timeline } from "./voice/call";
 import Cat from "./voice/cat";
 import Transcript, { type Turn } from "./voice/transcript";
 
@@ -515,8 +515,8 @@ export default function VoiceDemo() {
 
 	const bindWatch = (effects: Signals.Effect, el: MoqWatch, current: Call) => {
 		const seen = { epoch: undefined as string | undefined, seq: -1 };
-		// The newest timeline record applied to the log, kept across reconnects of this call's player.
-		let applied = -1;
+		// Kept across reconnects of this call's player, which restate the window.
+		const timeline = new Timeline();
 		const segments = new Set<unknown>();
 		effects.run((effect) => {
 			const root = effect.get(el.audio.out.root);
@@ -560,14 +560,12 @@ export default function VoiceDemo() {
 			}
 			onPickup(current);
 
-			const timeline = active.track(TIMELINE_TRACK).subscribe();
-			effect.cleanup(() => timeline.close());
-			const records = new Json.Window.Consumer<AgentRecord>({ track: timeline });
+			const timelineTrack = active.track(TIMELINE_TRACK).subscribe();
+			effect.cleanup(() => timelineTrack.close());
+			const records = new Json.Window.Consumer<AgentRecord>({ track: timelineTrack });
 			effect.spawn(async () => {
 				for await (const { value } of records) {
-					// A resubscribe after a reconnect restates the window; apply each record once.
-					if (!("push" in value) || value.push.index <= applied) continue;
-					applied = value.push.index;
+					if (!("push" in value) || !timeline.accept(value.push.index, value.push.value)) continue;
 					current.log.agent(value.push.value);
 				}
 			});
