@@ -9,6 +9,14 @@
 
 	"main": "worker/index.ts",
 
+	// The /voice demo's moq.pro project, the root of every call token (worker/voice.ts). Locally it
+	// names a project on a dev relay; each environment sets its own, or leaves /voice unconfigured.
+	"vars": { "VOICE_PROJECT": "voice" },
+
+	// POST /voice/token mints per address: two a minute leaves room to retry a failed call.
+	// Bindings aren't inherited, so each environment repeats it with its own counters.
+	"ratelimits": [{ "name": "VOICE_RATE_LIMIT", "namespace_id": "1000", "simple": { "limit": 2, "period": 60 } }],
+
 	"assets": {
 		"directory": "./dist",
 		"not_found_handling": "none",
@@ -80,6 +88,7 @@
 	"env": {
 		"staging": {
 			"name": "moq-dev-staging",
+			"ratelimits": [{ "name": "VOICE_RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 2, "period": 60 } }],
 			"route": {
 				"pattern": "new.moq.dev",
 				"custom_domain": true
@@ -87,6 +96,7 @@
 		},
 		"live": {
 			"name": "moq-dev",
+			"ratelimits": [{ "name": "VOICE_RATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 2, "period": 60 } }],
 			"route": {
 				"pattern": "moq.dev",
 				"custom_domain": true

@@ -1,7 +1,9 @@
-// Talk to the self-hosted Pipecat voice agent over MoQ (moq-dev/moq demo/voice).
-// <moq-publish> sends the mic at `viewer/voice/<id>.hang`, <moq-watch> plays the reply
-// from `voice/<id>.hang`, a hidden <moq-watch> follows `voice/status` for live capacity,
-// and RTVI rides a `transcript.json.z` side track in each direction.
+// Talk to the self-hosted Pipecat voice agent over MoQ (moq-dev/moq demo/voice), on the voice demo's
+// own moq.pro project. A call passes Turnstile and gets a token from POST /voice/token
+// (worker/voice.ts) that reaches only its own broadcasts (src/lib/voice.ts): <moq-publish> sends
+// the mic to the caller broadcast, <moq-watch> plays the agent's reply, and RTVI rides a
+// `transcript.json.z` side track in each direction. A hidden <moq-watch> follows the public status
+// broadcast for live capacity.
 import * as Json from "@moq/json";
 import { Clock, Net, assets as publishAssets, Signals } from "@moq/publish";
 import "@moq/publish/element";
@@ -9,7 +11,8 @@ import type MoqPublish from "@moq/publish/element";
 import { assets as watchAssets } from "@moq/watch";
 import "@moq/watch/element";
 import type MoqWatch from "@moq/watch/element";
-import { createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
+import * as Voice from "../lib/voice";
 import { type AgentRecord, CallLog } from "./voice/call";
 import Cat from "./voice/cat";
 import Transcript, { type Turn } from "./voice/transcript";
@@ -17,6 +20,27 @@ import Transcript, { type Turn } from "./voice/transcript";
 // Load the worklets the build emits to /assets/ rather than blob: URLs.
 publishAssets("/assets/");
 watchAssets("/assets/");
+
+type Turnstile = {
+	render: (
+		container: HTMLElement,
+		options: {
+			sitekey: string;
+			theme: "dark";
+			size: "flexible";
+			callback: (token: string) => void;
+			"error-callback": () => void;
+			"expired-callback": () => void;
+		},
+	) => string;
+	remove: (widgetId: string) => void;
+};
+
+declare global {
+	interface Window {
+		turnstile?: Turnstile;
+	}
+}
 
 // An RTVI message as it travels on a transcript track. A reconnect on either side replays the
 // whole log, so each side numbers its records (`seq`, per publisher `epoch`) and the reader drops
@@ -30,7 +54,7 @@ type Message = {
 	epoch?: string;
 };
 
-// Snapshot published on `voice/status` (moq-dev/moq demo/voice).
+// Snapshot published on the status broadcast (moq-dev/moq demo/voice).
 type AgentStatus = {
 	active: number;
 	max: number;
@@ -39,8 +63,12 @@ type AgentStatus = {
 	max_duration_secs: number;
 };
 
-const RELAY_URL = new URL("/demo", import.meta.env.PUBLIC_RELAY_URL);
-const STATUS_BROADCAST = Net.Path.from("voice/status");
+// Unset where the demo isn't set up, which the page says instead of offering a call.
+const PROJECT = import.meta.env.PUBLIC_VOICE_PROJECT;
+const UNCONFIGURED = "The voice demo isn't set up on this site.";
+const SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
+const RELAY_URL = PROJECT ? new URL(`/${PROJECT}`, import.meta.env.PUBLIC_RELAY_URL) : undefined;
+const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
 // The agent subscribes to this fixed-name track on our broadcast and publishes its own beside
 // its audio. Neither is in the catalog.
@@ -50,7 +78,7 @@ const TIMELINE_TRACK = "voice.json";
 const RTVI_VERSION = "2.1.0";
 
 const DEFAULT_MAX_DURATION_SECS = 300;
-// How long to wait for the worker to announce `voice/<id>.hang` after we start publishing.
+// How long to wait for the worker to announce our reply broadcast after we start publishing.
 const PICKUP_TIMEOUT_MS = 20_000;
 // A hangup this close to the limit is the limit: the agent stops at its own start time, which
 // lands slightly before our pickup.
@@ -58,15 +86,6 @@ const LIMIT_SLACK_SECS = 15;
 // How long a live call waits for the agent's broadcast to come back before calling it dropped:
 // long enough to ride out a relay reconnect, short of leaving a dead call looking live.
 const RECONNECT_GRACE_MS = 5_000;
-
-const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
-
-function randomSessionId(): string {
-	const bytes = crypto.getRandomValues(new Uint8Array(16));
-	let out = "";
-	for (const byte of bytes) out += ID_ALPHABET[byte % ID_ALPHABET.length];
-	return out;
-}
 
 function parseAgentStatus(raw: unknown): AgentStatus | undefined {
 	if (!raw || typeof raw !== "object") return undefined;
@@ -89,7 +108,28 @@ function parseAgentStatus(raw: unknown): AgentStatus | undefined {
 	};
 }
 
+// What POST /voice/token answered, checked before its token goes anywhere.
+function parseTicket(raw: unknown): Voice.Ticket {
+	const ticket = raw as Partial<Voice.Ticket> | undefined;
+	if (
+		!ticket ||
+		!PROJECT ||
+		ticket.project !== PROJECT ||
+		typeof ticket.id !== "string" ||
+		!Voice.SESSION_ID.test(ticket.id) ||
+		typeof ticket.token !== "string" ||
+		!ticket.token ||
+		typeof ticket.expiresAt !== "number" ||
+		ticket.expiresAt <= Date.now() / 1000
+	)
+		throw new Error("Invalid voice ticket.");
+	return ticket as Voice.Ticket;
+}
+
 type Outcome =
+	| "unavailable"
+	| "challenge"
+	| "rate_limited"
 	| "offline"
 	| "busy"
 	| "daily_budget"
@@ -101,6 +141,9 @@ type Outcome =
 	| "time_up";
 
 const OUTCOMES: Record<Outcome, string> = {
+	unavailable: "The demo is broken on our end. Try again in a bit.",
+	challenge: "The bot check didn't pass. Try again.",
+	rate_limited: "Too many calls from your network. Try again in a minute.",
 	offline: "The self-hosted voice agent is offline right now.",
 	busy: "Every line is busy. Try again in a few minutes.",
 	daily_budget: "We're out of AI minutes for today. Come back tomorrow (UTC).",
@@ -112,23 +155,54 @@ const OUTCOMES: Record<Outcome, string> = {
 	time_up: "Time is up. That's the demo.",
 };
 
-type Phase = "idle" | "checking" | "connecting" | "live";
-
-// Everything one call holds, so teardown is one place.
+// Everything one dialed call holds beyond its lifecycle state.
 type Call = {
-	gen: number;
-	id: string;
-	requestBroadcast: string;
-	responseBroadcast: string;
+	url: URL;
+	ticket: Voice.Ticket;
 	maxDurationSecs: number;
-	timers: ReturnType<typeof setTimeout>[];
-	ticker?: ReturnType<typeof setInterval>;
-	liveAt?: number;
 	epoch: string;
 	messages: Message[];
 	producer?: Json.Stream.Producer<Message>;
 	log: CallLog;
 };
+
+// The call lifecycle. Every async step checks that the state it started from is still current, so
+// one that resumes after Stop backs out, and each state's timers live in an effect that clears them
+// when the state changes.
+type State =
+	| { kind: "idle"; outcome?: Outcome }
+	| { kind: "checking" }
+	| { kind: "challenge" }
+	| { kind: "minting" }
+	| { kind: "dialing"; call: Call }
+	| { kind: "live"; call: Call; liveAt: number };
+
+let turnstilePromise: Promise<Turnstile> | undefined;
+
+function loadTurnstile(): Promise<Turnstile> {
+	if (window.turnstile) return Promise.resolve(window.turnstile);
+	turnstilePromise ??= new Promise((resolve, reject) => {
+		const script = document.createElement("script");
+		script.src = TURNSTILE_SCRIPT;
+		script.async = true;
+		script.addEventListener(
+			"load",
+			() => (window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile has no browser API."))),
+			{ once: true },
+		);
+		script.addEventListener(
+			"error",
+			() => {
+				turnstilePromise = undefined;
+				script.remove();
+				reject(new Error("Turnstile failed to load."));
+			},
+			{ once: true },
+		);
+		document.head.append(script);
+	});
+	return turnstilePromise;
+}
 
 // Opus falls back to a WASM polyfill and the relay to WebSocket, so the hard requirements are a
 // secure context, capture, and an audio worklet.
@@ -141,6 +215,7 @@ function supported(): boolean {
 	);
 }
 
+// Ask before the bot check, so a refused prompt costs no token from the caller's rate limit.
 async function probeMicrophone(): Promise<Outcome | undefined> {
 	try {
 		const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -152,28 +227,41 @@ async function probeMicrophone(): Promise<Outcome | undefined> {
 	}
 }
 
+function refusal(body: unknown): Outcome {
+	const error = (body as { error?: unknown } | undefined)?.error;
+	return error === "challenge" || error === "rate_limited" ? error : "unavailable";
+}
+
+// Why the agent can't take a call right now, if it can't.
+function unavailable(state: AgentStatus | undefined): Outcome | undefined {
+	if (!state) return "offline";
+	if (state.budget_exhausted) return "daily_budget";
+	if (state.busy) return "busy";
+	return undefined;
+}
+
 function clock(secs: number): string {
 	return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
 }
 
 export default function VoiceDemo() {
-	const [phase, setPhase] = createSignal<Phase>("idle");
-	const [outcome, setOutcome] = createSignal<Outcome>();
+	const [state, setState] = createSignal<State>({ kind: "idle" });
 	const [agentStatus, setAgentStatus] = createSignal<AgentStatus>();
 	const [relayConnected, setRelayConnected] = createSignal(false);
-	// Mounts the publisher and player for an active call.
-	const [mounted, setMounted] = createSignal<Call>();
-	const [remaining, setRemaining] = createSignal<number>();
 	const [transcript, setTranscript] = createSignal<Turn[]>([]);
 	// The agent's decoded audio, before volume, for the cat to lip-sync to.
 	const [voice, setVoice] = createSignal<AudioNode>();
 	// The last call's measurements, kept after it ends so the reader can look them over.
 	const [log, setLog] = createSignal<CallLog>();
+	// Ticks once a second during a live call, for the countdown.
+	const [now, setNow] = createSignal(0);
+	let turnstileContainer!: HTMLDivElement;
 
-	// Bumped by every start and teardown, so an await that resumes after Stop sees it is stale
-	// and backs out instead of resurrecting the call.
-	let generation = 0;
-	let current: Call | undefined;
+	// The dialed call, the same object from dialing through live, so its elements mount once.
+	const call = createMemo(() => {
+		const s = state();
+		return s.kind === "dialing" || s.kind === "live" ? s.call : undefined;
+	});
 
 	const send = (call: Call, message: Message) => {
 		const record = { ...message, seq: call.messages.length, epoch: call.epoch };
@@ -181,108 +269,144 @@ export default function VoiceDemo() {
 		call.producer?.append({ value: record });
 	};
 
-	// Tear the call down and show why. `undefined` is the reader's own Stop.
-	const finish = (gen: number, why: Outcome | undefined) => {
-		if (gen !== generation) return;
-		generation += 1;
-		const call = current;
-		current = undefined;
-		if (call) {
-			for (const timer of call.timers) clearTimeout(timer);
-			clearInterval(call.ticker);
-			// The agent hangs up at once on this, instead of waiting for us to redial. Unmounting
-			// right after is safe: the cleanly finished track still goes out, since closing the
-			// connection drains it rather than cutting it off.
-			send(call, { label: "moq-transport", type: "session-ending" });
-			setMounted(undefined);
-		}
-		setRemaining(undefined);
-		setOutcome(why);
-		setPhase("idle");
+	// End whatever is in progress and show why. `undefined` is the reader's own Stop.
+	const finish = (why: Outcome | undefined) => {
+		const ending = call();
+		// The agent hangs up at once on this, instead of waiting for us to redial. Unmounting right
+		// after is safe: the cleanly finished track still goes out, since closing the connection
+		// drains it rather than cutting it off.
+		if (ending) send(ending, { label: "moq-transport", type: "session-ending" });
+		setState({ kind: "idle", outcome: why });
 	};
 
-	const stop = () => finish(generation, undefined);
+	const stop = () => {
+		if (state().kind !== "idle") finish(undefined);
+	};
 	onCleanup(stop);
 
 	const start = async () => {
-		if (phase() !== "idle") return;
-		const gen = ++generation;
-		setOutcome(undefined);
+		if (state().kind !== "idle") return;
 		setTranscript([]);
-		setPhase("checking");
+		const busy = unavailable(agentStatus());
+		if (busy) return finish(busy);
+		if (!supported()) return finish("unsupported");
 
-		const state = agentStatus();
-		if (!state) return finish(gen, "offline");
-		if (state.budget_exhausted) return finish(gen, "daily_budget");
-		if (state.busy) return finish(gen, "busy");
-
-		if (!supported()) return finish(gen, "unsupported");
+		const checking: State = { kind: "checking" };
+		setState(checking);
 		const mic = await probeMicrophone();
-		if (gen !== generation) return;
-		if (mic) return finish(gen, mic);
+		if (state() !== checking) return;
+		if (mic) return finish(mic);
+		setState({ kind: "challenge" });
+	};
+
+	// The bot check, shown while it runs and removed with the state.
+	createEffect(() => {
+		const challenge = state();
+		if (challenge.kind !== "challenge" || !SITE_KEY) return;
+		let widget: { api: Turnstile; id: string } | undefined;
+		onCleanup(() => widget?.api.remove(widget.id));
+		loadTurnstile().then(
+			(api) => {
+				if (state() !== challenge) return;
+				const id = api.render(turnstileContainer, {
+					sitekey: SITE_KEY,
+					theme: "dark",
+					size: "flexible",
+					callback: (token) => {
+						if (state() === challenge) void dial(token);
+					},
+					"error-callback": () => state() === challenge && finish("challenge"),
+					"expired-callback": () => state() === challenge && finish("challenge"),
+				});
+				widget = { api, id };
+			},
+			() => state() === challenge && finish("challenge"),
+		);
+	});
+
+	const dial = async (challenge: string) => {
+		const minting: State = { kind: "minting" };
+		setState(minting);
+		let ticket: Voice.Ticket;
+		try {
+			const res = await fetch("/voice/token", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ challenge }),
+			});
+			if (state() !== minting) return;
+			if (!res.ok) return finish(refusal(await res.json().catch(() => undefined)));
+			ticket = parseTicket(await res.json());
+		} catch (err) {
+			console.error("voice: no ticket", err);
+			if (state() === minting) finish("unavailable");
+			return;
+		}
+		if (state() !== minting || !RELAY_URL) return;
 
 		const latest = agentStatus();
-		if (!latest) return finish(gen, "offline");
-		if (latest.budget_exhausted) return finish(gen, "daily_budget");
-		if (latest.busy) return finish(gen, "busy");
+		const busy = unavailable(latest);
+		if (busy) return finish(busy);
 
-		const id = randomSessionId();
+		const url = new URL(RELAY_URL);
+		url.searchParams.set("jwt", ticket.token);
 		const epoch = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join(
 			"",
 		);
-		const call: Call = {
-			gen,
-			id,
-			requestBroadcast: `viewer/voice/${id}.hang`,
-			responseBroadcast: `voice/${id}.hang`,
-			maxDurationSecs: latest.max_duration_secs || DEFAULT_MAX_DURATION_SECS,
-			timers: [],
+		const next: Call = {
+			url,
+			ticket,
+			maxDurationSecs: latest?.max_duration_secs || DEFAULT_MAX_DURATION_SECS,
 			epoch,
 			messages: [],
 			log: new CallLog(),
 		};
-		setLog(call.log);
-		current = call;
+		setLog(next.log);
 		// Queued until the publisher's broadcast exists, so the agent reads it first.
-		send(call, {
+		send(next, {
 			label: "rtvi-ai",
 			type: "client-ready",
 			id: crypto.randomUUID(),
 			data: { version: RTVI_VERSION, about: { library: "moq.dev" } },
 		});
+		setState({ kind: "dialing", call: next });
+	};
 
-		setPhase("connecting");
-		setMounted(call);
-		call.timers.push(
-			setTimeout(() => {
-				const st = agentStatus();
-				if (!st) return finish(gen, "offline");
-				if (st.budget_exhausted) return finish(gen, "daily_budget");
-				if (st.busy) return finish(gen, "busy");
-				finish(gen, "no_pickup");
-			}, PICKUP_TIMEOUT_MS),
-		);
+	// Each call state's clocks: the pickup deadline while dialing, the time limit and countdown once live.
+	createEffect(() => {
+		const s = state();
+		if (s.kind === "dialing") {
+			const timer = setTimeout(() => finish(unavailable(agentStatus()) ?? "no_pickup"), PICKUP_TIMEOUT_MS);
+			onCleanup(() => clearTimeout(timer));
+		} else if (s.kind === "live") {
+			const limit = setTimeout(() => finish("time_up"), s.call.maxDurationSecs * 1000);
+			setNow(performance.now());
+			const ticker = setInterval(() => setNow(performance.now()), 1000);
+			onCleanup(() => {
+				clearTimeout(limit);
+				clearInterval(ticker);
+			});
+		}
+	});
+
+	const remaining = () => {
+		const s = state();
+		if (s.kind !== "live") return undefined;
+		return Math.max(0, Math.ceil(s.call.maxDurationSecs - (Math.max(now(), s.liveAt) - s.liveAt) / 1000));
 	};
 
 	// The agent's broadcast appearing is the pickup we can hear.
-	const onPickup = (call: Call) => {
-		if (call.gen !== generation || call.liveAt !== undefined) return;
-		const max = call.maxDurationSecs;
-		for (const timer of call.timers) clearTimeout(timer);
-		call.timers = [setTimeout(() => finish(call.gen, "time_up"), max * 1000)];
-		const liveAt = performance.now();
-		call.liveAt = liveAt;
-		setRemaining(max);
-		call.ticker = setInterval(() => {
-			setRemaining(Math.max(0, Math.ceil(max - (performance.now() - liveAt) / 1000)));
-		}, 1000);
-		setPhase("live");
+	const onPickup = (dialed: Call) => {
+		const s = state();
+		if (s.kind === "dialing" && s.call === dialed) setState({ kind: "live", call: dialed, liveAt: performance.now() });
 	};
 
-	const hangup = (call: Call) => {
-		if (call.liveAt === undefined) return finish(call.gen, "dropped");
-		const elapsed = (performance.now() - call.liveAt) / 1000;
-		finish(call.gen, elapsed >= call.maxDurationSecs - LIMIT_SLACK_SECS ? "time_up" : "dropped");
+	const hangup = (ended: Call) => {
+		const s = state();
+		if (call() !== ended) return;
+		if (s.kind !== "live") return finish("dropped");
+		const elapsed = (performance.now() - s.liveAt) / 1000;
+		finish(elapsed >= ended.maxDurationSecs - LIMIT_SLACK_SECS ? "time_up" : "dropped");
 	};
 
 	// Your interim transcripts replace each other until the final one lands; consecutive text
@@ -296,10 +420,10 @@ export default function VoiceDemo() {
 		});
 	};
 
-	const onMessage = (call: Call, el: MoqWatch, segments: Set<unknown>, { label, type, data }: Message) => {
-		if (call.gen !== generation) return;
+	const onMessage = (current: Call, el: MoqWatch, segments: Set<unknown>, { label, type, data }: Message) => {
+		if (call() !== current) return;
 		if (label === "moq-transport") {
-			if (type === "session-ending") hangup(call);
+			if (type === "session-ending") hangup(current);
 			return;
 		}
 		const text = data?.text;
@@ -320,12 +444,12 @@ export default function VoiceDemo() {
 				break;
 			case "error":
 				// A provider fell over mid-call.
-				if (data?.fatal === true) finish(call.gen, "dropped");
+				if (data?.fatal === true) finish("dropped");
 				break;
 		}
 	};
 
-	// Watch `voice/status` over MoQ to show live worker availability without polling.
+	// Watch the status broadcast over MoQ to show live worker availability without polling.
 	const statusEffects = new Signals.Effect();
 	onCleanup(() => statusEffects.close());
 
@@ -362,23 +486,23 @@ export default function VoiceDemo() {
 	};
 
 	// Our side of RTVI. The broadcast is rebuilt on every reconnect, so each one replays the log.
-	const bindPublish = (effects: Signals.Effect, el: MoqPublish, call: Call) => {
+	const bindPublish = (effects: Signals.Effect, el: MoqPublish, current: Call) => {
 		effects.run((effect) => {
 			const broadcast = effect.get(el.broadcast.net);
 			if (!broadcast) return;
 			const producer = new Json.Stream.Producer<Message>({
 				track: broadcast.createTrack(RTVI_TRACK, { compress: true }),
 			});
-			for (const record of call.messages) producer.append({ value: record });
-			call.producer = producer;
+			for (const record of current.messages) producer.append({ value: record });
+			current.producer = producer;
 			effect.cleanup(() => {
-				if (call.producer === producer) call.producer = undefined;
+				if (current.producer === producer) current.producer = undefined;
 				producer.finish();
 			});
 		});
 	};
 
-	const bindWatch = (effects: Signals.Effect, el: MoqWatch, call: Call) => {
+	const bindWatch = (effects: Signals.Effect, el: MoqWatch, current: Call) => {
 		const seen = { epoch: undefined as string | undefined, seq: -1 };
 		const segments = new Set<unknown>();
 		effects.run((effect) => {
@@ -388,16 +512,16 @@ export default function VoiceDemo() {
 			effect.cleanup(() => setVoice((v) => (v === root ? undefined : v)));
 		});
 		effects.run((effect) => {
-			call.log.playhead(effect.get(el.audio.out.timestamp));
+			current.log.playhead(effect.get(el.audio.out.timestamp));
 		});
 		// The decoder reports a frame only once playback nears it, so a reply streamed ahead shows up
 		// here first: the frames are already in the buffer.
 		effects.run((effect) => {
-			call.log.buffer(effect.get(el.audio.out.buffered));
+			current.log.buffer(effect.get(el.audio.out.buffered));
 		});
 		// The ring stalls before the first reply, when one runs dry, and on a barge-in's reset.
 		effects.run((effect) => {
-			call.log.replying(!effect.get(el.audio.out.stalled), performance.now());
+			current.log.replying(!effect.get(el.audio.out.stalled), performance.now());
 		});
 		effects.spawn(async () => {
 			const arrivals = el.audio.arrivals();
@@ -405,8 +529,8 @@ export default function VoiceDemo() {
 			for (;;) {
 				const next = await arrivals.next();
 				if (!next) return;
-				if (next.kind === "frame") call.log.received(next.timestamp, next.arrival, next.late);
-				else call.log.gap(next.timestamp, next.duration, performance.now());
+				if (next.kind === "frame") current.log.received(next.timestamp, next.arrival, next.late);
+				else current.log.gap(next.timestamp, next.duration, performance.now());
 			}
 		});
 		effects.run((effect) => {
@@ -414,20 +538,21 @@ export default function VoiceDemo() {
 			if (!active) {
 				// The agent's broadcast went away mid-call, such as a crashed worker that never said
 				// `session-ending`. Coming back reruns this effect, which cancels the hangup.
-				if (call.liveAt !== undefined) {
-					const timer = setTimeout(() => hangup(call), RECONNECT_GRACE_MS);
+				const s = state();
+				if (s.kind === "live" && s.call === current) {
+					const timer = setTimeout(() => hangup(current), RECONNECT_GRACE_MS);
 					effect.cleanup(() => clearTimeout(timer));
 				}
 				return;
 			}
-			onPickup(call);
+			onPickup(current);
 
 			const timeline = active.track(TIMELINE_TRACK).subscribe();
 			effect.cleanup(() => timeline.close());
 			const records = new Json.Window.Consumer<AgentRecord>({ track: timeline });
 			effect.spawn(async () => {
 				for await (const { value } of records) {
-					if ("push" in value) call.log.agent(value.push.value);
+					if ("push" in value) current.log.agent(value.push.value);
 				}
 			});
 
@@ -443,40 +568,45 @@ export default function VoiceDemo() {
 						if (seq <= seen.seq) continue;
 						seen.seq = seq;
 					}
-					onMessage(call, el, segments, message);
+					onMessage(current, el, segments, message);
 				}
 			});
 		});
 	};
 
 	const status = () => {
-		switch (phase()) {
+		switch (state().kind) {
 			case "checking":
 				return "Asking for your microphone...";
-			case "connecting":
+			case "challenge":
+				return "Checking you're not a bot...";
+			case "minting":
+				return "Getting a line...";
+			case "dialing":
 				return "Waiting for the agent to pick up...";
 			case "live":
 				return "Live. Talk normally, and interrupt whenever.";
-			default:
+			case "idle":
 				return undefined;
 		}
 	};
 
-	const idleHint = () => {
-		const state = agentStatus();
-		if (!state) {
-			return relayConnected() ? OUTCOMES.offline : "Connecting to relay...";
-		}
-		if (state.budget_exhausted) return OUTCOMES.daily_budget;
-		if (state.busy) return `Every line is busy (${state.active}/${state.max}). Try again in a few minutes.`;
-		const secs = state.max_duration_secs;
-		const limit = secs < 60 ? `${secs} seconds` : `${Math.round(secs / 60)} minute${secs < 90 ? "" : "s"}`;
-		return `${limit}, English, self-hosted preview (${state.active}/${state.max} active). Needs your microphone.`;
+	const outcome = () => {
+		const s = state();
+		return s.kind === "idle" ? s.outcome : undefined;
 	};
 
-	const canStart = () => {
-		const state = agentStatus();
-		return state !== undefined && !state.busy && !state.budget_exhausted;
+	const idleHint = () => {
+		if (!RELAY_URL || !SITE_KEY) return UNCONFIGURED;
+		const agent = agentStatus();
+		if (!agent) {
+			return relayConnected() ? OUTCOMES.offline : "Connecting to relay...";
+		}
+		if (agent.budget_exhausted) return OUTCOMES.daily_budget;
+		if (agent.busy) return `Every line is busy (${agent.active}/${agent.max}). Try again in a few minutes.`;
+		const secs = agent.max_duration_secs;
+		const limit = secs < 60 ? `${secs} seconds` : `${Math.round(secs / 60)} minute${secs < 90 ? "" : "s"}`;
+		return `${limit}, English, self-hosted preview (${agent.active}/${agent.max} active). Needs your microphone.`;
 	};
 
 	return (
@@ -484,12 +614,12 @@ export default function VoiceDemo() {
 			<Cat voice={voice()} class="mx-auto mb-5 block h-40 w-40" />
 			<div class="flex flex-wrap items-center gap-3">
 				<Show
-					when={phase() !== "idle"}
+					when={state().kind !== "idle"}
 					fallback={
 						<button
 							type="button"
 							onClick={start}
-							disabled={!canStart()}
+							disabled={!SITE_KEY || unavailable(agentStatus()) !== undefined}
 							class="rounded-lg bg-green-500 px-5 py-3 font-bold text-slate-950 transition hover:bg-green-400 disabled:cursor-not-allowed disabled:opacity-50"
 						>
 							Start talking
@@ -518,39 +648,51 @@ export default function VoiceDemo() {
 						{status()}
 					</Show>
 				</p>
-				<Show when={phase() === "live" && remaining() !== undefined}>
+				<Show when={remaining() !== undefined}>
 					<span class="ml-auto font-mono text-xs text-slate-500" role="timer" aria-label="Time left">
 						{clock(remaining() ?? 0)}
 					</span>
 				</Show>
 			</div>
 
-			<Transcript turns={transcript()} log={log()} live={mounted() !== undefined} />
+			<div ref={turnstileContainer} classList={{ "mt-4": state().kind === "challenge" }} />
+
+			<Transcript turns={transcript()} log={log()} live={call() !== undefined} />
 
 			{/* Hidden status watcher so availability updates live over MoQ without polling. */}
-			<moq-watch ref={bindStatus} class="hidden" prop:url={RELAY_URL} prop:name={STATUS_BROADCAST} prop:muted={true} />
+			<Show when={RELAY_URL}>
+				{(url) => (
+					<moq-watch
+						ref={bindStatus}
+						class="hidden"
+						prop:url={url()}
+						prop:name={Net.Path.from(Voice.STATUS)}
+						prop:muted={true}
+					/>
+				)}
+			</Show>
 
-			<Show when={mounted()} keyed>
-				{(call) => {
+			<Show when={call()} keyed>
+				{(current) => {
 					const effects = new Signals.Effect();
 					onCleanup(() => effects.close());
 					return (
 						<>
 							<moq-publish
-								ref={(el: MoqPublish) => bindPublish(effects, el, call)}
+								ref={(el: MoqPublish) => bindPublish(effects, el, current)}
 								class="hidden"
-								prop:url={RELAY_URL}
-								prop:name={Net.Path.from(call.requestBroadcast)}
+								prop:url={current.url}
+								prop:name={Net.Path.from(Voice.caller(current.ticket.id))}
 								prop:source="camera"
 								prop:invisible={true}
 								// Without this, an invisible camera source still opens the camera.
 								prop:capture="release"
 							/>
 							<moq-watch
-								ref={(el: MoqWatch) => bindWatch(effects, el, call)}
+								ref={(el: MoqWatch) => bindWatch(effects, el, current)}
 								class="hidden"
-								prop:url={RELAY_URL}
-								prop:name={Net.Path.from(call.responseBroadcast)}
+								prop:url={current.url}
+								prop:name={Net.Path.from(Voice.agent(current.ticket.id))}
 								prop:volume={1}
 								prop:delay={Clock.Milli(100)}
 								// The agent sends its reply up to ~25s ahead of real time; holding less drops it.
@@ -562,8 +704,7 @@ export default function VoiceDemo() {
 			</Show>
 
 			<p class="mt-4 mb-0 text-xs text-slate-500">
-				Calls run over the public demo relay and send audio to Deepgram, OpenAI, and Cartesia for the session. Don't
-				share private information.
+				Calls send audio to Deepgram, OpenAI, and Cartesia for the session. Don't share private information.
 			</p>
 		</div>
 	);

@@ -69,6 +69,23 @@ The repo-root `.env.<mode>` files configure the API, relay, publisher, and playe
 URLs together. For a local moq.pro stack, override `PUBLIC_API_URL` and
 `PUBLIC_RELAY_URL` with the ports printed by `just dev` in that repository.
 
+### /voice
+
+A call needs a token from the Worker's `POST /voice/token` (`worker/voice.ts`), which `just dev`
+doesn't serve. To try one locally, run a relay that verifies a test key for the `voice` project
+and the voice worker from moq-dev/moq `demo/voice` (its README's Relay access section lists both
+tokens and the public status rule), then serve the built site with the Worker:
+
+```bash
+moq auth generate --out voice.jwk
+printf 'VOICE_KEY=%s\nTURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA\n' "$(cat voice.jwk)" > .dev.vars
+bun astro build --mode development && bunx wrangler dev
+```
+
+The Turnstile keys are Cloudflare's always-passing test keys. Deployed sites set `PUBLIC_VOICE_PROJECT`
+and `PUBLIC_TURNSTILE_SITE_KEY` in `.env.<mode>`, `VOICE_PROJECT` in `wrangler.jsonc`, and the
+`VOICE_KEY` and `TURNSTILE_SECRET_KEY` Worker secrets; without them `/voice` says it isn't set up.
+
 ## Deploy
 
 GitHub Actions (`.github/workflows/deploy.yml`) deploys all three sites to

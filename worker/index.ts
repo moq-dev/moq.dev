@@ -1,17 +1,19 @@
 // Cloudflare Worker entry. wrangler.jsonc runs it first for every page, so it can answer
 // `Accept: text/markdown`; it also sees the Go vanity import paths, missing pages, and missing
-// /_astro/ files.
+// /_astro/ files, and mints /voice call tokens.
 
 import { markdownPath } from "../src/lib/site";
 import { vanity } from "./vanity";
+import { ticket, type VoiceEnv } from "./voice";
 
-interface Env {
+interface Env extends VoiceEnv {
 	ASSETS: { fetch: (request: Request) => Promise<Response> };
 }
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
+		if (url.pathname === "/voice/token") return ticket(request, env);
 
 		// `go get moq.dev/moq` and friends, served from a mirror repo rather than
 		// by this site.
