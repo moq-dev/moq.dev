@@ -22,15 +22,6 @@
 		"moq/js/watch"
 	],
 	"scripts": {
-		"dev": "astro dev --open",
-		"dev:pub": "vite sites/pub",
-		"dev:watch": "vite sites/watch",
-		"build": "astro build --production",
-		"preview": "wrangler pages dev ./dist",
-		"deploy": "wrangler deploy",
-		"prod": "astro build --production && wrangler pages dev ./dist --open",
-		"check": "biome ci && tsc --noEmit --runExternalCode",
-		"fix": "biome check --write && bun audit fix",
 		"postinstall": "bun run --cwd moq/js/libav build"
 	},
 	"dependencies": {

@@ -5,6 +5,15 @@ export function markdownPath(pathname: string): string {
 	return `${pathname.replace(/\/$/, "") || "/index"}.md`;
 }
 
+/**
+ * Whether the Worker runs before the assets for a path, so it can negotiate Markdown: `/` and every dotless path
+ * starting with a letter. wrangler.jsonc's `run_worker_first` spells this out as patterns; worker/index.test.ts holds
+ * the two together.
+ */
+export function workerFirst(pathname: string): boolean {
+	return pathname === "/" || /^\/[a-z][^.]*$/.test(pathname);
+}
+
 /** What the layout and llms.txt say about the site when a page has no description of its own. */
 export const SITE_DESCRIPTION =
 	"Real-time latency and massive scale. The open standard for streaming live video, audio, and whatever you want over QUIC.";

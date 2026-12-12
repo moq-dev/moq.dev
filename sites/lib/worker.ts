@@ -1,6 +1,7 @@
 /**
  * The Cloudflare Worker behind moq.pub and moq.watch: serve the Vite build, and
- * hand every broadcast path to the single page that renders it.
+ * hand every broadcast path to the single page that renders it. It only moves
+ * legacy links to their path; the browser mints moq.pub's private broadcasts.
  */
 import { noindex } from "../../src/lib/robots";
 import { redirect } from "./route";
@@ -11,13 +12,11 @@ interface Env {
 	NOINDEX?: boolean;
 }
 
-export function handler() {
-	return {
-		async fetch(request: Request, env: Env): Promise<Response> {
-			return noindex(await serve(request, env), env);
-		},
-	};
-}
+export default {
+	async fetch(request: Request, env: Env): Promise<Response> {
+		return noindex(await serve(request, env), env);
+	},
+};
 
 async function serve(request: Request, env: Env): Promise<Response> {
 	const url = new URL(request.url);
