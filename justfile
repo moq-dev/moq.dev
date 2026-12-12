@@ -14,7 +14,7 @@ check:
 	bunx biome check
 
 	# Make sure Typescript compiles
-	bun run check
+	bunx tsc --noEmit --runExternalCode
 
 	# Validate the quest tree
 	quest check
@@ -41,7 +41,6 @@ fix:
 
 # Run the tests.
 test:
-	# Run the JS tests via node.
 	bun test
 
 # Render the social announcement cards (tools/cards/cards.ts) to PNG with the
@@ -62,10 +61,9 @@ og *args:
 trace *args:
 	bun tools/drawn/trace.ts {{args}}
 
-# Upgrade any tooling
+# Update the NPM dependencies within their package.json ranges, then list what is still behind.
 upgrade:
-	# Update the NPM dependencies
-	bun upgrade
+	bun update
 	bun outdated
 
 # Build the packages
@@ -79,6 +77,9 @@ build mode="live":
 	# The moq.pub and moq.watch player sites, which share these .env files.
 	bun vite build sites/pub --mode {{mode}}
 	bun vite build sites/watch --mode {{mode}}
+
+	# Staging marks every static asset noindex (src/lib/robots.ts).
+	bun scripts/headers.ts {{mode}} dist sites/pub/dist sites/watch/dist
 
 # Build and deploy all three sites to Cloudflare.
 deploy env="staging": (build env) (deploy-upload env)

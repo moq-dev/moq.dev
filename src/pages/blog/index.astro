@@ -1,25 +1,10 @@
 ---
+import { posts, shortDate } from "@/lib/posts";
 import MainLayout from "../../layouts/global.astro";
-
-interface Frontmatter {
-	title: string;
-	cover: string;
-	description: string;
-	author: string;
-	date: string;
-}
-
-const posts = Object.values(
-	await import.meta.glob<{ frontmatter: Frontmatter; url: string }>("./*.mdx", { eager: true }),
-);
-posts.sort((a, b) => Date.parse(b.frontmatter.date) - Date.parse(a.frontmatter.date));
 
 const [featured, ...rest] = posts;
 
 const years = Map.groupBy(rest, (post) => new Date(post.frontmatter.date).getUTCFullYear());
-
-const formatDate = (date: string) =>
-	new Date(date).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 ---
 
 <MainLayout
@@ -55,7 +40,7 @@ const formatDate = (date: string) =>
 							<span class="rounded-full bg-accent-soft px-2.5 py-0.5 font-mono text-[0.68rem] font-medium uppercase tracking-wider text-accent-ink">
 								Latest
 							</span>
-							{formatDate(featured.frontmatter.date)}
+							{shortDate(featured.frontmatter.date)}
 						</span>
 						<h2 class="display mt-2.5 text-[1.8rem] transition-colors group-hover:text-accent-ink md:text-[2.2rem]">
 							{featured.frontmatter.title}
@@ -93,13 +78,13 @@ const formatDate = (date: string) =>
 											/>
 										</div>
 										<div>
-											<span class="label sm:hidden">{formatDate(post.frontmatter.date)}</span>
+											<span class="label sm:hidden">{shortDate(post.frontmatter.date)}</span>
 											<h3 class="text-[1.15rem] font-semibold leading-snug text-ink transition-colors group-hover:text-accent-ink">
 												{post.frontmatter.title}
 											</h3>
 											<p class="mt-1 text-[0.9rem] leading-relaxed text-ink-3">{post.frontmatter.description}</p>
 										</div>
-										<span class="label hidden shrink-0 sm:block">{formatDate(post.frontmatter.date)}</span>
+										<span class="label hidden shrink-0 sm:block">{shortDate(post.frontmatter.date)}</span>
 									</a>
 								</li>
 							))}

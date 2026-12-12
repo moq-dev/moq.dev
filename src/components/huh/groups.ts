@@ -6,9 +6,9 @@
 export const FPS = 10; // slowed down so each frame is visible
 export const GOP = 10; // frames per group: a keyframe, then deltas
 export const I_SIZE = 60; // a keyframe is a whole picture
-export const P_SIZE = 10; // a delta is only what changed
-export const AUDIO_SIZE = 4;
-export const AUDIO_GOP = 10; // audio frames stand alone, but still ride in groups so a stream carries more than one
+const P_SIZE = 10; // a delta is only what changed
+const AUDIO_SIZE = 4;
+const AUDIO_GOP = 10; // audio frames stand alone, but still ride in groups so a stream carries more than one
 
 // The average rate of the whole broadcast, for scaling the bandwidth control.
 export const RATE = (FPS * (I_SIZE + (GOP - 1) * P_SIZE)) / GOP + FPS * AUDIO_SIZE;

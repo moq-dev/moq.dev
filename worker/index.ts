@@ -2,12 +2,15 @@
 // `Accept: text/markdown`; it also sees the Go vanity import paths, missing pages, and missing
 // /_astro/ files, and mints /voice call tokens.
 
+import { noindex } from "../src/lib/robots";
 import { markdownPath } from "../src/lib/site";
 import { vanity } from "./vanity";
 import { ticket, type VoiceEnv } from "./voice";
 
 interface Env extends VoiceEnv {
 	ASSETS: { fetch: (request: Request) => Promise<Response> };
+	/** Set by wrangler.jsonc's staging env. */
+	NOINDEX?: boolean;
 }
 
 export default {
@@ -18,13 +21,13 @@ export default {
 		// `go get moq.dev/moq` and friends, served from a mirror repo rather than
 		// by this site.
 		const module = vanity(url);
-		if (module) return module;
+		if (module) return noindex(module, env);
 
 		// Every page has two representations, so a cache must key on `Accept`.
 		const served = await page(request, env);
 		const response = new Response(served.body, served);
 		response.headers.append("Vary", "Accept");
-		return response;
+		return noindex(response, env);
 	},
 };
 

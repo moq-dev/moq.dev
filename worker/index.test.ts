@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { workerFirst } from "../src/lib/site";
 import worker, { prefersMarkdown } from "./index";
 
 /** A stand-in for the static assets: the pages and Markdown versions below, recording what the Worker asked for. */
@@ -28,7 +29,7 @@ const assets = () => {
 
 type Env = Parameters<typeof worker.fetch>[1];
 
-const send = (url: string, env: ReturnType<typeof assets>, init?: RequestInit) =>
+const send = (url: string, env: ReturnType<typeof assets> & { NOINDEX?: boolean }, init?: RequestInit) =>
 	worker.fetch(new Request(url, init), env as unknown as Env);
 
 const markdown = { headers: { Accept: "text/markdown" } };
@@ -72,6 +73,23 @@ describe("fetch", () => {
 		expect(await res.text()).toBe("<h1>no markdown</h1>");
 	});
 
+	test("marks every response noindex on staging only", async () => {
+		const requests: [string, RequestInit?][] = [
+			["https://moq.dev/"],
+			["https://moq.dev/blog/", markdown],
+			["https://moq.dev/missing"],
+			["https://moq.dev/moq?go-get=1"],
+		];
+		for (const [url, init] of requests) {
+			const live = await send(url, assets(), init);
+			expect(live.headers.get("x-robots-tag")).toBeNull();
+			const staging = await send(url, { ...assets(), NOINDEX: true }, init);
+			expect(staging.headers.get("x-robots-tag")).toBe("noindex");
+			expect(staging.status).toBe(live.status);
+			expect(await staging.text()).toBe(await live.text());
+		}
+	});
+
 	test("serves Markdown only to reads", async () => {
 		const env = assets();
 		await send("https://moq.dev/blog/", env, { method: "POST", ...markdown });
@@ -90,5 +108,25 @@ describe("prefersMarkdown", () => {
 		expect(prefersMarkdown("text/*")).toBe(false);
 		expect(prefersMarkdown("*/*")).toBe(false);
 		expect(prefersMarkdown("")).toBe(false);
+	});
+});
+
+describe("run_worker_first", () => {
+	test("wrangler.jsonc runs the Worker first for the paths workerFirst names", async () => {
+		const config = Bun.JSONC.parse(await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text());
+		const patterns = (config as { assets: { run_worker_first: string[] } }).assets.run_worker_first;
+
+		// Cloudflare's rules: a `*` matches across slashes, and a `!` pattern beats every other.
+		const matches = (pattern: string, path: string) =>
+			new RegExp(`^${pattern.split("*").map(RegExp.escape).join(".*")}$`).test(path);
+		const first = (path: string) =>
+			!patterns.some((p) => p.startsWith("!") && matches(p.slice(1), path)) &&
+			patterns.some((p) => !p.startsWith("!") && matches(p, path));
+
+		const paths = ["/", "/404.html", "/_astro/main.js", "/_astro/missing", "/1", "/Blog", "/-", "/.well-known/x"];
+		for (const letter of "abcdefghijklmnopqrstuvwxyz") {
+			paths.push(`/${letter}`, `/${letter}x/y/`, `/${letter}.md`, `/${letter}x/y.png`, `/${letter}x.y/z`);
+		}
+		for (const path of paths) expect([path, first(path)]).toEqual([path, workerFirst(path)]);
 	});
 });

@@ -24,7 +24,7 @@ Use `?cloudflare=draft-16` to connect either player to
 
 Media connects directly to the relay. Private demos also call `/try/token` and
 `/try/watch` on the API configured by `PUBLIC_API_URL`.
-You'll either need to run a local server using [moq](https://github.com/moq-dev/moq) or use a public server such as `cdn.moq.pro`.
+You'll either need to run a local server using [moq](https://github.com/moq-dev/moq) or use a public server such as `cdn.moq.dev`.
 
 Join the [Discord](https://discord.moq.dev) for updates and discussion.
 

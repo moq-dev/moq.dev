@@ -6,7 +6,7 @@ import { defineConfig } from "astro/config";
 import { createCssVariablesTheme } from "shiki";
 import { worklet } from "./moq/js/common/vite-plugin-worklet.ts";
 import { markdown } from "./src/lib/markdown.ts";
-import { markdownPath, SITE } from "./src/lib/site.ts";
+import { markdownPath, SITE, workerFirst } from "./src/lib/site.ts";
 
 // Colors come from the --astro-code-* variables in global.css, shared with highlight.js.
 const codeTheme = createCssVariablesTheme({ variablePrefix: "--astro-code-" });
@@ -33,9 +33,8 @@ export default defineConfig({
 					for (const { pathname } of pages) {
 						const path = `/${pathname}`;
 						if (path === "/404/") continue;
-						// wrangler.jsonc runs the Worker only for `/` and dotless paths starting with a letter, so
-						// any other page would never negotiate.
-						if (path !== "/" && !/^\/[a-z][^.]*$/.test(path)) {
+						// Any other page would never negotiate.
+						if (!workerFirst(path)) {
 							throw new Error(`markdown: ${path} skips the Worker (wrangler.jsonc run_worker_first)`);
 						}
 						const html = await readFile(new URL(`.${path}index.html`, dir), "utf8");

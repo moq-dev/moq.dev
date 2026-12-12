@@ -24,7 +24,7 @@ export interface Message {
 
 // Seconds per hop, slowed down so each one can be followed.
 export const LOCAL = 0.35; // client to relay
-export const MESH = 0.7; // relay to relay
+const MESH = 0.7; // relay to relay
 
 export class Mesh {
 	t = 0;

@@ -4,10 +4,8 @@
 // click will do.
 interface Props {
 	class?: string;
-	// Icon-only on phones.
-	compact?: boolean;
 }
-const { class: className, compact } = Astro.props;
+const { class: className } = Astro.props;
 ---
 
 <button type="button" class:list={["motion-toggle", className]} aria-label="Pause motion" data-motion-toggle>
@@ -17,8 +15,8 @@ const { class: className, compact } = Astro.props;
 	<svg class="if-still" viewBox="0 0 10 10" aria-hidden="true">
 		<path d="M2.5 1.2 9 5l-6.5 3.8z" fill="currentColor" />
 	</svg>
-	<span class:list={["if-moving", compact && "max-sm:hidden"]} aria-hidden="true">Pause motion</span>
-	<span class:list={["if-still", compact && "max-sm:hidden"]} aria-hidden="true">Play motion</span>
+	<span class="if-moving" aria-hidden="true">Pause motion</span>
+	<span class="if-still" aria-hidden="true">Play motion</span>
 </button>
 
 <style>

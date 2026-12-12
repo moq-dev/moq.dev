@@ -1,12 +1,10 @@
 ---
 interface Props {
-	// Grid columns, since the reading column is too narrow for four across.
-	class?: string;
 	// Only show users of this use case.
-	useCase?: string;
+	useCase: string;
 }
 
-const { class: columns = "", useCase } = Astro.props;
+const { useCase } = Astro.props;
 
 // Companies running MoQ in production. A null `name` renders as a redaction bar
 // for users who can't be named yet; `redacted` sets the bar's width.
@@ -60,10 +58,10 @@ const users = [
 ];
 ---
 
-<div class={`not-prose border-t border-line ${columns}`}>
+<div class="not-prose border-t border-line">
 	{
 		users
-			.filter((user) => !useCase || user.useCase === useCase)
+			.filter((user) => user.useCase === useCase)
 			.map((user) => (
 				<div class="grid gap-3 border-b border-line py-5 sm:grid-cols-[12rem_1fr] sm:gap-6">
 					<div>

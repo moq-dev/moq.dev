@@ -7,7 +7,7 @@
 	"compatibility_date": "2025-08-13",
 	"account_id": "dd618f5dbd5da77b8296f1613c301f5c",
 
-	"main": "src/worker.ts",
+	"main": "../lib/worker.ts",
 
 	"assets": {
 		"directory": "./dist",
@@ -27,6 +27,8 @@
 	"env": {
 		"staging": {
 			"name": "moq-watch-staging",
+			// Keeps staging out of search indexes (src/lib/robots.ts).
+			"vars": { "NOINDEX": true },
 			"route": {
 				"pattern": "new.moq.watch",
 				"custom_domain": true

@@ -26,7 +26,8 @@
 		// Worker request, and their cache entries don't split on `Accept`. A `*` matches across
 		// slashes, and the patterns take only paths starting with a letter: a negative pattern sends a
 		// miss straight to a bare 404, and a missing /_astro/ file must still reach the Worker, or
-		// public/_headers marks its 404 immutable.
+		// public/_headers marks its 404 immutable. `workerFirst` in src/lib/site.ts states the same rule
+		// for the build, and worker/index.test.ts fails when the two disagree.
 		"run_worker_first": [
 			"/",
 			"/a*",
@@ -88,6 +89,8 @@
 	"env": {
 		"staging": {
 			"name": "moq-dev-staging",
+			// Keeps staging out of search indexes (src/lib/robots.ts).
+			"vars": { "NOINDEX": true },
 			"ratelimits": [{ "name": "VOICE_RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 2, "period": 60 } }],
 			"route": {
 				"pattern": "new.moq.dev",
