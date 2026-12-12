@@ -7,7 +7,3 @@ Run the `deps` audit: `quest audit deps` prints what it checks, what each findin
 ## Audit
 
 - deps
-
-## Required
-
-- [m1](/quest/m1/README.md) - the audit runs after it

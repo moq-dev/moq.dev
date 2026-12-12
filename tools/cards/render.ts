@@ -28,7 +28,7 @@ const WIDTH = 1200;
 const HEIGHT = 675;
 const SCALE = 2;
 
-const HERE = dirname(new URL(import.meta.url).pathname);
+const HERE = import.meta.dirname;
 const ROOT = join(HERE, "..", "..");
 const OUT = join(HERE, "out");
 
@@ -39,8 +39,9 @@ function dataUrl(path: string, type: string): string {
 }
 
 const LOGO = dataUrl(join(ROOT, "public/home/logo.svg"), "image/svg+xml");
+const MARK = dataUrl(join(ROOT, "public/layout/favicon.svg"), "image/svg+xml");
 const FONT = dataUrl(join(HERE, "jetbrains-mono-latin.woff2"), "font/woff2");
-const FONT_DISPLAY = dataUrl(join(ROOT, "src/assets/fonts/bricolage-grotesque-latin.woff2"), "font/woff2");
+const FONT_DISPLAY = dataUrl(join(ROOT, "src/assets/fonts/public-sans-latin.woff2"), "font/woff2");
 const FONT_SANS = dataUrl(join(ROOT, "src/assets/fonts/dm-sans-latin.woff2"), "font/woff2");
 const FONT_DM_MONO = dataUrl(join(ROOT, "src/assets/fonts/dm-mono-500-latin.woff2"), "font/woff2");
 
@@ -325,42 +326,25 @@ function codeLine(line: string, lang: Lang): string {
 	return prompt ? `<span class="prompt">$ </span>${highlighted}` : highlighted;
 }
 
-function html(card: Card): string {
-	// Longer headlines step down so a two-line title never collides with the
-	// code block; the breakpoints are the card lengths that fit at each size.
-	// A card with nothing below the sub (the site's og:image) fills the space.
+function ogHtml(card: Card): string {
 	const plain = card.title.replace(/\*\*/g, "");
-	const bare = !card.tiles?.length && !card.code && !card.image;
+	const longestWord = Math.max(...plain.split(/\s+/).map((w) => w.length));
 	const mesh = Boolean(card.mesh);
-	const pageOg = Boolean(card.art);
-	const blogOg = Boolean(card.blogCover);
-	const styledOg = mesh || pageOg || blogOg;
-	const titleSize = mesh
-		? 74
-		: blogOg
-			? plain.length <= 20
-				? 64
-				: plain.length <= 36
-					? 52
-					: plain.length <= 54
-						? 42
-						: 34
-			: pageOg
-				? plain.length <= 18
-					? 78
-					: 68
-				: bare
-					? 96
-					: plain.length <= 24
-						? 72
-						: plain.length <= 36
-							? 60
-							: 50;
-	const subLen = card.sub?.length ?? 0;
-	const subSize = blogOg ? (subLen > 120 ? 21 : 24) : styledOg ? 27 : bare ? 34 : 23;
-	const codeLines = card.code?.split("\n") ?? [];
-	const longest = Math.max(0, ...codeLines.map((l) => l.length));
-	const codeSize = longest > 72 || codeLines.length > 7 ? 17 : longest > 56 ? 19 : 22;
+	const isSvgCover = Boolean(card.blogCover?.toLowerCase().endsWith(".svg"));
+	const fullBleed = Boolean(card.blogCover) && card.blogCoverFit !== "contain";
+	const rawSize =
+		plain.length <= 14 ? 114 : plain.length <= 22 ? 98 : plain.length <= 30 ? 86 : plain.length <= 40 ? 76 : 58;
+	const titleSize = longestWord >= 12 ? Math.min(rawSize, 86) : rawSize;
+
+	const artLayer = mesh
+		? meshArt()
+		: card.blogCover
+			? fullBleed
+				? `<div class="og-stage">${isSvgCover ? '<div class="page-art-aura"></div>' : ""}<img class="og-bg${isSvgCover ? " svg" : ""}" src="${publicDataUrl(card.blogCover)}" alt=""><div class="og-scrim"></div></div>`
+				: `<div class="page-art-aura"></div><img class="og-art" src="${publicDataUrl(card.blogCover)}" alt="">`
+			: card.art
+				? `<div class="page-art-aura"></div><img class="og-art page" src="${svgData(card.art)}" alt="">`
+				: "";
 
 	return `<!doctype html>
 <html lang="en">
@@ -368,12 +352,7 @@ function html(card: Card): string {
 <meta charset="utf-8">
 <style>
 @font-face {
-	font-family: "JetBrains Mono";
-	font-weight: 400 700;
-	src: url("${FONT}") format("woff2");
-}
-@font-face {
-	font-family: "Bricolage Grotesque";
+	font-family: "Public Sans";
 	font-weight: 500 800;
 	src: url("${FONT_DISPLAY}") format("woff2");
 }
@@ -388,26 +367,18 @@ function html(card: Card): string {
 	src: url("${FONT_DM_MONO}") format("woff2");
 }
 :root {
-	--ink: #eef2f8;
-	--ink-soft: #c4cddc;
-	--ink-faint: #8c99b0;
+	--ink: #f8fafc;
 	--green: #22c55e;
-	--card: #16223f;
-	--hair: rgba(238, 243, 251, 0.14);
-	--grid: rgba(255, 255, 255, 0.032);
-	--font-display: ${styledOg ? '"Bricolage Grotesque", "DM Sans", system-ui, sans-serif' : 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'};
-	--font-body: ${styledOg ? '"DM Sans", system-ui, sans-serif' : "var(--font-display)"};
-	--font-mono: ${styledOg ? '"DM Mono", "JetBrains Mono", ui-monospace, monospace' : '"JetBrains Mono", ui-monospace, monospace'};
 }
 * { box-sizing: border-box; margin: 0; }
 html, body { width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; }
 body {
 	position: relative;
 	background: #0f172a;
-	background-image: ${styledOg ? "radial-gradient(rgba(148, 163, 184, 0.13) 1.2px, transparent 1.2px)" : "linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px)"};
+	background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1.3px, transparent 1.3px);
 	background-size: 34px 34px;
 	color: var(--ink);
-	font-family: var(--font-body);
+	font-family: "Public Sans", "DM Sans", system-ui, sans-serif;
 	-webkit-font-smoothing: antialiased;
 }
 .mesh-art {
@@ -423,13 +394,168 @@ body {
 	pointer-events: none;
 	background:
 		radial-gradient(ellipse 60% 84% at 28% 50%, rgba(15, 23, 42, 0.97) 0%, rgba(15, 23, 42, 0.9) 48%, rgba(15, 23, 42, 0.28) 76%, rgba(15, 23, 42, 0) 96%),
-		linear-gradient(to right, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.72) 38%, rgba(15, 23, 42, 0) 64%);
+		linear-gradient(to right, rgba(15, 23, 42, 0.94) 0%, rgba(15, 23, 42, 0.76) 38%, rgba(15, 23, 42, 0) 64%);
 }
 .page-art-aura {
 	position: absolute;
 	inset: 0;
 	pointer-events: none;
-	background: radial-gradient(40% 62% at 80% 52%, rgba(34, 197, 94, 0.15), rgba(56, 189, 248, 0.04) 55%, transparent 80%);
+	background: radial-gradient(46% 68% at 76% 52%, rgba(34, 197, 94, 0.16), rgba(56, 189, 248, 0.04) 55%, transparent 80%);
+}
+.glow {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: radial-gradient(58% 56% at 24% -6%, rgba(34, 197, 94, 0.14), transparent 70%);
+}
+.og-stage {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+	z-index: 1;
+}
+.og-bg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center;
+}
+.og-bg.svg {
+	transform: translateX(130px) scale(1.06);
+}
+.og-scrim {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, rgba(15, 23, 42, 0.97) 0%, rgba(15, 23, 42, 0.9) 38%, rgba(15, 23, 42, 0.36) 66%, rgba(15, 23, 42, 0.08) 100%);
+}
+.og-art {
+	position: absolute;
+	top: 32px;
+	right: 28px;
+	bottom: 32px;
+	width: 540px;
+	height: calc(100% - 64px);
+	object-fit: contain;
+	object-position: center;
+	z-index: 1;
+}
+.og-art.page {
+	top: 104px;
+	right: 68px;
+	bottom: 104px;
+	width: 420px;
+	height: calc(100% - 208px);
+	filter: drop-shadow(0 0 36px rgba(34, 197, 94, 0.18));
+}
+.card {
+	position: relative;
+	z-index: 2;
+	height: 100%;
+	padding: 48px 56px 76px;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+}
+.og-mark {
+	width: 96px;
+	height: 96px;
+	padding: 8px;
+	border-radius: 22px;
+	background: #0f172a;
+	border: 2px solid rgba(148, 163, 184, 0.28);
+	box-shadow: 0 12px 32px rgba(2, 6, 23, 0.65);
+	flex: none;
+}
+.og-mark img {
+	width: 100%;
+	height: 100%;
+	display: block;
+	border-radius: 12px;
+}
+.body {
+	margin: auto 0;
+	padding-top: 24px;
+	max-width: ${fullBleed ? 680 : mesh ? 640 : 570}px;
+}
+h1 {
+	font-size: ${titleSize}px;
+	font-weight: 800;
+	letter-spacing: -0.03em;
+	line-height: 1.06;
+	color: var(--ink);
+	text-wrap: balance;
+	text-shadow: 0 4px 24px rgba(2, 6, 23, 0.55);
+}
+.emph {
+	text-decoration-line: underline;
+	text-decoration-color: var(--green);
+	text-decoration-thickness: 0.085em;
+	text-underline-offset: 0.14em;
+	text-decoration-skip-ink: auto;
+}
+</style>
+</head>
+<body>
+${artLayer}
+${fullBleed ? "" : '<div class="glow"></div>'}
+<div class="card">
+	<div class="og-mark"><img src="${MARK}" alt="MoQ"></div>
+	<div class="body">
+		<h1>${title(card.title)}</h1>
+	</div>
+</div>
+</body>
+</html>`;
+}
+
+function html(card: Card): string {
+	if (card.mesh || card.art || card.blogCover) return ogHtml(card);
+
+	// Longer headlines step down so a two-line title never collides with the
+	// code block; the breakpoints are the card lengths that fit at each size.
+	const plain = card.title.replace(/\*\*/g, "");
+	const bare = !card.tiles?.length && !card.code && !card.image;
+	const titleSize = bare ? 96 : plain.length <= 24 ? 72 : plain.length <= 36 ? 60 : 50;
+	const subSize = bare ? 34 : 23;
+	const codeLines = card.code?.split("\n") ?? [];
+	const longest = Math.max(0, ...codeLines.map((l) => l.length));
+	const codeSize = longest > 72 || codeLines.length > 7 ? 17 : longest > 56 ? 19 : 22;
+
+	return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face {
+	font-family: "JetBrains Mono";
+	font-weight: 400 700;
+	src: url("${FONT}") format("woff2");
+}
+:root {
+	--ink: #eef2f8;
+	--ink-soft: #c4cddc;
+	--ink-faint: #8c99b0;
+	--green: #22c55e;
+	--card: #16223f;
+	--hair: rgba(238, 243, 251, 0.14);
+	--grid: rgba(255, 255, 255, 0.032);
+	--font-display: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	--font-body: var(--font-display);
+	--font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; }
+body {
+	position: relative;
+	background: #0f172a;
+	background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+	background-size: 34px 34px;
+	color: var(--ink);
+	font-family: var(--font-body);
+	-webkit-font-smoothing: antialiased;
 }
 .glow {
 	position: absolute;
@@ -450,16 +576,13 @@ body {
 	align-items: center;
 	justify-content: space-between;
 }
-.logo { height: ${styledOg ? 72 : 92}px; width: auto; display: block; }
+.logo { height: 92px; width: auto; display: block; }
 .eyebrow, .note, .url {
 	font-family: var(--font-mono);
 	font-size: 17px;
 	font-weight: 700;
 	color: var(--green);
 	white-space: nowrap;
-}
-.eyebrow {
-	${pageOg || blogOg ? "font-size: 15px; letter-spacing: 0.09em; text-transform: uppercase; padding: 6px 14px; border-radius: 999px; background: rgba(34, 197, 94, 0.12); color: #4ade80;" : ""}
 }
 /* Slack splits above and below the body, so a one-line card sits centered. */
 .body { margin: auto 0; padding: 32px 0 24px; }
@@ -468,10 +591,10 @@ h1 {
 	font-size: ${titleSize}px;
 	font-weight: 700;
 	letter-spacing: -0.025em;
-	line-height: ${blogOg ? 1.22 : styledOg ? 1.12 : 1.08};
-	max-width: ${blogOg ? 600 : styledOg ? 640 : 1000}px;
+	line-height: 1.08;
+	max-width: 1000px;
 }
-.emph, .blog-title {
+.emph {
 	text-decoration-line: underline;
 	text-decoration-color: var(--green);
 	text-decoration-thickness: 0.085em;
@@ -479,50 +602,6 @@ h1 {
 	text-decoration-skip-ink: auto;
 }
 .lead { display: flex; align-items: center; justify-content: space-between; gap: 40px; }
-.art-badge {
-	flex: none;
-	width: 310px;
-	height: 310px;
-	border-radius: 999px;
-	background: radial-gradient(circle at 50% 45%, rgba(19, 29, 51, 0.96), rgba(15, 23, 42, 0.92));
-	border: 1.5px solid rgba(44, 58, 87, 0.95);
-	box-shadow: 0 0 0 18px rgba(34, 197, 94, 0.055), 0 0 0 38px rgba(34, 197, 94, 0.025);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	padding: 54px;
-	overflow: hidden;
-}
-.art-badge img {
-	max-width: 100%;
-	max-height: 100%;
-	width: auto;
-	height: auto;
-	object-fit: contain;
-	filter: drop-shadow(0 0 24px rgba(34, 197, 94, 0.14));
-}
-.blog-frame {
-	flex: none;
-	width: 420px;
-	height: 330px;
-	border-radius: 20px;
-	background: rgba(2, 6, 23, 0.72);
-	border: 1.5px solid rgba(44, 58, 87, 0.95);
-	box-shadow: 0 20px 54px rgba(0, 0, 0, 0.48), 0 0 0 10px rgba(34, 197, 94, 0.045);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	padding: 20px;
-	overflow: hidden;
-}
-.blog-frame img {
-	max-width: 100%;
-	max-height: 100%;
-	width: auto;
-	height: auto;
-	object-fit: contain;
-	border-radius: 10px;
-}
 .shot {
 	flex: none;
 	width: 420px;
@@ -533,31 +612,12 @@ h1 {
 	box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
 }
 .sub {
-	margin-top: ${blogOg ? 22 : styledOg ? 26 : bare ? 32 : 18}px;
+	margin-top: ${bare ? 32 : 18}px;
 	font-size: ${subSize}px;
 	line-height: 1.46;
 	color: var(--ink-soft);
-	max-width: ${blogOg ? 590 : styledOg ? 600 : 1020}px;
+	max-width: 1020px;
 }
-.legend {
-	display: inline-flex;
-	align-items: center;
-	gap: 14px;
-	padding: 6px 14px;
-	border-radius: 999px;
-	border: 1px solid rgba(44, 58, 87, 0.9);
-	background: rgba(15, 23, 42, 0.78);
-	font-family: var(--font-mono);
-	font-size: 13px;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--ink-faint);
-}
-.legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend i { display: inline-block; width: 8px; height: 8px; }
-.legend .v { border-radius: 2px; background: #4ade80; }
-.legend .a { border-radius: 999px; background: #7dd3fc; }
-.legend .d { border-radius: 999px; background: #fcd34d; }
 .sub code, .sub strong {
 	font-family: var(--font-mono);
 	font-size: 0.92em;
@@ -639,8 +699,6 @@ pre .prompt { color: var(--green); font-weight: 700; }
 </style>
 </head>
 <body>
-${mesh ? meshArt() : ""}
-${pageOg || blogOg ? '<div class="page-art-aura"></div>' : ""}
 <div class="glow"></div>
 <div class="card">
 	<div class="head">
@@ -650,11 +708,9 @@ ${pageOg || blogOg ? '<div class="page-art-aura"></div>' : ""}
 	<div class="body">
 		<div class="lead">
 			<div>
-				<h1${blogOg ? ' class="blog-title"' : ""}>${title(card.title)}</h1>
+				<h1>${title(card.title)}</h1>
 				${card.sub ? `<p class="sub">${inline(card.sub, "strong")}</p>` : ""}
 			</div>
-			${card.art ? `<div class="art-badge"><img src="${svgData(card.art)}" alt=""></div>` : ""}
-			${card.blogCover ? `<div class="blog-frame"><img src="${publicDataUrl(card.blogCover)}" alt=""></div>` : ""}
 			${card.image ? `<img class="shot" src="${dataUrl(join(HERE, card.image), card.image.endsWith(".png") ? "image/png" : "image/jpeg")}" alt="">` : ""}
 		</div>
 		${tiles(card)}
@@ -662,7 +718,7 @@ ${pageOg || blogOg ? '<div class="page-art-aura"></div>' : ""}
 	</div>
 	<div class="foot">
 		<div class="url">${escapeHtml(card.url ?? "moq.dev")}</div>
-		${mesh ? '<div class="legend"><span><i class="v"></i>video</span><span><i class="a"></i>audio</span><span><i class="d"></i>data</span></div>' : card.note ? `<div class="note">${escapeHtml(card.note)}</div>` : ""}
+		${card.note ? `<div class="note">${escapeHtml(card.note)}</div>` : ""}
 	</div>
 </div>
 </body>
@@ -716,9 +772,11 @@ async function main() {
 				const over = (el: Element) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
 				const pre = document.querySelector("pre");
 				const card = document.querySelector(".card") as HTMLElement;
-				const foot = document.querySelector(".foot") as HTMLElement;
+				const bottomEl = (document.querySelector(".foot") ?? document.querySelector(".body")) as HTMLElement;
 				const floor = card.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(card).paddingBottom);
-				return over(document.body) || (pre !== null && over(pre)) || foot.getBoundingClientRect().bottom > floor + 0.5;
+				return (
+					over(document.body) || (pre !== null && over(pre)) || bottomEl.getBoundingClientRect().bottom > floor + 0.5
+				);
 			});
 			if (overflow) throw new Error(`${card.slug}: content overflows the ${WIDTH}x${HEIGHT} card; shorten it`);
 			const path = join(OUT, `${card.slug}.png`);

@@ -7,7 +7,3 @@ Run the `invariants` audit: `quest audit invariants` prints what it checks, what
 ## Audit
 
 - invariants
-
-## Required
-
-- [m1](/quest/m1/README.md) - the audit runs after it

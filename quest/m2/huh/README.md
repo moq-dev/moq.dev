@@ -96,7 +96,7 @@ Decided 2026-11-24 (maintainer, `/quest-plan`), shared across the epic:
     QUIC or WebTransport (P2P browser paths still use WebRTC signaling/ICE) +
     QUIC migration, one protocol replacing RTMP/SRT/WebRTC/HLS, incremental
     migration via OBS/FFmpeg + HLS & WHIP/WHEP gateways, and links to `/demo`,
-    `/voice`, `/boy`, `/carla`, and `https://doc.moq.dev`.
+    `/boy`, `/carla`, and `https://doc.moq.dev`.
 
 Verify all protocol claims against `moq/doc/concept/` and
 `moq/drafts/draft-lcurley-moq-lite.md` (and `draft-lcurley-moq-timestamp.md`)

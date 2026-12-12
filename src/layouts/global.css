@@ -25,10 +25,10 @@
 	--color-green-400: #4ade80;
 	--color-green-500: #22c55e;
 
-	/* DM Sans for reading, Bricolage Grotesque for display headings, DM Mono for
+	/* DM Sans for reading, Public Sans for display headings, DM Mono for
 	 * labels/stats, JetBrains Mono for code blocks. */
 	--font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
-	--font-display: "Bricolage Grotesque", "DM Sans", system-ui, sans-serif;
+	--font-display: "Public Sans", "DM Sans", system-ui, sans-serif;
 	--font-mono: "DM Mono", ui-monospace, monospace;
 	--font-code: "JetBrains Mono", ui-monospace, monospace;
 }
@@ -67,22 +67,25 @@
 		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
 		U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
+/* Public Sans only sets display text (headings, taglines); size-adjust nudges all of it up without touching each size. */
 @font-face {
-	font-family: "Bricolage Grotesque";
+	font-family: "Public Sans";
 	font-style: normal;
 	font-weight: 500 800;
 	font-display: swap;
-	src: url("../assets/fonts/bricolage-grotesque-latin.woff2") format("woff2");
+	size-adjust: 105%;
+	src: url("../assets/fonts/public-sans-latin.woff2") format("woff2");
 	unicode-range:
 		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
 		U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-	font-family: "Bricolage Grotesque";
+	font-family: "Public Sans";
 	font-style: normal;
 	font-weight: 500 800;
 	font-display: swap;
-	src: url("../assets/fonts/bricolage-grotesque-latin-ext.woff2") format("woff2");
+	size-adjust: 105%;
+	src: url("../assets/fonts/public-sans-latin-ext.woff2") format("woff2");
 	unicode-range:
 		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
 		U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;

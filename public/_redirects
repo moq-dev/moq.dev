@@ -15,3 +15,8 @@
 /og/blog/tls-and-quic/warning.png /og/blog/tls-and-quic.png 301
 /og/blog/webrtc-is-still-the-problem/context.png /og/blog/webrtc-is-still-the-problem.png 301
 /og/blog/webrtc-is-the-problem/rtt.png /og/blog/webrtc-is-the-problem.png 301
+
+# The hosted Voice AI demo was withdrawn.
+/voice /demo 301
+/voice/ /demo 301
+/og/page/voice.png /og/page/demo.png 301
