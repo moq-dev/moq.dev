@@ -20,6 +20,7 @@ const H = PLAYER_Y + ROW_H + 8;
 
 const [P480, P1080] = TRACKS;
 const x = (s: number) => LEFT + (s - FROM) * PXS;
+const LABEL = 40; // the narrowest player interval that fits a rendition label
 const MAX = FROM + SPAN - 0.1; // the last tenth of a second the timeline draws
 const clamp = (s: number) => Math.min(MAX, Math.max(FROM, s));
 const khz = (t: Track) => (t.timescale >= 1_000_000 ? `${t.timescale / 1_000_000} MHz` : `${t.timescale / 1000} kHz`);
@@ -258,13 +259,17 @@ export default function TimestampsDiagram() {
 						fill="rgba(34, 197, 94, 0.25)"
 						stroke={COLOR.green}
 					/>
-					<text x={x(at()) + 6} y={PLAYER_Y + 17} fill={COLOR.text} font-size="10.5" font-family={MONO}>
-						1080p
+					<Show when={RIGHT - x(at()) >= LABEL}>
+						<text x={x(at()) + 6} y={PLAYER_Y + 17} fill={COLOR.text} font-size="10.5" font-family={MONO}>
+							1080p
+						</text>
+					</Show>
+				</Show>
+				<Show when={!switched() || x(at()) - LEFT >= LABEL}>
+					<text x={LEFT + 6} y={PLAYER_Y + 17} fill={COLOR.text} font-size="10.5" font-family={MONO}>
+						480p
 					</text>
 				</Show>
-				<text x={LEFT + 6} y={PLAYER_Y + 17} fill={COLOR.text} font-size="10.5" font-family={MONO}>
-					480p
-				</text>
 
 				{/* The anchor, on top of everything. */}
 				<line

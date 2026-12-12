@@ -1,7 +1,7 @@
 // Section 8: one broadcast, one relay, three viewers with their own `Subscriber Max Age`. Congest the uplink and
 // each viewer handles the backlog its own way, while the publisher still uploads every group once.
 import { createMemo, createSignal, createUniqueId, For, Index, onCleanup, onMount, Show } from "solid-js";
-import { type Clock, CONGESTED, CONGESTION, type Fate, GROUP, NORMAL, Sim, type Viewer } from "./age";
+import { type Clock, CONGESTED, CONGESTION, type Fate, GROUP, NORMAL, overdue, Sim, type Viewer } from "./age";
 import { advance, animate } from "./clock";
 import { Button, COLOR, Figure, MONO, Slider, Swatch } from "./ui";
 
@@ -72,6 +72,7 @@ export default function MaxAgeDiagram() {
 				produced: Math.min(1, Math.max(0, sim.t - g.sequence * GROUP) / GROUP),
 				sent: g.sent / GROUP,
 				evicted: g.evicted,
+				overdue: overdue(g.sequence, sim.t),
 				fates: g.fates.map((f) => ({ ...f })),
 			}));
 		return {
@@ -87,6 +88,7 @@ export default function MaxAgeDiagram() {
 		// Skips counted per hop and clock, in a fixed order.
 		const skipped = new Map(["ts", "arr", "upstream ts", "upstream arr"].map((k) => [k, 0]));
 		let late = 0;
+		let waiting = 0;
 		let lost = 0;
 		for (const g of view().groups) {
 			const f = g.fates[i];
@@ -94,6 +96,7 @@ export default function MaxAgeDiagram() {
 				const key = `${f.hop === "publisher" ? "upstream " : ""}${CLOCK[f.clock]}`;
 				skipped.set(key, (skipped.get(key) ?? 0) + 1);
 			} else if (f.state === "done" && f.late) late++;
+			else if (f.state === "pending" && g.overdue) waiting++;
 			else if (f.state === "lost") lost++;
 		}
 		const parts = [];
@@ -103,6 +106,7 @@ export default function MaxAgeDiagram() {
 			parts.push(`skipped ${total} (${clocks.map(([k, n]) => `${n} ${k}`).join(", ")})`);
 		}
 		if (late) parts.push(`${late} late`);
+		if (waiting) parts.push(`${waiting} waiting`);
 		if (lost) parts.push(`${lost} gone upstream`);
 		return parts.length ? parts.join(" · ") : "all on time";
 	};

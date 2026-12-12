@@ -38,6 +38,10 @@ const FRAME = 1 / 30; // a group's last frame starts this long before the next g
 export const NORMAL = 3; // uplink capacity, in media seconds per second: plenty of headroom
 export const CONGESTED = 0.4; // less than real time, so the live edge falls behind
 export const CONGESTION = 10; // seconds
+const LATE = 0.25; // seconds past a group's end before the viewer notices it's behind
+
+// Whether group `sequence`, still undelivered at `now`, is already behind schedule; the live group in progress is not.
+export const overdue = (sequence: number, now: number) => now - (sequence + 1) * GROUP > LATE;
 
 export interface Viewer {
 	name: string;
@@ -149,7 +153,7 @@ export class Sim {
 				if (fate.state !== "pending") return;
 				// A group that arrived whole was forwarded whole, whatever its successor's arrival now expires.
 				if (g.uplink.state === "complete") {
-					g.fates[i] = { state: "done", at: this.t, late: this.t - (g.sequence + 1) * GROUP > 0.25 };
+					g.fates[i] = { state: "done", at: this.t, late: overdue(g.sequence, this.t) };
 					return;
 				}
 				if (g.uplink.state === "evicted") {

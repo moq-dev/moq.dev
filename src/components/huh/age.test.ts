@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CONGESTION, expiry, type Fate, GROUP, type Present, Sim, type Viewer } from "./age";
+import { CONGESTION, expiry, type Fate, GROUP, overdue, type Present, Sim, type Viewer } from "./age";
 
 const at = (sequence: number, arrived: number, newest = sequence + 0.9): Present => ({
 	sequence,
@@ -263,5 +263,25 @@ describe("Sim", () => {
 	test("the uplink sends each media second once, however many viewers", () => {
 		const sim = scenario(VIEWERS, 5);
 		for (const g of sim.groups) expect(g.sent).toBeLessThanOrEqual(GROUP + 1e-9);
+	});
+});
+
+describe("overdue", () => {
+	test("the live group in progress is never overdue", () => {
+		expect(overdue(5, 5.9)).toBe(false);
+		expect(overdue(5, 6.25)).toBe(false);
+		expect(overdue(5, 6.3)).toBe(true);
+	});
+
+	test("congestion leaves overdue groups still pending, which the summary must not call on time", () => {
+		const sim = new Sim(
+			VIEWERS.map((v) => ({ ...v })),
+			30,
+		);
+		run(sim, 5);
+		sim.congest();
+		run(sim, 1.5);
+		const waiting = sim.groups.filter((g) => g.fates[1].state === "pending" && overdue(g.sequence, sim.t));
+		expect(waiting.length).toBeGreaterThan(0);
 	});
 });
