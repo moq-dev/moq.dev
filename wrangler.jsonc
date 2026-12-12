@@ -99,6 +99,7 @@
 		},
 		"live": {
 			"name": "moq-dev",
+			"vars": { "VOICE_PROJECT": "pq57wxrxn17yq" },
 			"ratelimits": [{ "name": "VOICE_RATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 2, "period": 60 } }],
 			"route": {
 				"pattern": "moq.dev",
