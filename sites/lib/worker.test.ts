@@ -3,7 +3,7 @@ import { handler } from "./worker";
 
 const worker = handler();
 
-/** A stand-in for the Vite build: only the page exists, behind immutable headers as Cloudflare's are. */
+/** A stand-in for the Vite build: only the page exists. */
 const env = (NOINDEX?: boolean) => ({
 	NOINDEX,
 	ASSETS: {
