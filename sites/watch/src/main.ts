@@ -11,7 +11,7 @@ import "@moq/watch/ui";
 import * as Broadcast from "../../lib/broadcast";
 import * as Try from "../../lib/try";
 
-const DEFAULT_RELAY = import.meta.env.PUBLIC_RELAY_URL ?? "https://cdn.moq.pro";
+const DEFAULT_RELAY = import.meta.env.PUBLIC_RELAY_URL ?? "https://cdn.moq.dev";
 
 // Load the worklets the build emits to /assets/ rather than blob: URLs.
 assets("/assets/");
@@ -58,7 +58,7 @@ function usage() {
 			<p>Publish your own at <a href="https://moq.pub/">moq.pub</a>, then watch
 			it back at the same path here.</p>
 			<p>Optional:<br />
-			<code>?relay=https://cdn.moq.pro</code> &nbsp;
+			<code>?relay=https://cdn.moq.dev</code> &nbsp;
 			<code>?cloudflare=draft-16</code> &nbsp;
 			<code>?jwt=&lt;token&gt;</code></p>
 		</div>`;

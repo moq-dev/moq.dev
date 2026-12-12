@@ -27,6 +27,8 @@
 	"env": {
 		"staging": {
 			"name": "moq-pub-staging",
+			// Keeps staging out of search indexes (src/lib/robots.ts).
+			"vars": { "NOINDEX": true },
 			"route": {
 				"pattern": "new.moq.pub",
 				"custom_domain": true

@@ -80,6 +80,9 @@ build mode="live":
 	bun vite build sites/pub --mode {{mode}}
 	bun vite build sites/watch --mode {{mode}}
 
+	# Staging marks every static asset noindex (src/lib/robots.ts).
+	bun scripts/headers.ts {{mode}} dist sites/pub/dist sites/watch/dist
+
 # Build and deploy all three sites to Cloudflare.
 deploy env="staging": (build env) (deploy-upload env)
 
