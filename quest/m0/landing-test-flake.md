@@ -39,9 +39,7 @@ Steps:
     accounting for the test-before-build order in `justfile` (`ci: check test`)
     and `.github/workflows/pr.yml` (either run the built-HTML check after the
     build, or build as part of the check) and noting that `/huh` lives in
-    `astro.config.ts`'s `UNRELEASED` map until
-    [moq-dev/moq.dev#325](https://github.com/moq-dev/moq.dev/pull/325) moves it
-    into `src/pages/huh.astro` (so a `dist/`-based check must cover `/huh` too).
+    `src/pages/huh.astro` (so a `dist/`-based check must cover `/huh` too).
 - Verify the assertions fail on a deliberately broken variant (e.g., dropping a
   space in the standards paragraph or a `/huh` diagram label), and run
   `src/lib/landing.test.ts` repeatedly under single-core pinning and cold cache
