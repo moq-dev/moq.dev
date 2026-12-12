@@ -63,6 +63,16 @@ describe("clock", () => {
 		expect(log.offset).toBe(1000);
 	});
 
+	test("a replayed publish is not a second, overlapping one", () => {
+		const log = slow();
+		log.agent(publish("bot-audio", 1000, 2000, 1200));
+		// A reconnect restates the window.
+		log.agent(publish("bot-audio", 1000, 2000, 1200));
+		log.received(1000, 210, false);
+		expect(log.offset).toBe(1000);
+		expect(log.error).toBe(10);
+	});
+
 	test("a frame either of two overlapping publishes could have sent leaves the estimate alone", () => {
 		const log = slow();
 		// The barge-in's publish was sent at 215 local, after this frame arrived, but the loose estimate
@@ -249,6 +259,19 @@ describe("heard", () => {
 
 		expect(log.heard({ text: "hi", start: 200, end: 240, track: "bot-audio-1" })).toEqual(["buffered", "buffered"]);
 		expect(log.heard({ text: "hi", start: 200, end: 240, track: "bot-audio" })).toEqual(["interrupted", "interrupted"]);
+	});
+
+	test("a gap found before its publish's record is that track's loss alone", () => {
+		const log = synced();
+		// Found at 1500 local, before the record of the publish holding media 6000 arrived.
+		log.gap(6000, 100, 1500);
+		log.agent(publish("bot-audio", 5000, 7000, 1450));
+		// A replacement sent after the gap was found reuses that media time.
+		log.agent(publish("bot-audio-1", 6000, 8000, 2600));
+		log.buffer([{ start: 6000, end: 8000 }]);
+
+		expect(log.heard({ text: "hi", start: 6000, end: 6040, track: "bot-audio-1" })).toEqual(["buffered", "buffered"]);
+		expect(log.heard({ text: "hi", start: 6000, end: 6040, track: "bot-audio" })).toEqual(["lost", "lost"]);
 	});
 });
 

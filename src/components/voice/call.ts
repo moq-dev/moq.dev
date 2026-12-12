@@ -47,6 +47,15 @@ export interface Word {
 	track?: string;
 }
 
+// Reply media that will never arrive, found at local time `at`, and the publish that held it once known.
+interface Gap {
+	media: number;
+	duration: number;
+	at: number;
+	track?: string;
+	published?: number; // agent
+}
+
 interface Publish {
 	track: string;
 	start: number; // reply media
@@ -97,7 +106,7 @@ function slots(word: Word): number[] {
 export class CallLog {
 	mic: MicFrame[] = [];
 	reply: ReplyFrame[] = [];
-	gaps: { media: number; duration: number; track?: string }[] = [];
+	gaps: Gap[] = [];
 	// Reply media the player holds but has not played: received, decoded or not.
 	buffered: { start: number; end: number }[] = [];
 	// In the order the agent settled on them, which is the order they were said.
@@ -186,6 +195,8 @@ export class CallLog {
 				const end = ms(record, "end_ticks");
 				const at = agentMs(record, "at_ns");
 				if (typeof record.track !== "string" || start === undefined || end === undefined || at === undefined) return;
+				// A reconnect restates the window, and a repeated publish would look like an overlapping one.
+				if (this.publishes.some((p) => p.track === record.track && p.start === start && p.at === at)) return;
 				const publish = { track: record.track, start, end, at };
 				insert(this.publishes, publish, (p) => p.start);
 				this.#longest = Math.max(this.#longest, end - start);
@@ -196,6 +207,15 @@ export class CallLog {
 					if (frame.published !== undefined && frame.published >= at) continue;
 					if (!this.#sentBefore(at, frame.arrive)) continue;
 					this.#published(frame, publish);
+				}
+				// Likewise a gap found before its publish's record, which would otherwise mark every track's
+				// words at that media time lost.
+				for (const gap of this.gaps) {
+					if (gap.media < start || gap.media >= end) continue;
+					if (gap.published !== undefined && gap.published >= at) continue;
+					if (!this.#sentBefore(at, gap.at)) continue;
+					gap.track = publish.track;
+					gap.published = at;
 				}
 				return;
 			}
@@ -264,7 +284,8 @@ export class CallLog {
 	/** Reply media that will never arrive, as found at local time `at`. */
 	gap(media: number, duration: number, at: number) {
 		// A barge-in's track can reuse the media times of the one it replaced, which lost nothing.
-		this.gaps.push({ media, duration, track: this.#holder(media, at)?.track });
+		const publish = this.#holder(media, at);
+		this.gaps.push({ media, duration, at, track: publish?.track, published: publish?.at });
 	}
 
 	/** The reply media the player holds, which runs ahead of the arrivals its decoder has reached. */

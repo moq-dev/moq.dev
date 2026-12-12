@@ -55,6 +55,9 @@ const PICKUP_TIMEOUT_MS = 20_000;
 // A hangup this close to the limit is the limit: the agent stops at its own start time, which
 // lands slightly before our pickup.
 const LIMIT_SLACK_SECS = 15;
+// How long a live call waits for the agent's broadcast to come back before calling it dropped:
+// long enough to ride out a relay reconnect, short of leaving a dead call looking live.
+const RECONNECT_GRACE_MS = 5_000;
 
 const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -417,7 +420,15 @@ export default function VoiceDemo() {
 		});
 		effects.run((effect) => {
 			const active = effect.get(el.broadcast.out.active);
-			if (!active) return;
+			if (!active) {
+				// The agent's broadcast went away mid-call, such as a crashed worker that never said
+				// `session-ending`. Coming back reruns this effect, which cancels the hangup.
+				if (call.liveAt !== undefined) {
+					const timer = setTimeout(() => hangup(call), RECONNECT_GRACE_MS);
+					effect.cleanup(() => clearTimeout(timer));
+				}
+				return;
+			}
 			onPickup(call);
 
 			const timeline = active.track(TIMELINE_TRACK).subscribe();
@@ -540,6 +551,8 @@ export default function VoiceDemo() {
 								prop:name={Net.Path.from(call.requestBroadcast)}
 								prop:source="camera"
 								prop:invisible={true}
+								// Without this, an invisible camera source still opens the camera.
+								prop:capture="release"
 							/>
 							<moq-watch
 								ref={(el: MoqWatch) => bindWatch(effects, el, call)}
