@@ -28,7 +28,7 @@ const assets = () => {
 
 type Env = Parameters<typeof worker.fetch>[1];
 
-const send = (url: string, env: ReturnType<typeof assets>, init?: RequestInit) =>
+const send = (url: string, env: ReturnType<typeof assets> & { NOINDEX?: boolean }, init?: RequestInit) =>
 	worker.fetch(new Request(url, init), env as unknown as Env);
 
 const markdown = { headers: { Accept: "text/markdown" } };
@@ -70,6 +70,23 @@ describe("fetch", () => {
 	test("falls back to HTML for a page without Markdown", async () => {
 		const res = await send("https://moq.dev/huh/", assets(), markdown);
 		expect(await res.text()).toBe("<h1>no markdown</h1>");
+	});
+
+	test("marks every response noindex on staging only", async () => {
+		const requests: [string, RequestInit?][] = [
+			["https://moq.dev/"],
+			["https://moq.dev/blog/", markdown],
+			["https://moq.dev/missing"],
+			["https://moq.dev/moq?go-get=1"],
+		];
+		for (const [url, init] of requests) {
+			const live = await send(url, assets(), init);
+			expect(live.headers.get("x-robots-tag")).toBeNull();
+			const staging = await send(url, { ...assets(), NOINDEX: true }, init);
+			expect(staging.headers.get("x-robots-tag")).toBe("noindex");
+			expect(staging.status).toBe(live.status);
+			expect(await staging.text()).toBe(await live.text());
+		}
 	});
 
 	test("serves Markdown only to reads", async () => {

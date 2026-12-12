@@ -1,11 +1,13 @@
 #!/usr/bin/env bun
-// Asserts what only the rendered HTML shows: whitespace around inline markup, and server-rendered /huh diagrams.
+// Asserts what only the rendered HTML shows: whitespace around inline markup, server-rendered /huh diagrams, and
+// each page's canonical link.
 //
 // `just ci` runs it after the build. It reads dist/ rather than starting a dev server, whose cold compile under host
 // load outlasted any test timeout.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { SITE } from "../src/lib/site";
 
 const DIST = "dist";
 
@@ -33,6 +35,35 @@ async function paragraphs(): Promise<string[]> {
 	return found.map((text) => text.replace(/\s+/g, " ").trim());
 }
 
+/** Every `<link rel="canonical">` href in an HTML response. */
+async function canonicals(html: Response): Promise<string[]> {
+	const found: string[] = [];
+	await new HTMLRewriter()
+		.on('link[rel="canonical"]', {
+			element(link) {
+				found.push(link.getAttribute("href") ?? "");
+			},
+		})
+		.transform(html)
+		.text();
+	return found;
+}
+
+/** Each live page names its own moq.dev URL as canonical, and the 404 page, served at every missing path, names none. */
+async function checkCanonicals(errors: string[]) {
+	const glob = new Bun.Glob("**/index.html");
+	for await (const path of glob.scan(DIST)) {
+		const route = `/${path.replace(/index\.html$/, "")}`;
+		const want = `${SITE}${route}`;
+		const got = await canonicals(page(route));
+		if (got.length !== 1 || got[0] !== want)
+			errors.push(`${route}: canonical ${JSON.stringify(got)}, want ["${want}"]`);
+	}
+
+	const missing = await canonicals(new Response(Bun.file(join(DIST, "404.html"))));
+	if (missing.length) errors.push(`/404.html: canonical ${JSON.stringify(missing)}, want none`);
+}
+
 async function main(): Promise<number> {
 	const errors: string[] = [];
 
@@ -57,6 +88,8 @@ async function main(): Promise<number> {
 	]) {
 		if (!huh.includes(drawn)) errors.push(`/huh: missing diagram text "${drawn}"`);
 	}
+
+	await checkCanonicals(errors);
 
 	if (errors.length) {
 		console.error(`Rendered pages are broken:\n${errors.map((e) => `  ${e}`).join("\n")}`);
