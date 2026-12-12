@@ -20,10 +20,11 @@ check:
 	quest check
 
 # Run before every push (the pre-push hook does): no CI runs on pull requests.
-# The checks and tests, a live build with its social cards checked, and the dev shell's pins.
+# The checks and tests, a live build with its social cards and rendered pages checked, and the dev shell's pins.
 ci: check test
 	bun astro build --mode live
 	bun scripts/check-og.ts
+	bun scripts/check-pages.ts
 
 	# This revision's dev shell, whose evaluation checks the Nix and package.json
 	# Bun pins, even from a shell entered at an older revision. Evaluating the
