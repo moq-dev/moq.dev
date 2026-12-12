@@ -492,8 +492,286 @@
 	);
 }
 
+/* Proof growth: stacked areas over time */
+.rind-fig .growth {
+	display: block;
+	width: 100%;
+	height: auto;
+	margin-top: 22px;
+	overflow: visible;
+}
+.rind-fig .growth .grid {
+	stroke: var(--line);
+}
+.rind-fig .growth .tick {
+	font-family: var(--mono);
+	font-size: 10.5px;
+	fill: var(--ink-3);
+}
+.rind-fig .growth .mark {
+	stroke: var(--ink-3);
+	stroke-dasharray: 3 3;
+}
+.rind-fig .growth .reveal {
+	transition: width 1.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rind-fig .band.hol,
+.rind-fig .swatch.hol {
+	fill: var(--rind-deep);
+	background: var(--rind-deep);
+}
+.rind-fig .band.lean,
+.rind-fig .swatch.lean,
+.rind-fig .band.full,
+.rind-fig .swatch.full {
+	fill: var(--rind);
+	background: var(--rind);
+}
+.rind-fig .band.vendored,
+.rind-fig .swatch.vendored {
+	fill: var(--rival);
+	background: var(--rival);
+}
+.rind-fig .band.assumed,
+.rind-fig .swatch.assumed {
+	fill: var(--warn);
+	background: var(--warn);
+}
+.rind-fig .band.partial,
+.rind-fig .swatch.partial {
+	fill: var(--rival);
+	background: var(--rival);
+}
+
+/* Grades: one square per operation, per CPU */
+.rind-fig .grades {
+	display: grid;
+	grid-template-columns: auto repeat(var(--hosts), max-content);
+	column-gap: 12px;
+	justify-content: start;
+	align-items: center;
+}
+.rind-fig .grades > div {
+	padding-block: 3px;
+}
+.rind-fig .grades .host {
+	padding-bottom: 8px;
+	font-family: var(--mono);
+	font-size: 11px;
+	line-height: 1.2;
+	white-space: nowrap;
+	color: var(--ink-2);
+}
+.rind-fig .grades .host small {
+	display: block;
+	font-size: 9.5px;
+	color: var(--ink-3);
+}
+.rind-fig .grades .row {
+	max-width: 120px;
+	padding-right: 6px;
+	font-family: var(--mono);
+	font-size: 11px;
+	line-height: 1.2;
+	text-align: right;
+	color: var(--ink-2);
+}
+.rind-fig .grades .section {
+	grid-column: 1 / -1;
+	padding-top: 14px;
+	font-family: var(--display);
+	font-size: 15px;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--ink);
+}
+.rind-fig .grades .trio {
+	gap: 1px;
+}
+.rind-fig .grades .trio i {
+	width: 6px;
+	height: 6px;
+	border-radius: 1px;
+}
+.rind-fig .trio .full {
+	background: var(--rind);
+	box-shadow: 0 0 6px rgb(34 197 94 / 45%);
+}
+.rind-fig .trio .assumed {
+	background: var(--warn);
+}
+.rind-fig .trio .partial {
+	background: linear-gradient(90deg, var(--rind) 50%, var(--rival-2) 50%);
+}
+.rind-fig .trio .unproven {
+	background: var(--rival-2);
+}
+.rind-fig .trio .untimed {
+	border: 1px solid var(--line);
+}
+
+/* Speed × proof matrix: a shaded bar per library and family, marked with its proof */
+.rind-fig .tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 20px;
+}
+.rind-fig .tabs button {
+	padding: 3px 10px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	font-family: var(--mono);
+	font-size: 11px;
+	color: var(--ink-2);
+	cursor: pointer;
+}
+.rind-fig .tabs button[aria-selected="true"] {
+	border-color: var(--rind);
+	background: rgb(34 197 94 / 10%);
+	color: var(--rind);
+}
+.rind-fig .heat.matrix {
+	grid-template-columns: auto repeat(var(--libs), 58px);
+	min-width: 590px;
+}
+.rind-fig .matrix .head {
+	align-self: end;
+	text-align: center;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	line-height: 1.15;
+}
+.rind-fig .speed {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+}
+.rind-fig .shade {
+	display: block;
+	width: 38px;
+	height: 10px;
+	border-radius: 3px;
+}
+.rind-fig .shade.ramp {
+	width: 64px;
+}
+.rind-fig .unproven > .shade {
+	opacity: 0.25;
+}
+.rind-fig .speed b,
+.rind-fig .glyph {
+	width: 10px;
+	font-size: 11px;
+	line-height: 1;
+	text-align: center;
+}
+.rind-fig .full > b,
+.rind-fig .glyph.full {
+	color: var(--rind);
+}
+.rind-fig .assumed > b,
+.rind-fig .glyph.assumed {
+	color: var(--warn);
+}
+.rind-fig .partial > b::before,
+.rind-fig .glyph.partial::before {
+	content: "";
+	display: block;
+	width: 9px;
+	height: 9px;
+	border: 1.5px solid var(--rind);
+	border-radius: 50%;
+	box-sizing: border-box;
+	background: linear-gradient(90deg, var(--rind) 50%, transparent 50%);
+}
+
+/* Trust: what agents wrote, what machines check, what you trust */
+.rind-fig .trust {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr auto 1fr;
+	gap: 10px;
+	align-items: start;
+	margin-top: 22px;
+}
+.rind-fig .trust .arrow {
+	align-self: center;
+	font-family: var(--display);
+	font-size: 28px;
+	color: var(--ink-3);
+}
+.rind-fig .trust .col {
+	display: grid;
+	gap: 8px;
+}
+.rind-fig .trust .heading {
+	font-family: var(--display);
+	font-size: 22px;
+	font-weight: 900;
+	text-transform: uppercase;
+	line-height: 1;
+}
+.rind-fig .trust .heading small {
+	display: block;
+	margin-top: 4px;
+	font-family: var(--mono);
+	font-size: 10.5px;
+	font-weight: 400;
+	text-transform: none;
+	color: var(--ink-3);
+}
+.rind-fig .trust .box {
+	display: grid;
+	gap: 2px;
+	padding: 8px 10px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: var(--frame-2);
+	font-size: 12px;
+	line-height: 1.35;
+}
+.rind-fig .trust .box b {
+	font-family: var(--mono);
+	font-size: 12.5px;
+}
+.rind-fig .trust .detail {
+	color: var(--ink-2);
+}
+.rind-fig .trust .wrote .heading,
+.rind-fig .trust .wrote .box b {
+	color: var(--ink-3);
+}
+.rind-fig .trust .wrote .box {
+	border-style: dashed;
+}
+.rind-fig .trust .checks .heading,
+.rind-fig .trust .checks .box b {
+	color: var(--rind);
+}
+.rind-fig .trust .checks .box {
+	border-color: rgb(34 197 94 / 35%);
+}
+.rind-fig .trust .trusted .heading,
+.rind-fig .trust .trusted .box b {
+	color: var(--warn);
+}
+.rind-fig .trust .trusted .box {
+	border-color: rgb(245 158 11 / 40%);
+}
+@media (max-width: 720px) {
+	.rind-fig .trust {
+		grid-template-columns: 1fr;
+	}
+	.rind-fig .trust .arrow {
+		justify-self: center;
+		transform: rotate(90deg);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
-	.rind-fig .bar .fill {
+	.rind-fig .bar .fill,
+	.rind-fig .growth .reveal {
 		transition: none;
 	}
 }
