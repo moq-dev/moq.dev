@@ -6,7 +6,7 @@
 default:
   just --list
 
-# Run the CI checks
+# Run the checks.
 check:
 	bun install --frozen-lockfile
 
@@ -19,11 +19,16 @@ check:
 	# Validate the quest tree
 	quest check
 
-# Run what CI runs: the checks and tests, a live build with its social cards checked, and the dev shell's pins.
+# Run before every push (the pre-push hook does): no CI runs on pull requests.
+# The checks and tests, a live build with its social cards checked, and the dev shell's pins.
 ci: check test
 	bun astro build --mode live
 	bun scripts/check-og.ts
-	nix eval --raw ".#devShells.$(nix eval --impure --raw --expr builtins.currentSystem).default.drvPath" > /dev/null
+
+	# This revision's dev shell, whose evaluation checks the Nix and package.json
+	# Bun pins, even from a shell entered at an older revision. Evaluating the
+	# Linux shell builds nothing, so it works from any host.
+	nix eval --raw .#devShells.x86_64-linux.default.drvPath > /dev/null
 
 # Automatically fix some issues.
 fix:
@@ -33,7 +38,7 @@ fix:
 	# Format and lint
 	bunx biome check --fix
 
-# Run any CI tests
+# Run the tests.
 test:
 	# Run the JS tests via node.
 	bun test
@@ -66,6 +71,9 @@ upgrade:
 build mode="live":
 	bun i
 	bun astro build --mode {{mode}}
+
+	# Only the built HTML shows whether each page's social card renders.
+	bun scripts/check-og.ts
 
 	# The moq.pub and moq.watch player sites, which share these .env files.
 	bun vite build sites/pub --mode {{mode}}

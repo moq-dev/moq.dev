@@ -4,10 +4,10 @@
 
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { type Card, OG_CARDS } from "./cards.ts";
 
-const ROOT = join(dirname(new URL(import.meta.url).pathname), "..", "..");
+const ROOT = join(import.meta.dirname, "..", "..");
 
 // Maps each card's `ogOut` to the fingerprint of the inputs it was rendered
 // from and the digest of the PNG that render wrote.
@@ -34,22 +34,15 @@ function blogCards(): Card[] {
 		.map((name) => {
 			const slug = basename(name, ".mdx");
 			const fm = frontmatter(readFileSync(join(dir, name), "utf8"));
-			const date = fm.date
-				? new Date(fm.date).toLocaleDateString("en-US", {
-						year: "numeric",
-						month: "short",
-						day: "numeric",
-						timeZone: "UTC",
-					})
-				: undefined;
+			const fit = fm.coverFit;
+			if (fit !== undefined && fit !== "cover" && fit !== "contain") {
+				throw new Error(`${name}: coverFit must be cover or contain, not ${fit}`);
+			}
 			return {
 				slug: `og-blog-${slug}`,
-				eyebrow: date,
 				title: fm.title ?? slug,
-				sub: fm.description,
 				blogCover: fm.cover?.replace(/^\/+/, ""),
-				url: `moq.dev/blog/${slug}`,
-				note: fm.author ? `by ${fm.author}` : undefined,
+				blogCoverFit: fit,
 				ogOut: `public/og/blog/${slug}.png`,
 			};
 		});
