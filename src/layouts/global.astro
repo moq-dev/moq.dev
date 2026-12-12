@@ -1,7 +1,7 @@
 ---
 import MotionToggle from "@/components/motion-toggle.astro";
 import { day, jsonLd } from "@/lib/schema";
-import { SITE_DESCRIPTION } from "@/lib/site";
+import { markdownPath, SITE_DESCRIPTION } from "@/lib/site";
 import { homepage } from "@/socials";
 import "./global.css";
 
@@ -31,6 +31,9 @@ if (frontmatter?.description) description = frontmatter.description;
 
 const siteUrl = Astro.site?.toString().replace(/\/$/, "") ?? "https://moq.dev";
 const pageUrl = new URL(Astro.url.pathname, siteUrl).toString();
+// Every page but the 404 has a Markdown version, written after the build (see astro.config.ts). The link
+// is relative so it stays on the host serving the page, which has the Markdown for its own build.
+const markdownUrl = /^\/404\/?$/.test(Astro.url.pathname) ? undefined : markdownPath(Astro.url.pathname);
 const fullTitle = title ? `${title} - Media over QUIC` : "Media over QUIC";
 const fullDescription = description || SITE_DESCRIPTION;
 // Blog posts use their generated 1200x675 OG card (`/og/blog/<slug>.png`) while
@@ -83,6 +86,7 @@ const schema = jsonLd(
 		<link rel="icon" type="image/svg+xml" href="/layout/favicon.svg" />
 		<link rel="icon" type="image/png" href="/layout/favicon.png" />
 		<link rel="alternate" type="application/rss+xml" title="moq.dev RSS Feed" href={new URL("rss.xml", Astro.site)} />
+		{markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
 		<meta name="generator" content={Astro.generator} />
 		<title>{fullTitle}</title>
 
