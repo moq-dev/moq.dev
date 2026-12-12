@@ -97,9 +97,14 @@ function above<T>(list: T[], value: number, key: (t: T) => number): number {
 	return lo;
 }
 
+// No word lasts this long; a longer span is a timing bug, and gets no underline.
+const MAX_WORD_MS = 10_000;
+
 // Each FRAME_MS of a word, the middle of the frame it should fall in.
 function slots(word: Word): number[] {
-	const count = Math.max(1, Math.round((word.end - word.start) / FRAME_MS));
+	const span = word.end - word.start;
+	if (!(span >= 0 && span <= MAX_WORD_MS)) return [];
+	const count = Math.max(1, Math.round(span / FRAME_MS));
 	return Array.from({ length: count }, (_, i) => word.start + (i + 0.5) * FRAME_MS);
 }
 
@@ -299,7 +304,8 @@ export class CallLog {
 		if (media === undefined || (this.#head !== undefined && media < this.#head)) return;
 		this.#head = media;
 		for (const frame of this.reply) {
-			if (!frame.played && !frame.discarded && frame.media <= media) frame.played = true;
+			// Strictly past its start: the ring's read index sits on the first frame before playing any of it.
+			if (!frame.played && !frame.discarded && frame.media < media) frame.played = true;
 		}
 	}
 

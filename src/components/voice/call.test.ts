@@ -209,7 +209,7 @@ describe("heard", () => {
 		const log = synced();
 		log.received(20, 120, false);
 		log.buffer([{ start: 40, end: 80 }]);
-		log.playhead(0);
+		log.playhead(20);
 
 		expect(log.heard({ text: "hi", start: 0, end: 100, track: "bot-audio" })).toEqual([
 			"delivered",
@@ -218,6 +218,20 @@ describe("heard", () => {
 			"buffered",
 			"flight",
 		]);
+	});
+
+	test("the frame the playhead anchors on is still buffered", () => {
+		const log = synced();
+		log.playhead(0);
+		expect(log.heard({ text: "hi", start: 0, end: 20, track: "bot-audio" })).toEqual(["buffered"]);
+	});
+
+	test("a word with a span no word has gets no underline", () => {
+		const log = synced();
+		for (const end of [Number.POSITIVE_INFINITY, Number.NaN, 3_600_000, -20]) {
+			expect(log.heard({ text: "hi", start: 0, end, track: "bot-audio" })).toEqual([]);
+			expect(log.sent({ text: "hi", start: 0, end })).toEqual([]);
+		}
 	});
 
 	test("a retired track's word is interrupted, arrived or not", () => {

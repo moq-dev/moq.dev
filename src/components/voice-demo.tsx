@@ -86,6 +86,9 @@ const LIMIT_SLACK_SECS = 15;
 // How long a live call waits for the agent's broadcast to come back before calling it dropped:
 // long enough to ride out a relay reconnect, short of leaving a dead call looking live.
 const RECONNECT_GRACE_MS = 5_000;
+// How soon to read the status again after a read fails, doubling up to the max.
+const STATUS_RETRY_MS = 1_000;
+const STATUS_RETRY_MAX_MS = 30_000;
 
 function parseAgentStatus(raw: unknown): AgentStatus | undefined {
 	if (!raw || typeof raw !== "object") return undefined;
@@ -463,23 +466,31 @@ export default function VoiceDemo() {
 				setAgentStatus(undefined);
 				return;
 			}
-			const track = active.track("status").subscribe();
-			effect.cleanup(() => track.close());
-			const consumer = new Json.Snapshot.Consumer<unknown>({ track });
+			// A read can fail while the broadcast stays up, so subscribe again, backing off, until it goes.
+			let track: { close(): void } | undefined;
+			effect.cleanup(() => track?.close());
 			effect.spawn(async () => {
-				for (;;) {
-					let next: Awaited<ReturnType<typeof consumer.latest>>;
+				for (let backoff = STATUS_RETRY_MS; ; backoff = Math.min(backoff * 2, STATUS_RETRY_MAX_MS)) {
+					const subscribed = active.track("status").subscribe();
+					track = subscribed;
+					const consumer = new Json.Snapshot.Consumer<unknown>({ track: subscribed });
 					try {
-						next = await consumer.latest();
+						for (;;) {
+							const next = await consumer.latest();
+							// A finished track: the worker is going away, and its broadcast with it.
+							if (!next) return setAgentStatus(undefined);
+							setAgentStatus(parseAgentStatus(next.value));
+							backoff = STATUS_RETRY_MS;
+						}
 					} catch {
 						setAgentStatus(undefined);
-						break;
+						subscribed.close();
 					}
-					if (!next) {
-						setAgentStatus(undefined);
-						break;
+					try {
+						await Clock.sleep(Clock.Nano.fromMilli(Clock.Milli(backoff)), { signal: effect.abort });
+					} catch {
+						return; // The broadcast changed or the page went away.
 					}
-					setAgentStatus(parseAgentStatus(next.value));
 				}
 			});
 		});
@@ -504,6 +515,8 @@ export default function VoiceDemo() {
 
 	const bindWatch = (effects: Signals.Effect, el: MoqWatch, current: Call) => {
 		const seen = { epoch: undefined as string | undefined, seq: -1 };
+		// The newest timeline record applied to the log, kept across reconnects of this call's player.
+		let applied = -1;
 		const segments = new Set<unknown>();
 		effects.run((effect) => {
 			const root = effect.get(el.audio.out.root);
@@ -552,7 +565,10 @@ export default function VoiceDemo() {
 			const records = new Json.Window.Consumer<AgentRecord>({ track: timeline });
 			effect.spawn(async () => {
 				for await (const { value } of records) {
-					if ("push" in value) current.log.agent(value.push.value);
+					// A resubscribe after a reconnect restates the window; apply each record once.
+					if (!("push" in value) || value.push.index <= applied) continue;
+					applied = value.push.index;
+					current.log.agent(value.push.value);
 				}
 			});
 

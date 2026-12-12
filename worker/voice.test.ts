@@ -74,11 +74,12 @@ describe("POST /voice/token", () => {
 
 		// The exact grant on the wire, in the legacy prefix form every relay reads.
 		const now = Date.now() / 1000;
+		// The signer orders patterns, so compare the subscribe list as a set.
 		const payload = decode(ticket.token);
-		expect(payload).toEqual({
+		expect({ ...payload, get: payload.get.toSorted() }).toEqual({
 			root: PROJECT,
 			put: [Voice.caller(ticket.id)],
-			get: [Voice.agent(ticket.id), Voice.STATUS],
+			get: [Voice.agent(ticket.id), Voice.STATUS].toSorted(),
 			exp: ticket.expiresAt,
 		});
 		expect(ticket.expiresAt).toBeGreaterThan(now + Voice.TOKEN_SECS - 5);
