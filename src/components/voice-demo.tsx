@@ -9,7 +9,7 @@ import type MoqPublish from "@moq/publish/element";
 import { assets as watchAssets } from "@moq/watch";
 import "@moq/watch/element";
 import type MoqWatch from "@moq/watch/element";
-import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
 import { type AgentRecord, CallLog } from "./voice/call";
 import Cat from "./voice/cat";
 import Transcript, { type Turn } from "./voice/transcript";
@@ -203,15 +203,6 @@ export default function VoiceDemo() {
 
 	const stop = () => finish(generation, undefined);
 	onCleanup(stop);
-
-	// Surface worker offline/budget refusal immediately if it happens while waiting for pickup.
-	createEffect(() => {
-		const state = agentStatus();
-		const call = current;
-		if (phase() !== "connecting" || !call || call.liveAt !== undefined) return;
-		if (!state && relayConnected()) return finish(call.gen, "offline");
-		if (state?.budget_exhausted) return finish(call.gen, "daily_budget");
-	});
 
 	const start = async () => {
 		if (phase() !== "idle") return;
@@ -478,8 +469,9 @@ export default function VoiceDemo() {
 		}
 		if (state.budget_exhausted) return OUTCOMES.daily_budget;
 		if (state.busy) return `Every line is busy (${state.active}/${state.max}). Try again in a few minutes.`;
-		const mins = Math.round(state.max_duration_secs / 60);
-		return `${mins} minutes, English, self-hosted preview (${state.active}/${state.max} active). Needs your microphone.`;
+		const secs = state.max_duration_secs;
+		const limit = secs < 60 ? `${secs} seconds` : `${Math.round(secs / 60)} minute${secs < 90 ? "" : "s"}`;
+		return `${limit}, English, self-hosted preview (${state.active}/${state.max} active). Needs your microphone.`;
 	};
 
 	const canStart = () => {
