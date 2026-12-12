@@ -137,7 +137,7 @@ export function hops(path: readonly string[]): string[] {
 // The call the diagram draws: four regional relays meshed together, five people, and a LAN shortcut two of them
 // can turn on. Mesh latencies are rough one-way figures; sfo–fra and nyc–tyo are direct but slower than going
 // around, so ranking by latency and ranking by hops disagree about them.
-export const RELAYS = ["sfo", "nyc", "fra", "tyo"] as const;
+const RELAYS = ["sfo", "nyc", "fra", "tyo"] as const;
 export const PEOPLE = ["alice", "bob", "carol", "dai", "emi"] as const;
 export const NODES: Node[] = [
 	...RELAYS.map((id) => ({ id, relay: true })),

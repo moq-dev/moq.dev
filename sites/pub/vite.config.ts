@@ -3,7 +3,7 @@ import { worklet } from "../../moq/js/common/vite-plugin-worklet.ts";
 import { routing } from "../lib/dev";
 
 // moq.pub — a static Vite build of the @moq/publish player. The Worker in
-// src/worker.ts serves the dist/ output.
+// ../lib/worker.ts serves the dist/ output.
 export default defineConfig({
 	// Share the repo-root .env files with the Astro site, which means Astro's
 	// PUBLIC_ prefix rather than Vite's default VITE_.

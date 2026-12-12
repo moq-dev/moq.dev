@@ -1,8 +1,7 @@
 ---
 import MotionToggle from "@/components/motion-toggle.astro";
-import { day, jsonLd } from "@/lib/schema";
-import { markdownPath, SITE_DESCRIPTION } from "@/lib/site";
-import { homepage } from "@/socials";
+import { AUTHORS, day, jsonLd } from "@/lib/schema";
+import { markdownPath, SITE, SITE_DESCRIPTION } from "@/lib/site";
 import "./global.css";
 
 // NOTE: This is magically used as the type for Astro.props
@@ -29,8 +28,7 @@ let { title, frontmatter, description, cover: coverProp, bare } = Astro.props;
 if (frontmatter?.title) title = frontmatter.title;
 if (frontmatter?.description) description = frontmatter.description;
 
-const siteUrl = Astro.site?.toString().replace(/\/$/, "") ?? "https://moq.dev";
-const pageUrl = new URL(Astro.url.pathname, siteUrl).toString();
+const pageUrl = new URL(Astro.url.pathname, SITE).toString();
 // Every page but the 404 has a Markdown version, written after the build (see astro.config.ts). The link
 // is relative so it stays on the host serving the page, which has the Markdown for its own build.
 const missing = /^\/404\/?$/.test(Astro.url.pathname);
@@ -45,7 +43,7 @@ const fullDescription = description || SITE_DESCRIPTION;
 const blogSlug = frontmatter?.date ? Astro.url.pathname.match(/^\/blog\/([^/]+)\/?$/)?.[1] : undefined;
 // Scrapers won't render an SVG, so a page's own cover must be a raster card.
 const cover = blogSlug ? `/og/blog/${blogSlug}.png` : (coverProp ?? frontmatter?.cover);
-const ogImage = new URL(cover ?? "/layout/og.png", siteUrl).toString();
+const ogImage = new URL(cover ?? "/layout/og.png", SITE).toString();
 
 // moq.wtf for staging builds, moq.pro for live (and local dev).
 const proUrl = import.meta.env.MODE === "staging" ? "https://moq.wtf" : "https://moq.pro";
@@ -83,14 +81,14 @@ const schema = jsonLd(
 ---
 
 <!doctype html>
-<html lang="en" class="sl-theme-dark">
+<html lang="en">
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="description" content={fullDescription} />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/layout/favicon.svg" />
 		<link rel="icon" type="image/png" href="/layout/favicon.png" />
-		<link rel="alternate" type="application/rss+xml" title="moq.dev RSS Feed" href={new URL("rss.xml", Astro.site)} />
+		<link rel="alternate" type="application/rss+xml" title="moq.dev RSS Feed" href={`${SITE}/rss.xml`} />
 		{canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
 		{markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
 		<meta name="generator" content={Astro.generator} />
@@ -245,8 +243,8 @@ const schema = jsonLd(
 								{frontmatter?.author && (
 									<>
 										<span aria-hidden="true" class="text-line-strong">/</span>
-										{frontmatter.author === "kixelated" ? (
-											<a href={homepage} class="text-ink-2 no-underline transition-colors hover:text-accent-ink">
+										{AUTHORS.has(frontmatter.author) ? (
+											<a href={AUTHORS.get(frontmatter.author)?.url} class="text-ink-2 no-underline transition-colors hover:text-accent-ink">
 												{frontmatter.author}
 											</a>
 										) : (

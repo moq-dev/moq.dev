@@ -11,6 +11,10 @@ Direct dependencies across all ecosystems (package manifests, flake inputs, tool
 - Fork drift: diff commits both ways against upstream, port worthwhile fixes, and drop obsolete patches.
 - Held-back majors: what blocks each and its cost.
 - Dead weight: unused dependencies or ones replaceable by the platform or an existing dependency.
+  The code audit in [#360](https://github.com/moq-dev/moq.dev/pull/360) ran `knip` and left its dependency
+  findings here: `@moq/json`, `@microsoft/api-extractor`, and `rolldown` have no importer in this repository (the
+  `moq` workspaces may need the hoisted ones), and `src/lib/markdown.ts` imports types from `mdast`, which
+  `package.json` does not declare.
 - Land trivial bumps in the PR; non-trivial upgrades, feature adoptions, workaround removals, and replacements are follow-up quests. Record the cutoff date as the baseline in the PR.
 
 ## Role

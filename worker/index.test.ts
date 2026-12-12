@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { workerFirst } from "../src/lib/site";
 import worker, { prefersMarkdown } from "./index";
 
 /** A stand-in for the static assets: the pages and Markdown versions below, recording what the Worker asked for. */
@@ -107,5 +108,25 @@ describe("prefersMarkdown", () => {
 		expect(prefersMarkdown("text/*")).toBe(false);
 		expect(prefersMarkdown("*/*")).toBe(false);
 		expect(prefersMarkdown("")).toBe(false);
+	});
+});
+
+describe("run_worker_first", () => {
+	test("wrangler.jsonc runs the Worker first for the paths workerFirst names", async () => {
+		const config = Bun.JSONC.parse(await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text());
+		const patterns = (config as { assets: { run_worker_first: string[] } }).assets.run_worker_first;
+
+		// Cloudflare's rules: a `*` matches across slashes, and a `!` pattern beats every other.
+		const matches = (pattern: string, path: string) =>
+			new RegExp(`^${pattern.split("*").map(RegExp.escape).join(".*")}$`).test(path);
+		const first = (path: string) =>
+			!patterns.some((p) => p.startsWith("!") && matches(p.slice(1), path)) &&
+			patterns.some((p) => !p.startsWith("!") && matches(p, path));
+
+		const paths = ["/", "/404.html", "/_astro/main.js", "/_astro/missing", "/1", "/Blog", "/-", "/.well-known/x"];
+		for (const letter of "abcdefghijklmnopqrstuvwxyz") {
+			paths.push(`/${letter}`, `/${letter}x/y/`, `/${letter}.md`, `/${letter}x/y.png`, `/${letter}x.y/z`);
+		}
+		for (const path of paths) expect([path, first(path)]).toEqual([path, workerFirst(path)]);
 	});
 });

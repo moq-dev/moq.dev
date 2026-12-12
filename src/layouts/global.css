@@ -21,8 +21,7 @@
 	--color-on-accent: #052e14;
 	--color-tint: rgba(148, 163, 184, 0.08);
 
-	/* Keep Tailwind green-400/500 locked to the hand-drawn brand green. */
-	--color-green-400: #4ade80;
+	/* Keep Tailwind green-500 locked to the hand-drawn brand green. */
 	--color-green-500: #22c55e;
 
 	/* DM Sans for reading, Public Sans for display headings, DM Mono for

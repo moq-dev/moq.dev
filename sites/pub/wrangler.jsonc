@@ -7,14 +7,14 @@
 	"compatibility_date": "2025-08-13",
 	"account_id": "dd618f5dbd5da77b8296f1613c301f5c",
 
-	"main": "src/worker.ts",
+	"main": "../lib/worker.ts",
 
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS",
 
 		// `/` matches index.html, so without this the asset server answers it and the
-		// Worker never gets to invent a broadcast and redirect. Every other path
+		// Worker never gets to redirect the old `?name=` links. Every other path
 		// misses the assets and falls through to the Worker on its own.
 		"run_worker_first": ["/"]
 	},

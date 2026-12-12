@@ -3,7 +3,7 @@
 // Worker adds it too when its wrangler env sets `NOINDEX`.
 
 /** The header that keeps a staging response out of search indexes. */
-export const NOINDEX = { name: "X-Robots-Tag", value: "noindex" } as const;
+const NOINDEX = { name: "X-Robots-Tag", value: "noindex" } as const;
 
 /** A build mode `just build` accepts. */
 export type Mode = "staging" | "live";

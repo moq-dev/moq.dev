@@ -43,7 +43,7 @@
               {
                 packages = with pkgs; [
                   # Everything in the justfile runs through bun: astro, vite, biome,
-                  # tsc, and wrangler are all `bun run` or `bunx`.
+                  # tsc, and wrangler are all `bun <tool>` or `bunx`.
                   #
                   # Keep package.json aligned when nixpkgs changes Bun. The deploy
                   # workflow reads package.json; entering this shell checks the assertion above.
