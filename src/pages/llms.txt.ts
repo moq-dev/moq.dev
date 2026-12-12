@@ -1,7 +1,9 @@
 import { type Page, pages } from "../lib/pages";
-import { SITE_DESCRIPTION } from "../lib/site";
+import { markdownPath, SITE, SITE_DESCRIPTION } from "../lib/site";
 
-const entry = (page: Page) => `- [${page.title}](${page.url})${page.description ? `: ${page.description}` : ""}`;
+// Each page links its Markdown version, as llmstxt.org suggests.
+const entry = (page: Page) =>
+	`- [${page.title}](${SITE}${markdownPath(new URL(page.url).pathname)})${page.description ? `: ${page.description}` : ""}`;
 
 export function GET() {
 	const all = pages();

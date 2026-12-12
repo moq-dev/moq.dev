@@ -57,4 +57,4 @@ Steps:
 ## Related
 
 - [Agent traffic](/quest/m2/agent-traffic.md) - measures whether Googlebot's staging crawl drops after this ships
-- [Agent Markdown](/quest/m2/agent-markdown.md) - touches `src/layouts/global.astro`, `worker/index.ts`, and `wrangler.jsonc`
+- [Agent Markdown](https://github.com/moq-dev/moq.dev/pull/322) - touches `src/layouts/global.astro`, `worker/index.ts`, and `wrangler.jsonc`
