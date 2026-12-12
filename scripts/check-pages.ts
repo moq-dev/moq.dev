@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 // Asserts what only the rendered HTML shows: whitespace around inline markup, and server-rendered /huh diagrams.
 //
-// `just ci` runs it after a staging build, which includes the unreleased pages. It reads dist/ rather than starting
-// a dev server, whose cold compile under host load outlasted any test timeout.
+// `just ci` runs it after the build. It reads dist/ rather than starting a dev server, whose cold compile under host
+// load outlasted any test timeout.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -42,10 +42,19 @@ async function main(): Promise<number> {
 
 	// Each diagram renders on the server, pre-seeded, so a crash in one shows up here rather than as a blank card.
 	const huh = await page("/huh").text();
-	for (const id of ["quic", "congestion", "groups", "tracks", "discovery"]) {
+	for (const id of ["quic", "congestion", "groups", "tracks", "discovery", "routing", "timestamps", "max-age", "why"]) {
 		if (!huh.includes(`id="${id}"`)) errors.push(`/huh: missing section id="${id}"`);
 	}
-	for (const drawn of ["over TCP", "SENT", "behind live", "pushing every track", "take it online or offline"]) {
+	for (const drawn of [
+		"over TCP",
+		"SENT",
+		"behind live",
+		"pushing every track",
+		"take it online or offline",
+		"long-haul copies",
+		"Start=",
+		"ASKS MAX AGE",
+	]) {
 		if (!huh.includes(drawn)) errors.push(`/huh: missing diagram text "${drawn}"`);
 	}
 
