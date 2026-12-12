@@ -151,6 +151,10 @@
 		"inputs": "45f42e11b4b4c061f6c4f8caf8ce3ef929184413614012eeac5a5f2bcb8859fa",
 		"png": "72d41c2c71e86d612a36bf28041a09c7ea302454519f2b5835a05b3988b2bc60"
 	},
+	"public/og/page/huh.png": {
+		"inputs": "7b973c7bfd01aefaf5ab7c971f35f35332a13753eaa70e34fd85e79a460ef369",
+		"png": "7bca425c661496ed48131b674e9e631fe4e968492fddb18ee1cfbd0c1e51b181"
+	},
 	"public/og/page/interactive.png": {
 		"inputs": "de9e02b04b27f5ad7cf6b7815c21d1f343adfcd63f7a581b5164f9bceb72deee",
 		"png": "cced530ac418ac096b91840b03ca2007d288b3b26ce193c7d7ff2c878a6ed8a1"

@@ -132,6 +132,15 @@ export const OG_CARDS: Card[] = [
 		ogOut: "public/og/page/watch.png",
 	},
 	{
+		slug: "og-huh",
+		eyebrow: "explainer",
+		title: "**Huh?**",
+		sub: "An interactive explainer of how Media over QUIC works.",
+		art: "huh/cat-huh.svg",
+		url: "moq.dev/huh",
+		ogOut: "public/og/page/huh.png",
+	},
+	{
 		slug: "og-blog",
 		title: "Media over QUIC **Blog**",
 		art: "blog/open-for-business/viewers-1.svg",
