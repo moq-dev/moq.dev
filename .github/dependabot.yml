@@ -9,7 +9,8 @@
 # bypass the cooldown. It only gates Dependabot-driven updates, not a manual
 # `bun update`.
 #
-# Nix flake inputs are updated weekly by Dependabot.
+# Nix flake inputs are updated weekly by Dependabot, except nixpkgs: it follows
+# quest/nixpkgs (flake.nix), so it moves only when the quest input is bumped.
 
 version: 2
 updates:
@@ -51,3 +52,5 @@ updates:
       nix:
         patterns:
           - "*"
+    ignore:
+      - dependency-name: "nixpkgs"

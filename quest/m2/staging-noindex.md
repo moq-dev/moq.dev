@@ -45,7 +45,7 @@ Steps:
   `X-Robots-Tag: noindex` is set on staging and absent on live, plus unit tests
   on the `_headers` helper verifying `noindex` is emitted for `staging` and
   omitted for `live` (so `just ci` keeps one full live build instead of
-  doubling build time on every PR).
+  doubling build time on every push).
 - Verify with `just ci`, and after staging deploys confirm with `curl -sI` on
   `https://new.moq.dev/`, `https://new.moq.dev/sitemap.xml`, and
   `https://moq.dev/`.
