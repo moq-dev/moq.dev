@@ -12,9 +12,10 @@ Direct dependencies across all ecosystems (package manifests, flake inputs, tool
 - Held-back majors: what blocks each and its cost.
 - Dead weight: unused dependencies or ones replaceable by the platform or an existing dependency.
   The code audit in [#360](https://github.com/moq-dev/moq.dev/pull/360) ran `knip` and left its dependency
-  findings here: `@moq/json`, `@microsoft/api-extractor`, and `rolldown` have no importer in this repository (the
-  `moq` workspaces may need the hoisted ones), and `src/lib/markdown.ts` imports types from `mdast`, which
-  `package.json` does not declare.
+  findings here: `@moq/json` and `@microsoft/api-extractor` have no importer outside the `moq` submodule, whose
+  workspaces declare their own; `rolldown` is imported only by `moq/js/common/vite-plugin-worklet.ts`, which
+  `astro.config.ts` and both `sites/*/vite.config.ts` load, so it stays; and `src/lib/markdown.ts` imports types
+  from `mdast`, which `package.json` does not declare.
 - Land trivial bumps in the PR; non-trivial upgrades, feature adoptions, workaround removals, and replacements are follow-up quests. Record the cutoff date as the baseline in the PR.
 
 ## Role
