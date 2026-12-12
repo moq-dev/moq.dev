@@ -2,11 +2,11 @@
 
 ## Goal
 
-The merge gate, tests, builds, and shipped artifacts each earn their cost, with regressions since the last baseline fixed or added as follow-ups. Dependencies belong to [the deps audit](/quest/m2/audit-deps.md), instruction size to [the instructions audit](/quest/m2/audit-instructions.md), and scheduled or dispatched jobs plus cache hit rates and cold builds to [the CI audit](/quest/m2/audit-ci.md).
+The merge gate, tests, builds, and shipped artifacts each earn their cost, with regressions since the last baseline fixed or added as follow-ups. Dependencies belong to [the deps audit](/quest/m2/audit-deps.md).
 
 ## Plan
 
-- CI: table every workflow and job the CI audit does not own by unique signal, visibility (gate, alert, or invisible log), and runner minutes (sum job timings; group failures by root cause).
+- CI: table every workflow and job by unique signal, visibility (gate, alert, or invisible log), and runner minutes (sum job timings; group failures by root cause).
 - Merge gate (`just ci`): slowest, flakiest, or low-signal steps, compile time included. Fix flakes at their root cause rather than deleting tests.
 - Tests: per-test timing weighed against bug-catching value.
 - Build and dev loop: cold and incremental build time of each site (repeat an edit before timing), edit-to-signal latency, and recurring flake retries.

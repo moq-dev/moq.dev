@@ -2,7 +2,7 @@
 
 ## Goal
 
-All repository docs outside `quest/` (READMEs, runbooks, site pages describing the code, comments, snippets, and export doc comments) match the code. Agent instructions belong to [the instructions audit](/quest/m2/audit-instructions.md).
+All repository docs outside `quest/` (READMEs, runbooks, site pages describing the code, comments, snippets, and export doc comments) match the code.
 
 ## Plan
 
