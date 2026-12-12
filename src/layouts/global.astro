@@ -48,9 +48,9 @@ const useCasePaths = ["/robotics", "/distribution", "/contribution", "/ai", "/in
 const nav = [
 	{ href: "/demo", word: "Demos" },
 	{ href: "/blog", word: "Blog" },
-	{ href: "https://doc.moq.dev", word: "Docs" },
+	{ href: "/#applications", word: "Apps" },
 	{ href: "/huh", word: "Huh?" },
-	{ href: "/#applications", word: "Applications" },
+	{ href: "https://doc.moq.dev", word: "Docs" },
 ];
 const isActive = (href: string) =>
 	href === "/#applications" ? useCasePaths.some((p) => path.startsWith(p)) : path.startsWith(href);
