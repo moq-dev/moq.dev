@@ -3,8 +3,8 @@
 ## Goal
 
 `.githooks/pre-push` refuses to approve a push whose commits differ from what
-`just ci` checked: a pushed tip other than `HEAD`, or tracked files modified
-since `HEAD`. A failing commit can no longer pass because the checkout holds an
+`just ci` checked: a pushed branch tip other than `HEAD`, or a working tree
+that is not clean (modified tracked files or non-ignored untracked files). A failing commit can no longer pass because the checkout holds an
 uncommitted fix, and pushing another branch is no longer judged by the current
 checkout.
 
@@ -15,11 +15,12 @@ Found re-reviewing [#314](https://github.com/moq-dev/moq.dev/pull/314) and
 check before merge): the hook reads `<local-ref> <local-sha>` lines only to skip
 deletions, then runs `just ci` on the working tree.
 
-- For each non-deletion line, fail with a clear message when `local-sha` is not
-  `git rev-parse HEAD`.
-- Fail when `git diff --quiet HEAD` reports tracked changes. Leave untracked
-  files alone (gitignored scratch such as `.tmp/` is routine), and say so in the
-  hook's comment.
+- For each non-deletion line whose remote ref is under `refs/heads/`, fail with
+  a clear message when `git rev-parse <local-sha>^{commit}` is not
+  `git rev-parse HEAD`; tag pushes carry no new code to check and pass.
+- Fail when `git status --porcelain` prints anything: a committed import of an
+  untracked module would otherwise build locally and break in a fresh checkout.
+  Gitignored scratch such as `.tmp/` is not listed, so it stays usable.
 - Confirm `quest start` and `quest` claim pushes still pass, since they push
   from the claiming worktree.
 - The hook is deleted once the Kixel Quest merge queue is live

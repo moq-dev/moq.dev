@@ -3,7 +3,7 @@
 ## Goal
 
 On `/huh`, each Drop press in the transport demo drops its own packet, and the
-track rack's uplink meter shows every track toggle.
+track rack's uplink readout changes with every track toggle.
 
 ## Plan
 
@@ -18,4 +18,4 @@ Found re-reviewing [#300](https://github.com/moq-dev/moq.dev/pull/300) and
   from the last drop and the current transport.
 - `rate()` in `src/components/huh/tracks.tsx` rounds totals to one decimal of
   Mbps, so toggling `controls.json` on the TV preset (4,630 to 4,638 kbps)
-  shows `4.6 Mbps` both times. Show the uplink total in kbps.
+  shows `4.6 Mbps` both times (the bar already moves). Show the uplink text in kbps.

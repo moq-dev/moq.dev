@@ -3,9 +3,8 @@
 ## Goal
 
 `check-og.test.ts` fails when any input that shapes a committed OG card
-changes, including `tools/cards/render.ts`, the fonts and logo it embeds, and
-the page `description` a card's `sub` copies, not only the card's own fields
-and art.
+changes, including `tools/cards/render.ts` and the fonts and logo it embeds,
+not only the card's own fields and art.
 
 ## Plan
 

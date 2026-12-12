@@ -2,8 +2,8 @@
 
 ## Goal
 
-On the home page, dragging a relay or peer in the hero mesh works with one
-finger on a phone, the background demos' actions (inject loss, fail over an
+On the home page, touch users are never promised a node drag that scrolls the
+page instead, the background demos' actions (inject loss, fail over an
 edge) are reachable from the keyboard, and the hand-drawn icons draw in Firefox.
 
 ## Plan
@@ -14,8 +14,11 @@ item was checked against `main`:
 - Touch drag: nothing under `src/components/fanout` or `src/components/home`
   sets `touch-action`, and `preventDefault()` on `pointerdown` does not stop
   touch panning, so a one-finger drag scrolls the page and fires
-  `pointercancel`. Set `touch-action: none` on a node while dragging (or on the
-  canvas for touch input only, so the page still scrolls elsewhere).
+  `pointercancel`. Browsers read `touch-action` at contact, and the nodes are
+  canvas drawings, so the only hit-testable surface is the whole hero; making
+  it `touch-action: none` would stop page scrolling over the hero. Instead,
+  start no drag for `pointerType === "touch"` (taps still fail over or publish)
+  and drop "drag" from the hint and hover label on coarse pointers.
 - Firefox icons: `drawIcon` in `src/components/home/icons.ts` returns early when
   `naturalWidth` is 0, and the loaded SVGs carry only a `viewBox`. Confirm in
   Firefox first (the dev shell's Playwright ships Chromium only); if it
