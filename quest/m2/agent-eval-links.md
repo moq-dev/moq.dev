@@ -48,10 +48,6 @@ Steps:
   `moq-dev/moq`'s `main` and the new comparison page URL (not just the existing
   `/concept/use-case/` index) is live and returns HTTP 200 on `doc.moq.dev`.
 
-## Required
-
-- [Switch relay host to cdn.moq.dev](/quest/m2/relay-host-cdn-moq-dev.md) - first half of #330
-
 ## Closes
 
 - [#330](https://github.com/moq-dev/moq.dev/issues/330)

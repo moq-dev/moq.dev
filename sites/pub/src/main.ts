@@ -6,7 +6,7 @@ import "@moq/publish/ui";
 import * as Broadcast from "../../lib/broadcast";
 import * as Try from "../../lib/try";
 
-const DEFAULT_RELAY = import.meta.env.PUBLIC_RELAY_URL ?? "https://cdn.moq.pro";
+const DEFAULT_RELAY = import.meta.env.PUBLIC_RELAY_URL ?? "https://cdn.moq.dev";
 
 // Load the worklets the build emits to /assets/ rather than blob: URLs.
 assets("/assets/");
