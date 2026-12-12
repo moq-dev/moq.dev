@@ -12,7 +12,68 @@
 	"assets": {
 		"directory": "./dist",
 		"not_found_handling": "none",
-		"binding": "ASSETS"
+		"binding": "ASSETS",
+		// Pages need the Worker to answer `Accept: text/markdown`, so it runs first for every path
+		// without a dot. Assets have one and skip it, so no Worker bug breaks them, they add no billed
+		// Worker request, and their cache entries don't split on `Accept`. A `*` matches across
+		// slashes, and the patterns take only paths starting with a letter: a negative pattern sends a
+		// miss straight to a bare 404, and a missing /_astro/ file must still reach the Worker, or
+		// public/_headers marks its 404 immutable.
+		"run_worker_first": [
+			"/",
+			"/a*",
+			"/b*",
+			"/c*",
+			"/d*",
+			"/e*",
+			"/f*",
+			"/g*",
+			"/h*",
+			"/i*",
+			"/j*",
+			"/k*",
+			"/l*",
+			"/m*",
+			"/n*",
+			"/o*",
+			"/p*",
+			"/q*",
+			"/r*",
+			"/s*",
+			"/t*",
+			"/u*",
+			"/v*",
+			"/w*",
+			"/x*",
+			"/y*",
+			"/z*",
+			"!/a*.*",
+			"!/b*.*",
+			"!/c*.*",
+			"!/d*.*",
+			"!/e*.*",
+			"!/f*.*",
+			"!/g*.*",
+			"!/h*.*",
+			"!/i*.*",
+			"!/j*.*",
+			"!/k*.*",
+			"!/l*.*",
+			"!/m*.*",
+			"!/n*.*",
+			"!/o*.*",
+			"!/p*.*",
+			"!/q*.*",
+			"!/r*.*",
+			"!/s*.*",
+			"!/t*.*",
+			"!/u*.*",
+			"!/v*.*",
+			"!/w*.*",
+			"!/x*.*",
+			"!/y*.*",
+			"!/z*.*"
+		]
 	},
 
 	// Environment-specific configurations

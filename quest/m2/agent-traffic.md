@@ -25,8 +25,8 @@ window, which the GraphQL Analytics API keeps for 31 days):
   `/wp-config.php` is not
 - moq.dev requests to `/llms.txt`, `/sitemap.xml`, and `/robots.txt`,
   requests to `/.well-known/search` by user agent, and `text/markdown`
-  responses, which stay 0 until
-  [agent Markdown](/quest/m2/agent-markdown.md) ships
+  responses, served since
+  [agent Markdown](https://github.com/moq-dev/moq.dev/pull/322) shipped
 - the `moq-dev` Worker's daily requests; the account is on Workers Paid, so
   this is a cost signal, not a cap
 - whether Crawler Hints is on
