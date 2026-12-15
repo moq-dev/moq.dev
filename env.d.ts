@@ -8,4 +8,8 @@ interface ImportMetaEnv {
 	readonly PUBLIC_API_URL: string;
 	readonly PUBLIC_PUBLISH_URL: string;
 	readonly PUBLIC_WATCH_URL: string;
+	/** The /voice demo's moq.pro project id; unset where the demo isn't set up. */
+	readonly PUBLIC_VOICE_PROJECT?: string;
+	/** The moq.dev Turnstile widget's site key; unset where the demo isn't set up. */
+	readonly PUBLIC_TURNSTILE_SITE_KEY?: string;
 }
