@@ -19,7 +19,7 @@ check:
 	# Validate the quest tree
 	quest check
 
-# Run before every push (the pre-push hook does): no CI runs on pull requests.
+# Run before pushing (Kixel Queue also runs this before landing to main): no CI runs on pull requests.
 # The checks and tests, a live build with its social cards and rendered pages checked, and the dev shell's pins.
 ci: check test
 	bun astro build --mode live

@@ -8,7 +8,7 @@ Read `README.md` for the three sites (moq.dev, moq.pub, moq.watch), setup, and t
 # Development
 
 PRs target `main` and land as squash merges. Release PRs from `main` into `release` land as merge commits.
-No CI runs on pull requests: run `just ci` before pushing (`.githooks/pre-push` does).
+No CI runs on pull requests: run `just ci` locally before pushing (Kixel Queue also runs it before landing to `main`).
 Nobody pushes a Dependabot PR, so whoever merges one runs `just ci` on its head first; it needs no review once it passes.
 Verify in the dev server (`just dev`, `just dev-pub`, `just dev-watch`).
 Hand-drawn art ships as SVG: `just trace` the drawn PNG, compare the two, then commit only the SVG.
