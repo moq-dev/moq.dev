@@ -14,7 +14,7 @@ recurring check (rejected: baseline only; an automated alert, which needs new
 infrastructure to hold the token).
 
 Run `just agent-traffic` (`tools/agent-traffic/report.ts`). It reads
-`cloudflare-observability-token` and `cloudflare-admin-token` from `bws` and
+`cloudflare-observability-token` and `cloudflare-moq-dev-crawler-hints` from `bws` and
 prints, for the 7 days before today (UTC; pass an end date to shift the
 window, which the GraphQL Analytics API keeps for 31 days):
 
@@ -30,6 +30,12 @@ window, which the GraphQL Analytics API keeps for 31 days):
 - the `moq-dev` Worker's daily requests; the account is on Workers Paid, so
   this is a cost signal, not a cap
 - whether Crawler Hints is on
+
+The Crawler Hints token needs only Zone Settings Read on moq.dev. To rotate,
+create a second account token with that grant and compare both reports for
+the same end date. Keep the old value for rollback while replacing the
+Deploy entry. Rerun `just agent-traffic` for that date before revoking the
+old token in Cloudflare and removing its rollback copy.
 
 The `*-User` agents fetch pages while answering a person, so they are the
 closest available proxy for citations.

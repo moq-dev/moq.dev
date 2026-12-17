@@ -3,7 +3,7 @@
 // fills them from bws):
 //
 //   CLOUDFLARE_OBSERVABILITY_TOKEN  GraphQL Analytics: requests, statuses, paths, Worker invocations
-//   CLOUDFLARE_ADMIN_TOKEN          the zone's Crawler Hints flag
+//   CLOUDFLARE_CRAWLER_HINTS_TOKEN  Zone Settings Read on moq.dev for the Crawler Hints flag
 //
 //   bun tools/agent-traffic/report.ts [end]   7 days before `end` (YYYY-MM-DD, UTC), default today
 export {};
@@ -207,7 +207,8 @@ for (const { sum, dimensions } of account.workersInvocationsAdaptive) {
 }
 
 // The zone's cache flags read back as a list of `{ feature, value }` entries; an unset flag has none.
-const flags = (await cloudflare(`/zones/${ZONE}/flags/products/cache/changes`, env("CLOUDFLARE_ADMIN_TOKEN"))).result;
+const flags = (await cloudflare(`/zones/${ZONE}/flags/products/cache/changes`, env("CLOUDFLARE_CRAWLER_HINTS_TOKEN")))
+	.result;
 if (!Array.isArray(flags)) throw new Error(`unexpected cache flags: ${JSON.stringify(flags)}`);
 const hints = flags.filter((f) => f?.feature === "crawlhints_enabled");
 if (hints.length > 1 || hints.some((f) => typeof f.value !== "boolean"))
