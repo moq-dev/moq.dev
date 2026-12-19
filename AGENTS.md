@@ -15,4 +15,4 @@ Hand-drawn art ships as SVG: `just trace` the drawn PNG, compare the two, then c
 A redesign keeps the live site's copy: never write new taglines or marketing lines, and offer plain options when a heading must change.
 
 Quests: before any work, run `quest context` and follow it, unless this session already holds its rules.
-Change Quest skills upstream in kixel-ai/quest and bump the flake input.
+Change Quest skills upstream in kixel-ai/quest.

@@ -7,8 +7,6 @@
     nixpkgs.follows = "quest/nixpkgs";
     flake-utils.url = "github:numtide/flake-utils";
 
-    # The quest CLI, which also serves the quest guide and skills the stubs in
-    # .claude/skills call. Bump the rev to upgrade them.
     quest = {
       url = "github:kixel-ai/quest";
       inputs.flake-utils.follows = "flake-utils";
@@ -19,7 +17,6 @@
     {
       nixpkgs,
       flake-utils,
-      quest,
       ...
     }:
     flake-utils.lib.eachSystem
@@ -32,7 +29,6 @@
         system:
         let
           pkgs = import nixpkgs { inherit system; };
-          quest-cli = quest.packages.${system}.default;
         in
         {
           devShells.default =
@@ -55,9 +51,6 @@
 
                   # The task runner every recipe in the justfile is written for.
                   just
-
-                  # `quest check` and the quest-* skills; see the input.
-                  quest-cli
 
                   # `just trace`, which turns hand-drawn art into SVG.
                   imagemagick
