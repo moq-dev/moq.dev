@@ -1,34 +1,29 @@
-// Section 8: one broadcast, one relay, three viewers with their own `Subscriber Max Age`. Congest the uplink and
-// each viewer handles the backlog its own way, while the publisher still uploads every group once.
-import { createMemo, createSignal, createUniqueId, For, Index, onCleanup, onMount, Show } from "solid-js";
-import { type Clock, CONGESTED, CONGESTION, type Fate, GROUP, NORMAL, overdue, Sim, type Viewer } from "./age";
+// Section 8: one broadcast, one relay, three viewers with their own max age. Congest the uplink and each handles the
+// backlog its own way, while the publisher still uploads every group once.
+import { createMemo, createSignal, For, onCleanup, onMount } from "solid-js";
+import { type Fate, GROUP, overdue, Sim, type Viewer } from "./age";
+import { Canvas, hatch } from "./canvas";
 import { advance, animate } from "./clock";
+import { Feed } from "./feed";
+import { track } from "./feeds";
 import { Button, COLOR, Figure, MONO, Slider, Swatch } from "./ui";
 
+const CAMERA = track("camera");
 const VIEWERS: Viewer[] = [
-	{ name: "Operator / Call", maxAge: 0.5 },
-	{ name: "Couch Viewer", maxAge: 4 },
-	{ name: "Archive Recorder", maxAge: 30 },
+	{ name: "pilot", maxAge: 0.5 },
+	{ name: "couch", maxAge: 4 },
+	{ name: "recorder", maxAge: Number.POSITIVE_INFINITY },
 ];
-const AGES = [0, 0.25, 0.5, 1, 2, 4, 8, 15, 30, 60];
-const RETENTION = [2, 3, 5, 8, 15, 30, 60];
-
-const W = 600;
-const LEFT = 132;
-const RIGHT = 592; // the live edge
-const WINDOW = 18; // groups across the timeline
-const PX = (RIGHT - LEFT) / WINDOW;
-const ROW_H = 20;
-const PUB_Y = 22;
-const RELAY_Y = PUB_Y + ROW_H + 30;
-const VIEW_Y = RELAY_Y + ROW_H + 26;
-const VIEW_GAP = 8;
-const H = VIEW_Y + VIEWERS.length * (ROW_H + VIEW_GAP) + 2;
+const AGES = [0, 0.25, 0.5, 1, 2, 4, 8, Number.POSITIVE_INFINITY];
+const RETENTION = [2, 3, 5, 8, 15, 30];
+const DELAY = 0.15; // what a viewer plays behind live even with no max age
+const WINDOW = 16; // seconds across the timeline
 const PRESEED = WINDOW + 2;
+const PLAYED_OUT = 14; // seconds that show a whole slowdown and its recovery, for when motion is paused
+const FOOTAGE = 4;
 
-const CLOCK: Record<Clock, string> = { timestamp: "ts", arrival: "arr" };
-
-const secs = (s: number) => (s < 1 && s > 0 ? `${s * 1000} ms` : `${s} s`);
+const secs = (s: number) =>
+	s === Number.POSITIVE_INFINITY ? "no limit" : s > 0 && s < 1 ? `${s * 1000} ms` : `${s} s`;
 
 export default function MaxAgeDiagram() {
 	const sim = new Sim(
@@ -36,8 +31,7 @@ export default function MaxAgeDiagram() {
 		5,
 	);
 	const [frame, redraw] = createSignal(undefined, { equals: false });
-	const [news, setNews] = createSignal("");
-	const id = createUniqueId();
+	const [news, setNews] = createSignal("The uplink keeps up, so every viewer has every group.");
 	const tick = (dt: number) => {
 		sim.step(dt);
 		redraw();
@@ -51,8 +45,7 @@ export default function MaxAgeDiagram() {
 		onCleanup(() => clock?.stop());
 	});
 
-	// With motion paused, apply a change at the current time (a zero step re-judges every pending group under the new
-	// budgets), then play it out so its effect shows.
+	// With motion paused, apply a change at the current time (a zero step re-judges every pending group), then play it out.
 	const settle = (seconds = 0) => {
 		if (!clock?.live()) {
 			sim.step(0);
@@ -63,75 +56,38 @@ export default function MaxAgeDiagram() {
 
 	const view = createMemo(() => {
 		frame();
-		const from = sim.t - WINDOW - 1;
-		const groups = sim.groups
-			.filter((g) => g.sequence * GROUP > from)
-			.map((g) => ({
-				sequence: g.sequence,
-				x: RIGHT - (sim.t - g.sequence * GROUP) * PX,
-				produced: Math.min(1, Math.max(0, sim.t - g.sequence * GROUP) / GROUP),
-				sent: g.sent / GROUP,
-				evicted: g.evicted,
-				overdue: overdue(g.sequence, sim.t),
-				fates: g.fates.map((f) => ({ ...f })),
-			}));
 		return {
-			groups,
+			t: sim.t,
 			congested: sim.congested(),
-			upstream: sim.upstream(),
 			retention: sim.retention,
+			upstream: sim.upstream(),
 			budgets: sim.viewers.map((v) => v.maxAge),
+			shown: sim.viewers.map((v, i) => shown(sim, i, v.maxAge)),
+			counts: sim.viewers.map((_, i) => tally(sim, i)),
 		};
 	});
 
-	const summary = (i: number) => {
-		// Skips counted per hop and clock, in a fixed order.
-		const skipped = new Map(["ts", "arr", "upstream ts", "upstream arr"].map((k) => [k, 0]));
-		let late = 0;
-		let waiting = 0;
-		let lost = 0;
-		for (const g of view().groups) {
-			const f = g.fates[i];
-			if (f.state === "skipped") {
-				const key = `${f.hop === "publisher" ? "upstream " : ""}${CLOCK[f.clock]}`;
-				skipped.set(key, (skipped.get(key) ?? 0) + 1);
-			} else if (f.state === "done" && f.late) late++;
-			else if (f.state === "pending" && g.overdue) waiting++;
-			else if (f.state === "lost") lost++;
-		}
-		const parts = [];
-		const clocks = [...skipped].filter(([, n]) => n > 0);
-		if (clocks.length) {
-			const total = clocks.reduce((sum, [, n]) => sum + n, 0);
-			parts.push(`skipped ${total} (${clocks.map(([k, n]) => `${n} ${k}`).join(", ")})`);
-		}
-		if (late) parts.push(`${late} late`);
-		if (waiting) parts.push(`${waiting} waiting`);
-		if (lost) parts.push(`${lost} gone upstream`);
-		return parts.length ? parts.join(" · ") : "all on time";
-	};
-
-	const label =
-		"A publisher sends one broadcast through a relay to three viewers: an operator on a call with a half-second max age, a couch viewer with four seconds, and an archive recorder with thirty. The relay asks the publisher for the widest budget, so each group is uploaded once. Congesting the uplink builds a backlog: the operator skips to the newest group, the couch viewer takes what is under four seconds old, and the recorder backfills everything the publisher still kept.";
-
 	return (
 		<Figure
-			label={label}
+			label="A publisher sends one camera through a relay to three viewers: a pilot with a half-second max age, someone on a couch with four seconds, and a recorder with no limit. Congesting the uplink builds a backlog: the pilot skips to the newest group, the couch takes what is under four seconds old, and the recorder backfills everything the publisher still kept."
+			news={news()}
 			controls={
 				<>
 					<Button
+						primary
 						disabled={view().congested}
 						onClick={() => {
 							sim.congest();
 							setNews(
-								`The uplink drops to ${CONGESTED}× real time for ${CONGESTION} s. The live group still goes first; older groups wait, and each viewer's budget decides what it gives up.`,
+								"The uplink falls below real time for ten seconds. The newest group still goes first, and older ones wait.",
 							);
-							settle(CONGESTION + 4);
+							settle(PLAYED_OUT);
 						}}
 					>
-						{view().congested ? "Congested…" : "Trigger congestion"}
+						{view().congested ? "Congested…" : "Congest"}
 					</Button>
 					<Slider
+						class="w-full sm:w-96"
 						label="publisher max age"
 						min={0}
 						max={RETENTION.length - 1}
@@ -140,135 +96,90 @@ export default function MaxAgeDiagram() {
 						text={secs(view().retention)}
 						onInput={(i) => {
 							sim.retention = RETENTION[i];
-							setNews(`The publisher now keeps superseded groups for ${secs(RETENTION[i])}.`);
+							setNews(`The publisher now keeps old groups for ${secs(RETENTION[i])}.`);
 							settle();
 						}}
 					/>
-					<span class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
+					<span class="flex flex-wrap items-center gap-x-3 gap-y-1 lg:ml-auto">
 						<Swatch color={COLOR.green}>on time</Swatch>
 						<Swatch color={COLOR.sky}>late</Swatch>
-						<Swatch color={COLOR.red} outline>
+						<Swatch color={COLOR.red} hatch>
 							skipped
 						</Swatch>
 						<Swatch color={COLOR.amber} hatch>
-							gone upstream
+							publisher dropped it
 						</Swatch>
 					</span>
-					<p class="min-h-5 w-full text-xs text-ink-3" aria-live="polite">
-						{news()}
-					</p>
 				</>
 			}
 		>
 			<div ref={root}>
-				<svg viewBox={`0 0 ${W} ${H}`} class="block w-full" aria-hidden="true">
-					<defs>
-						<pattern id={`${id}-gone`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-							<rect width="5" height="5" fill="rgba(245, 158, 11, 0.12)" />
-							<rect width="1.5" height="5" fill={COLOR.amber} />
-						</pattern>
-						<clipPath id={`${id}-clip`}>
-							<rect x={LEFT} y={0} width={RIGHT - LEFT + 2} height={H} />
-						</clipPath>
-					</defs>
-
-					<Gutter y={PUB_Y} title="publisher" subtitle={`keeps ${secs(view().retention)}`} />
-					<Gutter y={RELAY_Y} title="relay" subtitle="one upstream sub" />
-
-					{/* The uplink, and what the relay asked for on it. */}
-					<line
-						x1={LEFT}
-						x2={RIGHT}
-						y1={PUB_Y + ROW_H + 15}
-						y2={PUB_Y + ROW_H + 15}
-						stroke={view().congested ? COLOR.red : COLOR.line}
-						stroke-dasharray="2 4"
+				<div class="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[13rem_minmax(0,1fr)]">
+					<p class="text-sm">
+						<span class="font-semibold text-ink">publisher</span>
+						<span class="ml-2 font-mono text-xs text-ink-3 sm:ml-0 sm:block">keeps {secs(view().retention)}</span>
+					</p>
+					<Canvas
+						class="h-9"
+						draw={(c, w, h) => {
+							frame();
+							publisher(c, w, h, sim);
+						}}
 					/>
-					<text
-						x={LEFT}
-						y={PUB_Y + ROW_H + 11}
-						fill={view().congested ? COLOR.red : COLOR.dim}
-						font-size="9.5"
-						font-family={MONO}
-					>
-						{view().congested
-							? `UPLINK CONGESTED · ${CONGESTED}× REAL TIME`
-							: `UPLINK · ${NORMAL}× HEADROOM · EACH GROUP SENT ONCE`}
-					</text>
-					<text x={RIGHT} y={PUB_Y + ROW_H + 11} text-anchor="end" fill={COLOR.dim} font-size="9.5" font-family={MONO}>
-						{`ASKS MAX AGE ${secs(view().upstream).toUpperCase()} (WIDEST)`}
-					</text>
-					<line
-						x1={LEFT}
-						x2={RIGHT}
-						y1={RELAY_Y + ROW_H + 13}
-						y2={RELAY_Y + ROW_H + 13}
-						stroke={COLOR.line}
-						stroke-dasharray="2 4"
-					/>
-
+				</div>
+				<p
+					class="my-3 border-y border-dashed py-2 text-center font-mono text-xs transition-colors"
+					classList={{
+						"border-red-500 text-red-400": view().congested,
+						"border-line-strong text-ink-3": !view().congested,
+					}}
+				>
+					{view().congested ? "uplink congested" : "uplink clear"} · the relay asks once, for the widest budget:{" "}
+					{secs(view().upstream)}
+				</p>
+				<ul class="flex flex-col gap-4">
 					<For each={VIEWERS}>
 						{(v, i) => (
-							<Gutter
-								y={VIEW_Y + i() * (ROW_H + VIEW_GAP)}
-								title={v.name}
-								subtitle={`max age ${secs(view().budgets[i()])}`}
-							/>
-						)}
-					</For>
-
-					<g clip-path={`url(#${id}-clip)`}>
-						<Index each={view().groups}>
-							{(g) => (
-								<g>
-									{/* Publisher: what it has made, hatched once evicted from its cache. */}
-									<Cell x={g().x} y={PUB_Y} fill={0} />
-									<Show
-										when={g().evicted}
-										fallback={<Cell x={g().x} y={PUB_Y} fill={g().produced} color="rgba(34, 197, 94, 0.35)" />}
-									>
-										<Cell x={g().x} y={PUB_Y} fill={1} color={`url(#${id}-gone)`} />
-									</Show>
-
-									<Cell x={g().x} y={RELAY_Y} fill={0} />
-									<Cell x={g().x} y={RELAY_Y} fill={g().sent} color={COLOR.neutral} />
-
-									<Index each={g().fates}>
-										{(f, i) => (
-											<Fated x={g().x} y={VIEW_Y + i * (ROW_H + VIEW_GAP)} fate={f()} gone={`url(#${id}-gone)`} />
-										)}
-									</Index>
-								</g>
-							)}
-						</Index>
-					</g>
-					<line x1={RIGHT} x2={RIGHT} y1={PUB_Y - 6} y2={H} stroke={COLOR.green} stroke-width="1.5" />
-					<text x={RIGHT} y={PUB_Y - 9} text-anchor="end" fill={COLOR.green} font-size="9.5" font-family={MONO}>
-						LIVE
-					</text>
-				</svg>
-
-				<ul class="mt-3 grid gap-2 sm:grid-cols-3" aria-label="Viewers">
-					<For each={VIEWERS}>
-						{(v, i) => (
-							<li class="flex flex-col gap-1 rounded-lg bg-surface-2/60 px-2.5 py-2 text-sm">
-								<span class="font-medium text-ink">{v.name}</span>
-								<Slider
-									label="max age"
-									min={0}
-									max={AGES.length - 1}
-									step={1}
-									value={AGES.indexOf(view().budgets[i()])}
-									text={secs(view().budgets[i()])}
-									onInput={(n) => {
-										sim.viewers[i()].maxAge = AGES[n];
-										setNews(
-											`${v.name} now drops superseded groups ${secs(AGES[n])} behind; the relay asks upstream for ${secs(sim.upstream())}, the widest budget.`,
-										);
-										settle();
-									}}
-								/>
-								<span class="font-mono text-xs text-ink-3">{summary(i())}</span>
+							<li class="grid items-center gap-x-4 gap-y-2 sm:grid-cols-[13rem_minmax(0,1fr)]">
+								<div class="grid grid-cols-[8rem_1fr] items-center gap-3 sm:block">
+									<div class="overflow-hidden rounded-lg border border-line-strong">
+										<Feed track={CAMERA} at={FOOTAGE + view().shown[i()]} />
+									</div>
+									<p class="text-sm sm:hidden">
+										<span class="font-semibold text-ink">{v.name}</span>
+										<span class="block font-mono text-xs text-ink-3">
+											{(view().t - view().shown[i()]).toFixed(1)} s behind
+										</span>
+									</p>
+								</div>
+								<div class="min-w-0">
+									<div class="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+										<p class="hidden text-sm sm:block">
+											<span class="font-semibold text-ink">{v.name}</span>
+											<span class="ml-2 font-mono text-xs text-ink-3">
+												{(view().t - view().shown[i()]).toFixed(1)} s behind live
+											</span>
+										</p>
+										<Slider
+											class="w-full sm:w-72"
+											label="max age"
+											min={0}
+											max={AGES.length - 1}
+											step={1}
+											value={AGES.indexOf(view().budgets[i()])}
+											text={secs(view().budgets[i()])}
+											onInput={(n) => {
+												sim.viewers[i()].maxAge = AGES[n];
+												setNews(
+													`${v.name}'s max age is now ${secs(AGES[n])}. The relay asks upstream for ${secs(sim.upstream())}.`,
+												);
+												settle();
+											}}
+										/>
+									</div>
+									<Canvas class="h-9" draw={(c, w, h) => received(c, w, h, sim, i(), view().shown[i()])} />
+									<p class="mt-1 font-mono text-xs text-ink-3">{view().counts[i()]}</p>
+								</div>
 							</li>
 						)}
 					</For>
@@ -278,80 +189,85 @@ export default function MaxAgeDiagram() {
 	);
 }
 
-function Gutter(props: { y: number; title: string; subtitle: string }) {
-	return (
-		<g>
-			<text x={0} y={props.y + 8} fill={COLOR.text} font-size="11.5" font-weight="600">
-				{props.title}
-			</text>
-			<text x={0} y={props.y + 20} fill={COLOR.neutral} font-size="9.5" font-family={MONO}>
-				{props.subtitle}
-			</text>
-		</g>
-	);
+// The newest media second viewer `i` can show without reaching past its own delay: its budget, or the publisher's when
+// it has no limit.
+function shown(sim: Sim, i: number, maxAge: number): number {
+	const want = sim.t - Math.max(DELAY, Math.min(maxAge, sim.retention));
+	let best = 0;
+	for (const g of sim.groups) {
+		const start = g.sequence * GROUP;
+		if (start > want) break;
+		const fate = g.fates[i];
+		const got = fate.state === "done" ? GROUP : fate.state === "pending" ? fate.received : 0;
+		if (got > 0) best = Math.min(want, start + got);
+	}
+	return best;
 }
 
-// One group's slot in a row, filled left to right as `fill` goes from 0 to 1; 0 draws the empty outline.
-function Cell(props: { x: number; y: number; fill: number; color?: string }) {
-	return (
-		<rect
-			x={props.x + 1}
-			y={props.y}
-			width={Math.max(0, (PX - 2) * (props.color ? props.fill : 1))}
-			height={ROW_H}
-			rx="3"
-			fill={props.color ?? COLOR.track}
-			stroke={props.color ? "none" : COLOR.line}
-			stroke-width="0.75"
-		/>
-	);
+function tally(sim: Sim, i: number): string {
+	const n = { skipped: 0, late: 0, lost: 0, waiting: 0 };
+	for (const g of sim.groups) {
+		if (g.sequence * GROUP < sim.t - WINDOW) continue;
+		const f = g.fates[i];
+		if (f.state === "skipped") n.skipped++;
+		else if (f.state === "lost") n.lost++;
+		else if (f.state === "done" && f.late) n.late++;
+		else if (f.state === "pending" && overdue(g.sequence, sim.t)) n.waiting++;
+	}
+	const parts = [
+		n.skipped && `${n.skipped} skipped`,
+		n.late && `${n.late} late`,
+		n.waiting && `${n.waiting} waiting`,
+		n.lost && `${n.lost} dropped by the publisher`,
+	].filter(Boolean);
+	return parts.length ? parts.join(" · ") : "every group on time";
 }
 
-function Fated(props: { x: number; y: number; fate: Fate; gone: string }) {
-	const look = (): { fill: number; color?: string; clock?: string } => {
-		const f = props.fate;
-		switch (f.state) {
-			case "pending":
-				return { fill: f.received / GROUP, color: "rgba(34, 197, 94, 0.35)" };
-			case "done":
-				return { fill: 1, color: f.late ? COLOR.sky : COLOR.green };
-			case "lost":
-				return { fill: 1, color: props.gone };
-			case "skipped":
-				// An arrow marks a skip the publisher decided, on its own clock, before the relay had the group.
-				return { fill: 0, clock: `${f.hop === "publisher" ? "↑" : ""}${CLOCK[f.clock]}` };
+function cells(w: number, sim: Sim) {
+	const px = (w / WINDOW) * GROUP;
+	return sim.groups
+		.map((g) => ({ g, x: w - (sim.t - g.sequence * GROUP) * (w / WINDOW), px: px - 2 }))
+		.filter((c) => c.x + px > 0);
+}
+
+function cell(c: CanvasRenderingContext2D, x: number, w: number, h: number, fill: string) {
+	c.fillStyle = fill;
+	c.beginPath();
+	c.roundRect(x, 0, Math.max(0, w), h, 3);
+	c.fill();
+}
+
+// Every group the publisher made, hatched once it's gone from its cache.
+function publisher(c: CanvasRenderingContext2D, w: number, h: number, sim: Sim) {
+	for (const { g, x, px } of cells(w, sim)) {
+		if (g.evicted) {
+			hatch(c, x, 0, px, h, COLOR.dim);
+			continue;
 		}
+		cell(c, x, px * Math.min(1, sim.t / GROUP - g.sequence), h, COLOR.neutral);
+		if (px < 34) continue;
+		c.font = `600 10.5px ${MONO}`;
+		c.textBaseline = "middle";
+		c.fillStyle = "#0b1222";
+		if (sim.t - g.sequence > 0.8) c.fillText(`${g.sequence + FOOTAGE} s`, x + 7, h / 2 + 1);
+	}
+}
+
+function received(c: CanvasRenderingContext2D, w: number, h: number, sim: Sim, viewer: number, playhead: number) {
+	const paint: Record<Fate["state"], string> = {
+		pending: `${COLOR.green}77`,
+		done: COLOR.green,
+		skipped: COLOR.red,
+		lost: COLOR.amber,
 	};
-	return (
-		<g>
-			<Cell x={props.x} y={props.y} fill={0} />
-			<Show when={look().color}>{(color) => <Cell x={props.x} y={props.y} fill={look().fill} color={color()} />}</Show>
-			<Show when={look().clock}>
-				{(clock) => (
-					<>
-						<rect
-							x={props.x + 1.5}
-							y={props.y + 0.5}
-							width={PX - 3}
-							height={ROW_H - 1}
-							rx="3"
-							fill="none"
-							stroke={COLOR.red}
-							stroke-dasharray="3 2"
-						/>
-						<text
-							x={props.x + PX / 2}
-							y={props.y + 13.5}
-							text-anchor="middle"
-							fill={COLOR.red}
-							font-size="8"
-							font-family={MONO}
-						>
-							{clock()}
-						</text>
-					</>
-				)}
-			</Show>
-		</g>
-	);
+	for (const { g, x, px } of cells(w, sim)) {
+		const f = g.fates[viewer];
+		cell(c, x, px, h, COLOR.track);
+		if (f.state === "skipped" || f.state === "lost") hatch(c, x, 0, px, h, paint[f.state]);
+		else if (f.state === "done") cell(c, x, px, h, f.late ? COLOR.sky : paint.done);
+		else cell(c, x, px * (f.received / GROUP), h, paint.pending);
+	}
+	const at = w - (sim.t - playhead) * (w / WINDOW);
+	c.fillStyle = COLOR.text;
+	c.fillRect(Math.min(w - 3, Math.max(0, at - 1.5)), 0, 3, h);
 }

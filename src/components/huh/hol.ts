@@ -38,3 +38,10 @@ export function send(from: number, to: number, lost: ReadonlySet<number>, order:
 // How far back `send` must start for the packets sent after `from` to be delivered correctly. A packet sent more
 // than DETECT earlier arrives, even retransmitted, no later than one sent at `from` does, so it can't hold that back.
 export const HISTORY = DETECT;
+
+// The newest moment of `stream` the application can show at `t`: one FLIGHT behind the sender, or stuck at the first
+// packet it's still missing.
+export function playhead(packets: readonly Packet[], stream: number, t: number): number {
+	const missing = packets.find((p) => p.stream === stream && p.deliver > t);
+	return Math.min(t - FLIGHT, missing?.sent ?? Number.POSITIVE_INFINITY);
+}

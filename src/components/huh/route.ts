@@ -1,9 +1,8 @@
 // Section 6's routing model: a voice call over a mesh of regional relays, routed the way moq-lite ranks routes, and
 // the same call through one central WebRTC SFU for comparison.
 //
-// moq-lite ranks a route by its accumulated Route Cost (each hop adds the cost its upstream declared), and only
-// then by hop count. Here a link's cost is either its one-way latency in milliseconds or a flat 1 per hop, so the
-// diagram can show the two disagree.
+// moq-lite sums the cost each link declares along a route, prefers the lowest, and only then counts hops. Here every
+// link has the same priority, which would come first, and costs its one-way latency in milliseconds.
 
 export interface Node {
 	id: string;
@@ -14,15 +13,12 @@ export interface Link {
 	a: string;
 	b: string;
 	ms: number; // one-way latency
-	kind: "mesh" | "access" | "shortcut";
+	kind: "mesh" | "access";
 }
-
-export type Cost = "latency" | "hops";
 
 export interface Route {
 	path: string[]; // node ids, from the publisher to the subscriber
-	cost: number; // what the route ranked by
-	ms: number; // what the listener actually waits, whichever cost picked it
+	ms: number; // its cost, and what the listener waits
 }
 
 export const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -33,12 +29,11 @@ export function routes(
 	nodes: readonly Node[],
 	links: readonly Link[],
 	from: string,
-	cost: Cost,
 	cut: ReadonlySet<string> = new Set(),
 ): Map<string, Route> {
 	const relay = new Map(nodes.map((n) => [n.id, n.relay]));
 	if (!relay.has(from)) throw new Error(`unknown node ${from}`);
-	const best = new Map<string, Route>([[from, { path: [from], cost: 0, ms: 0 }]]);
+	const best = new Map<string, Route>([[from, { path: [from], ms: 0 }]]);
 	const done = new Set<string>();
 	for (;;) {
 		let next: Route | undefined;
@@ -53,7 +48,7 @@ export function routes(
 			if (cut.has(key(l.a, l.b)) || (l.a !== at && l.b !== at)) continue;
 			const to = l.a === at ? l.b : l.a;
 			if (!relay.has(to)) throw new Error(`link to unknown node ${to}`);
-			const r = { path: [...next.path, to], cost: next.cost + (cost === "hops" ? 1 : l.ms), ms: next.ms + l.ms };
+			const r = { path: [...next.path, to], ms: next.ms + l.ms };
 			const old = best.get(to);
 			if (!done.has(to) && (!old || better(r, old))) best.set(to, r);
 		}
@@ -61,7 +56,7 @@ export function routes(
 }
 
 function better(a: Route, b: Route): boolean {
-	if (a.cost !== b.cost) return a.cost < b.cost;
+	if (a.ms !== b.ms) return a.ms < b.ms;
 	if (a.path.length !== b.path.length) return a.path.length < b.path.length;
 	return a.path.join() < b.path.join();
 }
@@ -81,10 +76,9 @@ export function mesh(
 	links: readonly Link[],
 	speaker: string,
 	listeners: readonly string[],
-	cost: Cost,
 	cut?: ReadonlySet<string>,
 ): Call {
-	const best = routes(nodes, links, speaker, cost, cut);
+	const best = routes(nodes, links, speaker, cut);
 	const load: Load = new Map();
 	const out = new Map<string, Route | undefined>();
 	for (const l of listeners) {
@@ -106,10 +100,7 @@ export function sfu(
 	listeners: readonly string[],
 	cut?: ReadonlySet<string>,
 ): Call {
-	// The internet routes through anything, so every node forwards, and only the relays' links exist.
-	const open = nodes.map((n) => ({ ...n, relay: true }));
-	const wired = links.filter((l) => l.kind !== "shortcut");
-	const fromServer = routes(open, wired, server, "latency", cut);
+	const fromServer = routes(nodes, links, server, cut);
 	const up = fromServer.get(speaker);
 	const load: Load = new Map();
 	const add = (path: string[]) => {
@@ -125,7 +116,7 @@ export function sfu(
 		}
 		add(down.path);
 		const path = [...[...up.path].reverse(), ...down.path.slice(1)];
-		out.set(l, { path, cost: up.ms + down.ms, ms: up.ms + down.ms });
+		out.set(l, { path, ms: up.ms + down.ms });
 	}
 	return { routes: out, load };
 }
@@ -134,9 +125,8 @@ export function hops(path: readonly string[]): string[] {
 	return path.slice(1).map((to, i) => key(path[i], to));
 }
 
-// The call the diagram draws: four regional relays meshed together, five people, and a LAN shortcut two of them
-// can turn on. Mesh latencies are rough one-way figures; sfo–fra and nyc–tyo are direct but slower than going
-// around, so ranking by latency and ranking by hops disagree about them.
+// The call the diagram draws: four regional relays meshed together and five people. Latencies are rough one-way
+// figures. sfo–fra and nyc–tyo are direct but slower than going around, so the cheapest route is not the shortest.
 const RELAYS = ["sfo", "nyc", "fra", "tyo"] as const;
 export const PEOPLE = ["alice", "bob", "carol", "dai", "emi"] as const;
 export const NODES: Node[] = [
@@ -156,7 +146,5 @@ export const LINKS: Link[] = [
 	{ a: "dai", b: "tyo", ms: 5, kind: "access" },
 	{ a: "emi", b: "tyo", ms: 5, kind: "access" },
 ];
-// dai and emi share an office: a direct path between them, whether P2P or a self-hosted moq-relay on the LAN.
-export const SHORTCUT: Link = { a: "dai", b: "emi", ms: 1, kind: "shortcut" };
 // Where a centralized SFU would sit.
 export const SFU = "nyc";

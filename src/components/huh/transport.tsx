@@ -1,33 +1,32 @@
-// Section 1: the same three streams over HTTP/2 (one TCP byte stream) and over QUIC, losing the same packet.
+// Section 1: three of the drone's tracks over HTTP/2 (one TCP byte stream) and over QUIC, losing the same packet. What
+// each stream delivers drives a live picture, so a blocked stream is a frozen one.
 import { createMemo, createSignal, For, Index, onCleanup, onMount, Show } from "solid-js";
 import { advance, animate } from "./clock";
-import { DETECT, FLIGHT, GAP, HISTORY, type Order, STREAMS, send } from "./hol";
-import { Button, COLOR, Figure, MONO, STREAM_COLORS, Swatch } from "./ui";
+import { Feed } from "./feed";
+import { track } from "./feeds";
+import { DETECT, FLIGHT, GAP, HISTORY, type Order, playhead, STREAMS, send } from "./hol";
+import { Button, Choice, COLOR, Figure, MONO, Swatch } from "./ui";
 
 const KRAKEN = ["/voice/kraken-1.svg", "/voice/kraken-2.svg"];
 const KRAKEN_FPS = 4;
+const STREAM_TRACKS = [track("camera"), track("lidar"), track("telemetry")];
 
 const SPEED = 0.6; // slowed down so each packet can be followed
-const START = 3.5; // pre-seeded so the first paint shows packets waiting on a retransmit
+const START = 3.9; // pre-seeded so the first paint shows a packet missing
+const FOOTAGE = 6; // where in the flight the pictures start
 
 // Until the first click, the network eats one packet every AUTO packets on its own.
 const AUTO = 40;
 const AUTO_AT = 14;
 
-const W = 600;
-const X0 = 104; // the network, from sender to receiver
-const X1 = 420;
-const APP0 = 434; // the application, reading what the receiver released
-const APP1 = 596;
-const HEAD = 18;
-const ROW_H = 78;
-const ROW_GAP = 22;
-const LANE = 20;
-const DOT = 4;
-const PX = (X1 - X0) / FLIGHT; // pixels per second, in the network and after it
+const W = 440;
+const X0 = 14; // the sender
+const X1 = W - 14; // the receiver
+const H = 84;
+const LANE = 21;
+const DOT = 4.5;
 
 type Transport = "webtransport" | "quic" | "websocket";
-
 interface Row {
 	title: string;
 	subtitle: string;
@@ -35,327 +34,217 @@ interface Row {
 }
 
 const HTTP2: Row = { title: "HTTP/2", subtitle: "over TCP", order: "connection" };
-
 // The transports MoQ runs on, each drawn as the second row when picked.
-const TRANSPORTS: Record<Transport, Row & { name: string; detail: string; badge: string }> = {
-	webtransport: {
-		name: "WebTransport",
-		detail: "HTTP/3 over QUIC, in browsers",
-		badge: "RFC 9000",
-		title: "HTTP/3",
-		subtitle: "over QUIC",
-		order: "stream",
-	},
-	quic: {
-		name: "Raw QUIC",
-		detail: "native apps, no HTTP/3",
-		badge: "RFC 9000",
-		title: "Raw QUIC",
-		subtitle: "RFC 9000",
-		order: "stream",
-	},
-	websocket: {
-		name: "WebSocket fallback",
-		detail: "qmux over TCP",
-		badge: "Project draft",
-		title: "WebSocket",
-		subtitle: "qmux over TCP",
-		order: "connection",
-	},
+const TRANSPORTS: Record<Transport, Row> = {
+	webtransport: { title: "WebTransport", subtitle: "HTTP/3 over QUIC, in browsers", order: "stream" },
+	quic: { title: "Raw QUIC", subtitle: "native apps, no HTTP/3", order: "stream" },
+	websocket: { title: "WebSocket", subtitle: "qmux over TCP, the fallback", order: "connection" },
 };
 
 interface Dot {
 	x: number;
 	y: number;
 	color: string;
-	state: "flying" | "retransmit" | "waiting" | "delivered";
+	state: "flying" | "retransmit" | "waiting";
 }
 
 export default function TransportDiagram() {
 	const [t, setT] = createSignal(START);
 	const [transport, setTransport] = createSignal<Transport>("webtransport");
-	const manual = new Set<number>();
-	const [drops, setDrops] = createSignal(0); // bumped on every click, to redraw
-	const [news, setNews] = createSignal("");
+	const [manual, setManual] = createSignal<readonly number[]>([]);
 	let auto = Number.POSITIVE_INFINITY; // sequence numbers from here on are only lost by a click
 
-	const lost = (from: number, to: number) => {
-		drops();
-		const set = new Set(manual);
-		for (let seq = Math.max(0, Math.floor(from / GAP)); seq * GAP < to && seq < auto; seq++) {
-			if (seq % AUTO === AUTO_AT) set.add(seq);
-		}
-		return set;
-	};
-
-	let root!: SVGSVGElement;
+	let root!: HTMLDivElement;
 	let clock: ReturnType<typeof animate> | undefined;
 	const step = (dt: number) => setT((t) => t + dt * SPEED);
-
 	onMount(() => {
 		clock = animate(root, step);
 		onCleanup(() => clock?.stop());
 	});
 
 	const drop = () => {
-		const next = Math.ceil(t() / GAP);
+		// The next packet to leave that isn't already doomed, so every press costs another one.
+		let next = Math.ceil(t() / GAP);
 		if (auto === Number.POSITIVE_INFINITY) auto = next;
-		manual.add(next);
-		setDrops((n) => n + 1);
-
-		const stream = (next % STREAMS) + 1;
-		const row = TRANSPORTS[transport()];
-		const other =
-			row.order === "connection"
-				? `over ${row.title}, which also runs on TCP, every stream waits too.`
-				: `over ${row.title}, only stream ${stream} waits.`;
-		setNews(
-			`Dropped packet ${next + 1}, from stream ${stream}. Over HTTP/2, every stream waits for the retransmit; ${other}`,
-		);
-
+		while (manual().includes(next)) next++;
+		setManual([...manual(), next]);
 		// With motion paused, jump to after the packets behind the loss arrive and before its retransmit does.
 		if (!clock?.live()) advance((next * GAP - t() + (GAP + FLIGHT + DETECT + FLIGHT) / 2) / SPEED, step);
 	};
 
-	// Everything still on screen was sent after this.
-	const losses = createMemo(() => lost(t() - HISTORY - FLIGHT - DETECT - 1, t() + GAP));
+	// Everything still in flight or waiting was sent after this.
+	const from = () => t() - HISTORY - FLIGHT - DETECT - 1;
+	const losses = createMemo(() => {
+		const set = new Set(manual());
+		for (let seq = Math.max(0, Math.floor(from() / GAP)); seq * GAP < t() + GAP && seq < auto; seq++) {
+			if (seq % AUTO === AUTO_AT) set.add(seq);
+		}
+		return set;
+	});
+
+	const news = () => {
+		const last = manual().at(-1);
+		if (last === undefined) return "Both connections lose the same packets.";
+		const stream = STREAM_TRACKS[last % STREAMS].name;
+		const row = TRANSPORTS[transport()];
+		const other =
+			row.order === "stream"
+				? `${row.title} only holds back ${stream}.`
+				: `${row.title} also runs on TCP, so it does too.`;
+		return `Dropped a ${stream} packet. HTTP/2 holds back every stream until the retransmit; ${other}`;
+	};
 
 	const rows = (): Row[] => [HTTP2, TRANSPORTS[transport()]];
 
-	// The krakens chew on the lost packet's first copy halfway across.
-	const kraken = createMemo(() => {
-		const now = t();
-		for (const seq of losses()) {
-			const age = now - seq * GAP;
-			if (age > FLIGHT * 0.25 && age < FLIGHT * 0.5 + 0.5) return true;
-		}
-		return false;
-	});
-
-	const label =
-		"Two connections carry the same three streams, and the network loses the same packet on both. Over HTTP/2 on TCP, every stream waits for the retransmit. Over QUIC, only the stream that lost the packet waits.";
-
 	return (
 		<Figure
-			label={label}
+			label="Two connections carry the drone's camera, lidar, and telemetry, and the network loses the same packet on both. Over HTTP/2 on TCP, all three pictures freeze until the retransmit. Over QUIC, only the stream that lost the packet freezes."
+			news={news()}
 			controls={
 				<>
-					<Button onClick={drop}>
-						<img src={KRAKEN[0]} class="h-4 w-4" alt="" />
+					<Button primary onClick={drop}>
 						Drop a packet
 					</Button>
-					<div class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
-						<For each={Array.from({ length: STREAMS }, (_, i) => i)}>
-							{(i) => <Swatch color={STREAM_COLORS[i]}>stream {i + 1}</Swatch>}
-						</For>
-						<Swatch color={COLOR.amber} outline>
-							waiting on a lost packet
-						</Swatch>
-					</div>
-					<p class="min-h-5 w-full text-xs text-ink-3" aria-live="polite">
-						{news()}
-					</p>
-					<Strip value={transport()} onChange={setTransport} />
+					<Choice
+						label="compare"
+						value={transport()}
+						onChange={setTransport}
+						options={[
+							{ value: "webtransport", name: "WebTransport" },
+							{ value: "quic", name: "Raw QUIC" },
+							{ value: "websocket", name: "WebSocket fallback" },
+						]}
+					/>
+					<span class="flex flex-wrap items-center gap-x-3 gap-y-1 lg:ml-auto">
+						<Swatch color={COLOR.amber}>waiting on a lost packet</Swatch>
+					</span>
 				</>
 			}
 		>
-			<svg ref={root} viewBox={`0 0 ${W} ${HEAD + 2 * ROW_H + ROW_GAP}`} class="block w-full" aria-hidden="true">
-				<text x={(X0 + X1) / 2} y={11} text-anchor="middle" fill={COLOR.dim} font-size="11" font-family={MONO}>
-					NETWORK
-				</text>
-				<text x={(APP0 + APP1) / 2} y={11} text-anchor="middle" fill={COLOR.dim} font-size="11" font-family={MONO}>
-					APP
-				</text>
-				<Index each={rows()}>
-					{(row, i) => (
-						<RowView row={row()} y={HEAD + i * (ROW_H + ROW_GAP)} t={t()} lost={losses()} kraken={kraken()} />
-					)}
-				</Index>
-			</svg>
+			<div ref={root} class="flex flex-col gap-4">
+				<Index each={rows()}>{(row) => <RowView row={row()} t={t()} from={from()} lost={losses()} />}</Index>
+			</div>
 		</Figure>
 	);
 }
 
-function RowView(props: { row: Row; y: number; t: number; lost: ReadonlySet<number>; kraken: boolean }) {
-	const lane = (stream: number) => props.y + LANE * (stream + 1) - 1;
-	const mid = () => props.y + ROW_H / 2;
+function RowView(props: { row: Row; t: number; from: number; lost: ReadonlySet<number> }) {
 	const single = () => props.row.order === "connection";
+	const lane = (stream: number) => (single() ? H / 2 : LANE * (stream + 1));
+	const packets = createMemo(() => send(props.from, props.t, props.lost, props.row.order));
 
-	const view = createMemo(() => {
-		const t = props.t;
-		const packets = send(t - HISTORY - FLIGHT - DETECT - 1, t, props.lost, props.row.order);
-		const dots: Dot[] = [];
-		const deaths: { age: number; y: number }[] = [];
-		const waiting = new Map<number, number>(); // per lane, how many are already stacked
-		const blocked = new Set<number>();
-
-		for (const p of packets) {
-			const color = STREAM_COLORS[p.stream];
-			const y = single() ? mid() : lane(p.stream);
-			const leave = p.lost ? p.sent + DETECT : p.sent;
-
-			if (p.lost && t >= p.sent) {
-				const k = (t - p.sent) / FLIGHT;
-				if (k < 0.5) dots.push({ x: X0 + k * (X1 - X0), y, color: COLOR.red, state: "flying" });
-				else if (t - p.sent - FLIGHT * 0.5 < 1.2) deaths.push({ age: t - p.sent - FLIGHT * 0.5, y });
-			}
-			if (t < leave) continue;
-			if (t < p.arrive) {
-				const k = (t - leave) / FLIGHT;
-				dots.push({ x: X0 + k * (X1 - X0), y, color, state: p.lost ? "retransmit" : "flying" });
-			} else if (t < p.deliver) {
-				// Stack against the receiver in arrival order, the newest furthest back.
-				const key = single() ? 0 : p.stream;
-				const n = waiting.get(key) ?? 0;
-				waiting.set(key, n + 1);
-				blocked.add(p.stream);
-				dots.push({ x: X1 - DOT - 2 - n * (DOT * 2 + 1.5), y, color, state: "waiting" });
-			} else {
-				const x = APP0 + (t - p.deliver) * PX;
-				if (x > APP1) continue;
-				// Fan out of TCP's one lane into each stream's own.
-				const fan = Math.min(1, (x - APP0) / 24);
-				dots.push({ x, y: y + (lane(p.stream) - y) * fan, color, state: "delivered" });
-			}
+	// The krakens chew on the lost packet's first copy halfway across.
+	const kraken = createMemo(() => {
+		for (const p of packets()) {
+			const age = props.t - p.sent;
+			if (p.lost && age > FLIGHT * 0.25 && age < FLIGHT * 0.5 + 0.5) return lane(p.stream);
 		}
-		return { dots, deaths, blocked };
+		return undefined;
 	});
 
+	const dots = createMemo(() => {
+		const { t } = props;
+		const out: Dot[] = [];
+		const waiting = new Map<number, number>(); // per lane, how many are already stacked
+		for (const p of packets()) {
+			const color = STREAM_TRACKS[p.stream].color;
+			const y = lane(p.stream);
+			const x = (sent: number) => X0 + ((t - sent) / FLIGHT) * (X1 - X0);
+			if (p.lost && t < p.sent + FLIGHT / 2) out.push({ x: x(p.sent), y, color: COLOR.red, state: "flying" });
+			const leave = p.lost ? p.sent + DETECT : p.sent;
+			if (t < leave || t >= p.deliver) continue;
+			if (t < p.arrive) out.push({ x: x(leave), y, color, state: p.lost ? "retransmit" : "flying" });
+			else {
+				// Stack against the receiver in arrival order, the newest furthest back.
+				const n = waiting.get(y) ?? 0;
+				waiting.set(y, n + 1);
+				out.push({ x: X1 - n * (DOT * 2 + 2), y, color, state: "waiting" });
+			}
+		}
+		return out;
+	});
+
+	const heads = createMemo(() => STREAM_TRACKS.map((_, s) => playhead(packets(), s, props.t)));
+	const frozen = (s: number) => heads()[s] < props.t - FLIGHT - 0.05;
 	const status = () => {
-		const blocked = [...view().blocked];
-		if (blocked.length === 0) return { text: "flowing", color: COLOR.green };
-		// Over TCP the stream behind the hole holds back every other stream too.
-		if (single() || blocked.length === STREAMS) return { text: "all blocked", color: COLOR.amber };
-		return { text: `${blocked.length} blocked`, color: COLOR.amber };
+		const n = STREAM_TRACKS.filter((_, s) => frozen(s)).length;
+		return n ? `${n} of ${STREAMS} frozen` : "all live";
 	};
 
 	return (
-		<g>
-			<text x={0} y={mid() - 6} fill={COLOR.text} font-size="15" font-weight="600">
-				{props.row.title}
-			</text>
-			<text x={0} y={mid() + 10} fill={COLOR.neutral} font-size="11">
-				{props.row.subtitle}
-			</text>
-			<text x={0} y={mid() + 26} fill={status().color} font-size="11" font-family={MONO}>
-				{status().text}
-			</text>
+		<div class="grid items-center gap-x-6 gap-y-3 rounded-xl bg-bg p-3 sm:p-4 lg:grid-cols-[9rem_minmax(0,1fr)_25rem]">
+			<div class="flex items-baseline justify-between gap-3 lg:block">
+				<h3 class="font-semibold text-ink">{props.row.title}</h3>
+				<p class="hidden text-xs text-ink-3 sm:block">{props.row.subtitle}</p>
+				<p
+					class="font-mono text-xs lg:mt-2"
+					classList={{ "text-amber-400": status() !== "all live", "text-accent-ink": status() === "all live" }}
+				>
+					{status()}
+				</p>
+			</div>
 
-			<rect x={X0 - 6} y={props.y} width={X1 - X0 + 12} height={ROW_H} rx="10" fill={COLOR.track} stroke={COLOR.line} />
-			<Show
-				when={single()}
-				fallback={
-					<For each={[0, 1, 2]}>
-						{(s) => <line x1={X0} x2={X1} y1={lane(s)} y2={lane(s)} stroke={COLOR.line} stroke-dasharray="2 4" />}
-					</For>
-				}
-			>
-				<line x1={X0} x2={X1} y1={mid()} y2={mid()} stroke={COLOR.line} stroke-dasharray="2 4" />
-				<text x={X0 + 4} y={props.y + 12} fill={COLOR.dim} font-size="10" font-family={MONO}>
-					one ordered byte stream
+			<svg viewBox={`0 0 ${W} ${H}`} class="block w-full" aria-hidden="true">
+				<rect x="0.5" y="0.5" width={W - 1} height={H - 1} rx="10" fill={COLOR.track} stroke={COLOR.line} />
+				<Show
+					when={single()}
+					fallback={
+						<For each={STREAM_TRACKS}>
+							{(track, s) => (
+								<line x1={X0} x2={X1} y1={lane(s())} y2={lane(s())} stroke={track.color} stroke-opacity="0.25" />
+							)}
+						</For>
+					}
+				>
+					<line x1={X0} x2={X1} y1={H / 2} y2={H / 2} stroke={COLOR.line} />
+				</Show>
+				<text x={X0 - 4} y={H - 7} fill={COLOR.dim} font-size="10.5" font-family={MONO}>
+					{single() ? "one ordered byte stream" : ""}
 				</text>
-			</Show>
-			<line x1={X1 + 6} x2={X1 + 6} y1={props.y + 4} y2={props.y + ROW_H - 4} stroke={COLOR.line} />
+				<Index each={dots()}>
+					{(d) => (
+						<circle
+							cx={d().x}
+							cy={d().y}
+							r={DOT}
+							fill={d().color}
+							fill-opacity={d().state === "waiting" ? 0.35 : 1}
+							stroke={d().state === "flying" ? "none" : COLOR.amber}
+							stroke-width="1.75"
+						/>
+					)}
+				</Index>
+				<Show when={kraken()}>
+					{(y) => (
+						<image
+							href={KRAKEN[Math.floor(props.t * KRAKEN_FPS) % 2]}
+							x={W / 2 - 15}
+							y={y() - 15}
+							width="30"
+							height="30"
+						/>
+					)}
+				</Show>
+			</svg>
 
-			<For each={[0, 1, 2]}>
-				{(s) => (
-					<line
-						x1={APP0}
-						x2={APP1}
-						y1={lane(s)}
-						y2={lane(s)}
-						stroke={STREAM_COLORS[s]}
-						stroke-opacity={view().blocked.has(s) ? 0.15 : 0.35}
-						stroke-width="2"
-						stroke-linecap="round"
-					/>
-				)}
-			</For>
-
-			<Index each={view().deaths}>
-				{(death) => (
-					<text
-						x={(X0 + X1) / 2}
-						y={death().y + 4}
-						text-anchor="middle"
-						fill={COLOR.red}
-						font-weight="bold"
-						opacity={Math.max(0, 1 - death().age / 1.2)}
-					>
-						×
-					</text>
-				)}
-			</Index>
-			<Show when={props.kraken}>
-				<image
-					href={KRAKEN[Math.floor(props.t * KRAKEN_FPS) % KRAKEN.length]}
-					x={(X0 + X1) / 2 - 2}
-					y={props.y + ROW_H - 34}
-					width="32"
-					height="32"
-				/>
-			</Show>
-
-			<Index each={view().dots}>
-				{(d) => (
-					<circle
-						cx={d().x}
-						cy={d().y}
-						r={DOT}
-						fill={d().state === "waiting" ? "none" : d().color}
-						stroke={d().state === "waiting" ? COLOR.amber : d().state === "retransmit" ? COLOR.amber : "none"}
-						stroke-width="1.5"
-						stroke-dasharray={d().state === "waiting" ? "2 1.5" : undefined}
-					/>
-				)}
-			</Index>
-		</g>
-	);
-}
-
-// The transports MoQ runs on, and which of them keep QUIC's independent streams.
-function Strip(props: { value: Transport; onChange: (t: Transport) => void }) {
-	return (
-		<div class="mt-2 w-full border-t border-line pt-4" role="radiogroup" aria-labelledby="huh-transport-label">
-			<p id="huh-transport-label" class="label mb-2">
-				Compare against
-			</p>
-			<div class="grid gap-2 sm:grid-cols-3">
-				<For each={Object.entries(TRANSPORTS) as [Transport, (typeof TRANSPORTS)[Transport]][]}>
-					{([key, info]) => (
-						<label
-							class={`flex cursor-pointer flex-col gap-1 rounded-lg border px-3 py-2 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-green-500 ${
-								props.value === key ? "border-accent bg-accent-soft" : "border-line-strong hover:border-ink-3"
-							}`}
+			<ul class="grid grid-cols-3 gap-2">
+				<For each={STREAM_TRACKS}>
+					{(track, s) => (
+						<li
+							class="relative overflow-hidden rounded-lg border-2 transition-colors duration-150"
+							classList={{ "border-amber-500": frozen(s()), "border-line": !frozen(s()) }}
 						>
-							<input
-								type="radio"
-								name="huh-transport"
-								class="sr-only"
-								checked={props.value === key}
-								onChange={() => props.onChange(key)}
-							/>
-							<span class="flex items-center justify-between gap-2">
-								<span class="font-medium text-ink">{info.name}</span>
-								<span
-									class={`whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-[0.65rem] uppercase tracking-wider ${
-										info.order === "stream" ? "bg-accent-soft text-accent-ink" : "bg-amber-500/15 text-amber-300"
-									}`}
-								>
-									{info.badge}
-								</span>
+							<Feed track={track} at={FOOTAGE + heads()[s()]} class={frozen(s()) ? "opacity-50" : ""} />
+							<span
+								class="block px-1.5 py-1 font-mono text-[0.68rem]"
+								style={{ color: frozen(s()) ? COLOR.amber : track.color }}
+							>
+								{frozen(s()) ? "frozen" : track.name}
 							</span>
-							<span class="text-xs text-ink-3">{info.detail}</span>
-						</label>
+						</li>
 					)}
 				</For>
-			</div>
-			<Show when={TRANSPORTS[props.value].order === "connection"}>
-				<p class="mt-2 text-xs text-amber-300">
-					Where UDP is blocked or WebTransport is missing, clients fall back to qmux over a WebSocket automatically. It
-					runs on TCP, so a lost packet still holds back every stream.
-				</p>
-			</Show>
+			</ul>
 		</div>
 	);
 }

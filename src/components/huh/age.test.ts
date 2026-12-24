@@ -17,6 +17,10 @@ describe("expiry", () => {
 		expect(expiry([at(3, 3), at(4, 4, 4)], 3, 4, 0)).toBe("timestamp");
 	});
 
+	test("no limit never expires anything", () => {
+		expect(expiry([at(3, 3), at(4, 4), at(99, 99)], 3, 1000, Number.POSITIVE_INFINITY)).toBeUndefined();
+	});
+
 	test("an age equal to the budget expires", () => {
 		// Group 3 reaches up to 4; the newest frame at 6 puts it exactly 2 behind.
 		expect(expiry([at(3, 3), at(4, 4), at(5, 5, 6)], 3, 5.5, 2)).toBe("timestamp");
@@ -75,6 +79,17 @@ describe("Sim", () => {
 				for (const f of g.fates) expect(f).toMatchObject({ state: "done", late: false });
 			}
 		}
+	});
+
+	test("a viewer with no limit skips nothing, and loses only what the publisher evicts", () => {
+		const recorder = [{ name: "recorder", maxAge: Number.POSITIVE_INFINITY }];
+		const states = (retention: number) => {
+			const sim = scenario(recorder, retention);
+			expect(sim.upstream()).toBe(Number.POSITIVE_INFINITY);
+			return new Set(sim.groups.slice(0, -1).map((g) => g.fates[0].state));
+		};
+		expect(states(30)).toEqual(new Set(["done"]));
+		expect(states(2)).toEqual(new Set(["done", "lost"]));
 	});
 
 	test("each viewer skips, buffers, or backfills on its own budget", () => {

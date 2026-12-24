@@ -77,14 +77,14 @@ async function main(): Promise<number> {
 		if (!huh.includes(`id="${id}"`)) errors.push(`/huh: missing section id="${id}"`);
 	}
 	for (const drawn of [
-		"over TCP",
-		"SENT",
-		"behind live",
-		"pushing every track",
+		"one ordered byte stream",
+		"Drag a playhead to add delay",
+		"oldest frame first",
+		"Unsubscribe everyone",
 		"take it online or offline",
-		"long-haul copies",
-		"Start=",
-		"ASKS MAX AGE",
+		"long-haul links",
+		"start = ",
+		"publisher max age",
 	]) {
 		if (!huh.includes(drawn)) errors.push(`/huh: missing diagram text "${drawn}"`);
 	}

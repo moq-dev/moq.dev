@@ -1,7 +1,9 @@
 ---
 import Badge, { type Props as BadgeProps } from "./badge.astro";
+import Cat from "./cat.astro";
 
-// One /huh section: a numbered heading with its standards badges, the copy, then its interactive figure.
+// One /huh section: a numbered heading beside its copy, the interactive figure with the cat perched on it, and the
+// caveats folded away under it.
 export interface Props {
 	id: string;
 	n: number;
@@ -11,18 +13,44 @@ export interface Props {
 const { id, n, title, badges } = Astro.props;
 ---
 
-<section id={id} class="scroll-mt-20 border-t border-line">
-	<div class="mx-auto max-w-4xl px-5 py-14 md:px-8 md:py-18">
-		<p class="label mb-2">{String(n).padStart(2, "0")}</p>
-		<h2 class="display flex flex-wrap items-center gap-x-4 gap-y-2 text-[1.9rem] md:text-[2.3rem]">
-			<a href={`#${id}`} class="hover:text-accent-ink">{title}</a>
-			<span class="flex flex-wrap gap-2">{badges.map((b) => <Badge kind={b.kind}>{b.text}</Badge>)}</span>
-		</h2>
-		<div class="mt-5 max-w-2xl space-y-4 text-[1.02rem] leading-relaxed text-ink-2 [&_code]:font-mono [&_code]:text-ink">
-			<slot />
+<section id={id} class="scroll-mt-16 border-t border-line odd:bg-surface/40">
+	<div class="mx-auto max-w-6xl px-5 py-14 md:px-8 md:py-20">
+		<div class="grid gap-x-14 gap-y-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+			<div class="lg:pb-28">
+				<p class="mb-2 font-mono text-sm text-accent-ink">{String(n).padStart(2, "0")}</p>
+				<h2 class="display text-[2rem] text-balance md:text-[2.6rem]">
+					<a href={`#${id}`} class="hover:text-accent-ink">{title}</a>
+				</h2>
+				<p class="mt-4 flex flex-wrap gap-2">{badges.map((b) => <Badge kind={b.kind}>{b.text}</Badge>)}</p>
+			</div>
+			<div class="copy max-w-2xl space-y-4 text-[1.05rem] leading-relaxed text-ink-2 lg:pt-7 lg:pb-8">
+				<slot />
+			</div>
 		</div>
-		<div class="mt-8">
+		<div class="relative mt-24 lg:mt-0">
+			<Cat n={n} />
 			<slot name="figure" />
 		</div>
+		<details class="group mt-4 text-[0.92rem] text-ink-3">
+			<summary class="inline-flex cursor-pointer list-none items-center gap-2 rounded-md py-1 font-medium transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+				<span class="transition-transform group-open:rotate-90 still:transition-none" aria-hidden="true">›</span>
+				Fine print
+			</summary>
+			<div class="copy mt-3 max-w-3xl space-y-3 border-l-2 border-line-strong pl-5 leading-relaxed">
+				<slot name="fine" />
+			</div>
+		</details>
 	</div>
 </section>
+
+<style>
+	@reference "../../layouts/global.css";
+
+	.copy :global(code) {
+		@apply rounded-sm bg-surface-2 px-1.5 py-0.5 text-[0.85em] text-ink;
+		font-family: var(--font-code);
+	}
+	.copy :global(strong) {
+		@apply font-semibold text-ink;
+	}
+</style>
