@@ -16,11 +16,6 @@
 /og/blog/webrtc-is-still-the-problem/context.png /og/blog/webrtc-is-still-the-problem.png 301
 /og/blog/webrtc-is-the-problem/rtt.png /og/blog/webrtc-is-the-problem.png 301
 
-# The hosted Voice AI demo was withdrawn.
-/voice /demo 301
-/voice/ /demo 301
-/og/page/voice.png /og/page/demo.png 301
-
 # The relay docs live on doc.moq.dev, but published relay migration notes link to them here.
 /setup/upgrade https://doc.moq.dev/setup/upgrade 301
 /setup/upgrade/ https://doc.moq.dev/setup/upgrade 301
