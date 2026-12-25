@@ -22,10 +22,9 @@ Decided 2026-10-28 in planning:
 
 Check that `just check` still reports an error injected into an `.astro`
 file, then remove it, the way [moq-dev/moq.dev#202](https://github.com/moq-dev/moq.dev/pull/202)
-verified the mapper.
+verified the mapper. (`npm view typescript dist-tags.latest` reached `7.1.2` as
+of 2026-12-24, so this quest is ready to start.)
 
-## Waiting
+## Related
 
-- microsoft/TypeScript: TypeScript 7.1 ships stable; check that
-  `npm view typescript dist-tags.latest` reports a 7.1.x version (7.0.2 on
-  2026-11-25).
+- [Adopt Bun 1.5 and switch just check to bun check](/quest/m2/bun-1-5.md) - moves type-checking from `tsc` to `bun check` once Bun 1.5+ ships in the shared flake
