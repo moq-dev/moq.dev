@@ -5,78 +5,57 @@
     # quest's nixpkgs, so every repository's dev shell gets the same C compiler and mbx
     # shares build scripts, proc-macros, and the crates built on them across repositories.
     nixpkgs.follows = "quest/nixpkgs";
-    flake-utils.url = "github:numtide/flake-utils";
-
-    quest = {
-      url = "github:kixel-ai/quest";
-      inputs.flake-utils.follows = "flake-utils";
-    };
+    quest.url = "github:kixel-ai/quest";
   };
 
   outputs =
     {
+      self,
       nixpkgs,
-      flake-utils,
+      quest,
       ...
     }:
-    flake-utils.lib.eachSystem
-      [
-        "x86_64-linux"
-        "aarch64-linux"
-        "aarch64-darwin"
-      ]
-      (
-        system:
-        let
-          pkgs = import nixpkgs { inherit system; };
-        in
+    # Adds the shared tools (just, Bun, linters), the formatter, and the checks.
+    quest.lib.mkFlake {
+      inherit self nixpkgs;
+
+      # tsc and Biome run through `bunx`, at the versions package.json pins.
+      ts = {
+        tsc = false;
+        biome = false;
+      };
+
+      perSystem =
+        { pkgs, ... }:
         {
-          devShells.default =
-            assert pkgs.lib.assertMsg
-              ((builtins.fromJSON (builtins.readFile ./package.json)).packageManager == "bun@${pkgs.bun.version}")
-              "Bun pins disagree: packageManager in package.json must be bun@${pkgs.bun.version}, the Bun in the pinned nixpkgs. Update them together.";
-            pkgs.mkShell (
-              {
-                packages = with pkgs; [
-                  # Everything in the justfile runs through bun: astro, vite, biome,
-                  # tsc, and wrangler are all `bun <tool>` or `bunx`.
-                  #
-                  # Keep package.json aligned when nixpkgs changes Bun. The deploy
-                  # workflow reads package.json; entering this shell checks the assertion above.
-                  bun
+          shell = {
+            packages = with pkgs; [
+              # Astro and Vite target node, and parts of their toolchains shell
+              # out to it rather than to bun.
+              nodejs_24
 
-                  # Astro and Vite target node, and parts of their toolchains shell
-                  # out to it rather than to bun.
-                  nodejs_24
+              # `just trace`, which turns hand-drawn art into SVG.
+              imagemagick
+              librsvg
+              potrace
+            ];
 
-                  # The task runner every recipe in the justfile is written for.
-                  just
-
-                  # `just trace`, which turns hand-drawn art into SVG.
-                  imagemagick
-                  librsvg
-                  potrace
-                ];
-
-                # `just cards` imports Playwright from here rather than node_modules,
-                # so the library and its browsers come from the same nixpkgs pin.
-                PLAYWRIGHT_NODE_PATH = "${pkgs.playwright-test}/lib/node_modules";
-                PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers;
-              }
-              # Chromium only, and skip Playwright's host check: it ldd-checks
-              # the host even when the Nix browser runs fine. Not
-              # `browsers-chromium`, which drops chromium-headless-shell, the
-              # binary headless launches resolve to.
-              // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-                PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers.override {
-                  withFirefox = false;
-                  withWebkit = false;
-                };
-                PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
-              }
-            );
-
-          formatter = pkgs.nixfmt-tree;
-        }
-      );
+            # `just cards` imports Playwright from here rather than node_modules,
+            # so the library and its browsers come from the same nixpkgs pin.
+            PLAYWRIGHT_NODE_PATH = "${pkgs.playwright-test}/lib/node_modules";
+            PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers;
+          }
+          # Chromium only, and skip Playwright's host check: it ldd-checks
+          # the host even when the Nix browser runs fine. Not
+          # `browsers-chromium`, which drops chromium-headless-shell, the
+          # binary headless launches resolve to.
+          // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers.override {
+              withFirefox = false;
+              withWebkit = false;
+            };
+            PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+          };
+        };
+    };
 }

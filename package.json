@@ -63,5 +63,5 @@
 	"overrides": {
 		"@emnapi/runtime": "1.11.3"
 	},
-	"packageManager": "bun@1.4.4"
+	"packageManager": "bun@1.4.5"
 }

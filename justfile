@@ -20,16 +20,15 @@ check:
 	quest check
 
 # Run before pushing (Kixel Queue also runs this before landing to main): no CI runs on pull requests.
-# The checks and tests, a live build with its social cards and rendered pages checked, and the dev shell's pins.
+# The checks and tests, a live build with its social cards and rendered pages checked, and the Bun pin.
 ci: check test
 	bun astro build --mode live
 	bun scripts/check-og.ts
 	bun scripts/check-pages.ts
 
-	# This revision's dev shell, whose evaluation checks the Nix and package.json
-	# Bun pins, even from a shell entered at an older revision. Evaluating the
-	# Linux shell builds nothing, so it works from any host.
-	nix eval --raw .#devShells.x86_64-linux.default.drvPath > /dev/null
+	# package.json's Bun pin matches this revision's flake, even from a shell
+	# entered at an older revision.
+	system=$(nix eval --raw --impure --expr builtins.currentSystem) && nix build --no-link ".#checks.$system.bun-version"
 
 # Automatically fix some issues.
 fix:
