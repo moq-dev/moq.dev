@@ -20,3 +20,9 @@
 /voice /demo 301
 /voice/ /demo 301
 /og/page/voice.png /og/page/demo.png 301
+
+# The relay docs live on doc.moq.dev, but published relay migration notes link to them here.
+/setup/upgrade https://doc.moq.dev/setup/upgrade 301
+/setup/upgrade/ https://doc.moq.dev/setup/upgrade 301
+/bin/relay/auth https://doc.moq.dev/bin/relay/auth 301
+/bin/relay/auth/ https://doc.moq.dev/bin/relay/auth 301
