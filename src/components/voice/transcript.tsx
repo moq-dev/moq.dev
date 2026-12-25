@@ -36,6 +36,8 @@ function words(text: string): string[] {
 }
 
 function underline(packets: Packet[]): JSX.CSSProperties {
+	// A word whose timing makes no sense keeps its text, without an underline.
+	if (packets.length === 0) return {};
 	// A run of one state is one gradient stop pair.
 	const stops: string[] = [];
 	let from = 0;

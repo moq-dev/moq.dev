@@ -5,6 +5,7 @@
 	"private": true,
 	"workspaces": [
 		"moq/demo/carla/web",
+		"moq/js/auth",
 		"moq/js/clock",
 		"moq/js/hang",
 		"moq/js/json",
@@ -34,6 +35,7 @@
 		"postinstall": "bun run --cwd moq/js/libav build"
 	},
 	"dependencies": {
+		"@moq/auth": "workspace:*",
 		"@moq/boy": "workspace:*",
 		"@moq/demo-carla": "workspace:*",
 		"@moq/json": "workspace:*",

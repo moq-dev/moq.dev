@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { align, CallLog } from "./call";
+import { align, CallLog, Timeline } from "./call";
 
 // Millisecond ticks, so media times read as written.
 const arrival = (capture: number, arrive: number) => ({
@@ -61,6 +61,16 @@ describe("clock", () => {
 		log.received(1000, 210, false);
 		log.agent(publish("bot-audio", 1000, 2000, 1200));
 		expect(log.offset).toBe(1000);
+	});
+
+	test("a replayed publish is not a second, overlapping one", () => {
+		const log = slow();
+		log.agent(publish("bot-audio", 1000, 2000, 1200));
+		// A reconnect restates the window.
+		log.agent(publish("bot-audio", 1000, 2000, 1200));
+		log.received(1000, 210, false);
+		expect(log.offset).toBe(1000);
+		expect(log.error).toBe(10);
 	});
 
 	test("a frame either of two overlapping publishes could have sent leaves the estimate alone", () => {
@@ -199,7 +209,7 @@ describe("heard", () => {
 		const log = synced();
 		log.received(20, 120, false);
 		log.buffer([{ start: 40, end: 80 }]);
-		log.playhead(0);
+		log.playhead(20);
 
 		expect(log.heard({ text: "hi", start: 0, end: 100, track: "bot-audio" })).toEqual([
 			"delivered",
@@ -208,6 +218,20 @@ describe("heard", () => {
 			"buffered",
 			"flight",
 		]);
+	});
+
+	test("the frame the playhead anchors on is still buffered", () => {
+		const log = synced();
+		log.playhead(0);
+		expect(log.heard({ text: "hi", start: 0, end: 20, track: "bot-audio" })).toEqual(["buffered"]);
+	});
+
+	test("a word with a span no word has gets no underline", () => {
+		const log = synced();
+		for (const end of [Number.POSITIVE_INFINITY, Number.NaN, 3_600_000, -20]) {
+			expect(log.heard({ text: "hi", start: 0, end, track: "bot-audio" })).toEqual([]);
+			expect(log.sent({ text: "hi", start: 0, end })).toEqual([]);
+		}
 	});
 
 	test("a retired track's word is interrupted, arrived or not", () => {
@@ -250,6 +274,34 @@ describe("heard", () => {
 		expect(log.heard({ text: "hi", start: 200, end: 240, track: "bot-audio-1" })).toEqual(["buffered", "buffered"]);
 		expect(log.heard({ text: "hi", start: 200, end: 240, track: "bot-audio" })).toEqual(["interrupted", "interrupted"]);
 	});
+
+	test("a late frame is lost only behind the playhead", () => {
+		const log = synced();
+		log.agent(publish("bot-audio", 5000, 7000, 1450));
+		log.received(5000, 1500, false);
+		log.playhead(5020);
+		// Playback ran dry at 5020, so the frame after it still plays however late; the one before it can't.
+		log.playhead(undefined);
+		log.received(5020, 2500, true);
+		log.received(4980, 2500, true);
+		log.playhead(5040);
+
+		expect(log.heard({ text: "hi", start: 5020, end: 5040, track: "bot-audio" })).toEqual(["delivered"]);
+		expect(log.heard({ text: "hi", start: 4980, end: 5000 })).toEqual(["lost"]);
+	});
+
+	test("a gap found before its publish's record is that track's loss alone", () => {
+		const log = synced();
+		// Found at 1500 local, before the record of the publish holding media 6000 arrived.
+		log.gap(6000, 100, 1500);
+		log.agent(publish("bot-audio", 5000, 7000, 1450));
+		// A replacement sent after the gap was found reuses that media time.
+		log.agent(publish("bot-audio-1", 6000, 8000, 2600));
+		log.buffer([{ start: 6000, end: 8000 }]);
+
+		expect(log.heard({ text: "hi", start: 6000, end: 6040, track: "bot-audio-1" })).toEqual(["buffered", "buffered"]);
+		expect(log.heard({ text: "hi", start: 6000, end: 6040, track: "bot-audio" })).toEqual(["lost", "lost"]);
+	});
 });
 
 describe("pending", () => {
@@ -276,6 +328,12 @@ describe("pending", () => {
 		expect(packets?.length).toBe(15);
 		expect(packets?.slice(0, 10).every((p) => p === "delivered")).toBe(true);
 		expect(packets?.slice(10).every((p) => p === "flight")).toBe(true);
+	});
+
+	test("keeps showing the end of a long quiet stretch", () => {
+		const packets = talking().pending(31_000.1);
+		expect(packets?.length).toBe(499);
+		expect(packets?.every((p) => p === "flight")).toBe(true);
 	});
 
 	test("gives way to words, interim or final", () => {
@@ -332,5 +390,50 @@ describe("align", () => {
 		log.agent(word("user", "hello", 0, 80));
 
 		expect(log.userWords).toHaveLength(1);
+	});
+});
+
+describe("timeline", () => {
+	const applied = (timeline: Timeline, records: [number, ReturnType<typeof arrival>][]) =>
+		records.filter(([index, record]) => timeline.accept(index, record)).map(([index]) => index);
+
+	test("a restated window applies each record once", () => {
+		const timeline = new Timeline();
+		expect(
+			applied(timeline, [
+				[0, arrival(0, 10)],
+				[1, arrival(20, 30)],
+			]),
+		).toEqual([0, 1]);
+		expect(
+			applied(timeline, [
+				[0, arrival(0, 10)],
+				[1, arrival(20, 30)],
+				[2, arrival(40, 50)],
+			]),
+		).toEqual([2]);
+	});
+
+	test("a restarted producer counting from 0 is applied, not skipped", () => {
+		const timeline = new Timeline();
+		applied(timeline, [
+			[0, arrival(0, 10)],
+			[1, arrival(20, 30)],
+			[2, arrival(40, 50)],
+		]);
+		// The new producer's records, then its window restated after a reconnect.
+		expect(
+			applied(timeline, [
+				[0, arrival(60, 70)],
+				[1, arrival(80, 90)],
+			]),
+		).toEqual([0, 1]);
+		expect(
+			applied(timeline, [
+				[0, arrival(60, 70)],
+				[1, arrival(80, 90)],
+				[2, arrival(100, 110)],
+			]),
+		).toEqual([2]);
 	});
 });
