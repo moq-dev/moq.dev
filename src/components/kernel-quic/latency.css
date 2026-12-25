@@ -1,0 +1,113 @@
+/* The latency figure's plot; the frame around it is rind's .rind-fig. */
+.kq-latency {
+	position: relative;
+	margin: 0.5rem 0 1rem;
+	text-transform: none;
+	letter-spacing: normal;
+}
+
+.kq-latency svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	touch-action: pan-y;
+	font-family: var(--mono);
+}
+
+.kq-latency .row-label {
+	font-size: 13px;
+	fill: var(--ink);
+}
+
+.kq-latency .row-label .stat {
+	fill: var(--ink-3);
+	font-size: 11px;
+}
+
+.kq-latency .tick {
+	font-size: 10px;
+	fill: var(--ink-3);
+	text-anchor: end;
+}
+
+.kq-latency .tick.axis {
+	text-anchor: middle;
+}
+
+.kq-latency .grid {
+	stroke: var(--line);
+	stroke-width: 1;
+}
+
+.kq-latency .dip {
+	fill: rgb(148 163 184 / 8%);
+}
+
+.kq-latency .dip-label {
+	font-size: 10px;
+	fill: var(--ink-2);
+	text-anchor: middle;
+}
+
+.kq-latency .deadline {
+	stroke: var(--ink-2);
+	stroke-width: 1;
+	stroke-dasharray: 4 4;
+}
+
+.kq-latency .deadline-label {
+	font-size: 10px;
+	fill: var(--ink-2);
+	text-anchor: end;
+}
+
+.kq-latency .series {
+	fill: none;
+	stroke-width: 2;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+
+.kq-latency .dropped {
+	stroke: var(--ink-3);
+	stroke-width: 1;
+}
+
+.kq-latency .crosshair {
+	stroke: var(--ink-2);
+	stroke-width: 1;
+	pointer-events: none;
+}
+
+.kq-latency .tip {
+	position: absolute;
+	top: 0;
+	transform: translateX(-50%);
+	padding: 6px 10px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: var(--frame-2);
+	color: var(--ink-2);
+	font-family: var(--mono);
+	font-size: 11px;
+	line-height: 1.6;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.kq-latency .tip b {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.kq-latency .tip-time {
+	color: var(--ink-3);
+}
+
+.kq-latency .tip .swatch {
+	display: inline-block;
+	width: 10px;
+	height: 2px;
+	margin-right: 6px;
+	vertical-align: middle;
+}

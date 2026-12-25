@@ -39,6 +39,10 @@
 		"inputs": "ded66f59b043a9cf2c0d0bfd39df4bcf35b89674c5c9e433a3d3e1339ec4ca06",
 		"png": "e7dcc8c1a669d57a0c12ebf2f4b6126b5145dfae624d4c4fe64404b434c36dee"
 	},
+	"public/og/blog/kernel-quic.png": {
+		"inputs": "639587ae241384998610da86e5d2b14d9a2f700120c572f69b5a40ba84f89769",
+		"png": "9570d0202d8940dc352611ee26029d9eb324547e7b86b1ce4764f82da8172d44"
+	},
 	"public/og/blog/monte-video.png": {
 		"inputs": "7c0e25fb131f8808d438f3b6f4c3015e51effb6fdcfe6fe63a0006873547f073",
 		"png": "6ad058ad14a0a09bca13c1927ffab78bfde07285263e32643da3d3f6f95acd65"
