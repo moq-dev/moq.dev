@@ -46,7 +46,10 @@ Steps:
   `src/components/{boy,carla,publish,watch}.tsx`,
   `src/components/huh/demand.test.ts`, `sites/pub/src/main.ts`,
   `sites/watch/src/main.ts`, `astro.config.ts`, `sites/pub/vite.config.ts`,
-  `sites/watch/vite.config.ts`, and `env.d.ts`.
+  `sites/watch/vite.config.ts`, and `env.d.ts` (including updating
+  `src/components/watch.tsx` from pre-0.22 `Clock.Milli(100)` and its stale
+  `"auto" sizes the buffer from RTT alone` comment to 0.22's `Duration` API or
+  arrival-jitter `"auto"` default).
 - Update `/carla` and `/boy` copy and links (factual changes only, no new
   taglines):
   - `src/pages/carla.mdx`: replace "One driver holds control at a time;
@@ -54,8 +57,11 @@ Steps:
     anarchy / WASD control copy matching the updated player.
   - `src/pages/boy.mdx`: fix the Web source link
     (`https://github.com/moq-dev/moq/tree/main/js/moq-boy`) to point at
-    `demo/boy` (`@moq/demo-boy`), and verify the rest of the page matches the
-    updated player (anarchy is already described on `boy.mdx` and `demo.mdx`).
+    `demo/boy` (`@moq/demo-boy`), update the stale `moq-lite` crate link
+    (`https://docs.rs/moq-lite/`) to `moq-net`
+    (`https://doc.moq.dev/lib/rs/moq-net`), and verify the rest of the page
+    matches the updated player (anarchy is already described on `boy.mdx` and
+    `demo.mdx`).
   - Check `/carla` and `/boy` descriptions on `src/pages/index.astro` and
     `src/pages/demo.mdx` and update only where factual accuracy requires it.
 - Verify:

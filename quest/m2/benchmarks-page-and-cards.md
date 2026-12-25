@@ -1,0 +1,64 @@
+# [M] Add data-backed congestion control and transport benchmark cards (/benchmarks)
+
+## Goal
+
+`moq.dev/benchmarks` presents interactive, data-backed benchmark cards built
+directly from committed, reproducible benchmark artifacts (`moq/bench/cc-sim`
+and `src/components/rind/data/libraries.json`), each paired with a collapsible
+`<details>Data` table, commit SHA, and reproduction command so both engineers
+and coding agents can verify every number.
+
+Non-goals: publishing unmeasured or hand-transcribed numbers without a
+rerunnable refresh script, or running live benchmarks inside Cloudflare Workers
+or CI.
+
+## Plan
+
+Decided 2026-12-25 (maintainer delegated planning): ✅ build a dedicated
+`/benchmarks` page reusing the `src/components/rind/chart.tsx` `Figure` +
+`<details>Data` table pattern with a `tools/bench/refresh.ts` importer reading
+from the `moq` submodule alongside the existing `rind` benchmark JSON (rejected:
+hardcoding benchmark numbers in prose on `/`; hand-transcribing unscripted
+numbers; running benchmarks in CI).
+
+Steps:
+
+- Add `tools/bench/refresh.ts` (mirroring `tools/rind/refresh.ts`) to parse the
+  committed scorecard from `moq/bench/cc-sim/README.md` (bufferbloat matrix,
+  capacity step `4 → 1 → 4 Mbit/s`, app-limited ProbeRTT skip, and simulcast
+  step-down/recovery including the CUBIC-coexistence control) along with the
+  submodule commit SHA into `src/components/bench/data/cc-sim.json`, with unit
+  tests verifying parser completeness against the fixture.
+- Reuse `src/components/rind/chart.tsx`'s `Figure` + `<details class="data">`
+  table layout to build three interactive cards under `src/components/bench/`:
+  1. **Bufferbloat matrix**: RTT (`20`/`40`/`100`/`200 ms`) and queue-depth
+     (`1×`–`64× BDP`) selectors comparing `kuic KBR` against `kuic`/`noq`/`quinn`
+     CUBIC, BBR3, and BBRv1 (p50/p95/p99 queueing delay, utilization, tail drops).
+  2. **Capacity step & simulcast recovery**: interactive comparison of queue
+     drain time, step-down time, native probe climb-back and overhead, and
+     app-limited ProbeRTT skips—rendered strictly from the values parsed out of
+     the pinned `moq/bench/cc-sim/README.md` scorecard (no hardcoded figures),
+     transparently including the CUBIC-coexistence row, citing `just bench-cc`
+     in `moq-dev/moq` and `bun tools/bench/refresh.ts` to reproduce and refresh.
+  3. **QUIC packet crypto**: embeds the existing `rind` AES-128-GCM QUIC
+     packet-seal card (`src/components/rind/quic.tsx`, backed by
+     `src/components/rind/data/libraries.json`), citing the pinned `rind` commit,
+     `kixel-ai/rind`'s `bench` / `admin/bench-report` workflow, and
+     `bun tools/rind/refresh.ts libraries <rind>` (see `tools/rind/README.md`)
+     to reproduce and refresh.
+- Create `src/pages/benchmarks.astro` (with OG card registered in
+  `tools/cards/cards.ts`, generated via `just og`, and linked from `/` and
+  `/huh#congestion`).
+- Verify in `just dev` on desktop and mobile (including motion paused), confirm
+  `dist/benchmarks.md` renders clean prose + complete Markdown data tables, and
+  run `just ci`.
+- Once the PR launches `/benchmarks`, file a follow-up GitHub issue asking the
+  maintainer to try and promote it (per `quest guide` Creation).
+
+## Required
+
+- [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - brings `moq/bench/cc-sim` into the `moq` submodule so `tools/bench/refresh.ts` reads a pinned revision in-tree
+
+## Related
+
+- [Add HTTP Link discovery, agent-skills index, /llms-full.txt, and clean .md output](/quest/m1/agent-markdown-and-llms-full.md) - ensures benchmark figures render cleanly in `.md`

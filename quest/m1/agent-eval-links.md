@@ -34,20 +34,19 @@ Steps:
   - Protocol drafts and wire/version compatibility:
     `https://doc.moq.dev/concept/standard`
   - WebRTC / LL-HLS comparison, latency measurements, and DRM/gaps statement:
-    the new comparison page under `https://doc.moq.dev/concept/use-case/`
+    `https://doc.moq.dev/concept/use-case/compare` (live and returning HTTP 200
+    along with `/concept/use-case/compare.md`, verified 2026-12-25)
 - Confirm any heading or visible copy change follows `AGENTS.md` (no invented
   marketing lines). If the maintainer wants to add extra production references
   or latency numbers on the homepage at that time, ask in the PR.
-- Verify with `just ci` and check every new `doc.moq.dev` link returns HTTP 200.
-
-## Waiting
-
-- moq-dev/moq: the factual WebRTC / LL-HLS comparison page
-  ([use-case-compare.md](https://github.com/moq-dev/moq/blob/main/quest/0.22.x/use-case-compare.md))
-  lands and publishes on `doc.moq.dev`; check once its PR merges on
-  `moq-dev/moq`'s `main` and the new comparison page URL (not just the existing
-  `/concept/use-case/` index) is live and returns HTTP 200 on `doc.moq.dev`.
+- Verify with `just ci` and check every new `doc.moq.dev` link (and its `.md`
+  twin) returns HTTP 200.
 
 ## Closes
 
 - [#330](https://github.com/moq-dev/moq.dev/issues/330)
+
+## Related
+
+- [Streamline homepage CTAs, surface /huh simulations, and add a hero mesh legend](/quest/m1/home-clarity-and-huh-spotlight.md) - streamlines hero CTAs and spotlights `/huh` on the same landing page
+- [Add HTTP Link discovery, agent-skills index, /llms-full.txt, and clean .md output](/quest/m1/agent-markdown-and-llms-full.md) - indexes `compare.md` and other canonical `doc.moq.dev` endpoints in `llms.txt`
