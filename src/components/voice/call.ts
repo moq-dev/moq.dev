@@ -3,7 +3,7 @@
 // Three sources feed it:
 // - Your mic frames: `@moq/publish` stamps each with its capture time on this clock, so the media
 //   timestamp the agent reports is already a local time.
-// - The agent's `voice.json` (moq.pro agent/VOICE.md, version 2): its view of the call on its own
+// - The agent's `voice.json` (version 2): its view of the call on its own
 //   monotonic clock.
 // - The reply: `@moq/watch` reports each frame's arrival on this clock, and the playhead.
 //
@@ -13,7 +13,7 @@
 // The agent's Opus frames, and the span each packet of a word covers.
 export const FRAME_MS = 20;
 
-/** A `voice.json` record. Unknown types are skipped; see moq.pro agent/VOICE.md. */
+/** A `voice.json` record. Unknown types are skipped. */
 export type AgentRecord = { version?: number; type?: string; [key: string]: unknown };
 
 /**
@@ -31,7 +31,7 @@ export interface MicFrame {
 export interface ReplyFrame {
 	media: number; // reply media time
 	arrive: number; // local
-	late: boolean; // missed even MoQ's playout deadline
+	late: boolean; // arrived behind the playhead, too late to play
 	// Which publish carried it, once known. A barge-in starts a new track where the old one's
 	// playhead was, so two tracks can hold the same media time.
 	track?: string;
@@ -45,6 +45,15 @@ export interface Word {
 	start: number; // local capture time for yours, reply media time for the agent's
 	end: number;
 	track?: string;
+}
+
+// Reply media that will never arrive, found at local time `at`, and the publish that held it once known.
+interface Gap {
+	media: number;
+	duration: number;
+	at: number;
+	track?: string;
+	published?: number; // agent
 }
 
 interface Publish {
@@ -88,16 +97,44 @@ function above<T>(list: T[], value: number, key: (t: T) => number): number {
 	return lo;
 }
 
+// No word lasts this long; a longer span is a timing bug, and gets no underline.
+const MAX_WORD_MS = 10_000;
+
 // Each FRAME_MS of a word, the middle of the frame it should fall in.
 function slots(word: Word): number[] {
-	const count = Math.max(1, Math.round((word.end - word.start) / FRAME_MS));
+	const span = word.end - word.start;
+	if (!(span >= 0 && span <= MAX_WORD_MS)) return [];
+	const count = Math.max(1, Math.round(span / FRAME_MS));
 	return Array.from({ length: count }, (_, i) => word.start + (i + 0.5) * FRAME_MS);
+}
+
+/**
+ * Applies each `voice.json` record once across the window restating itself on every resubscribe.
+ *
+ * The worker restarting a call's pipeline under the same call id starts a new producer counting
+ * from 0, so an index alone can't tell a restated record from a new one: a repeated index with a
+ * different record means a new producer, and everything from that index on is forgotten.
+ */
+export class Timeline {
+	#applied = new Map<number, string>();
+
+	/** Whether the record at `index` is new and should be applied. */
+	accept(index: number, record: AgentRecord): boolean {
+		const key = JSON.stringify(record);
+		const prior = this.#applied.get(index);
+		if (prior === key) return false;
+		if (prior !== undefined) {
+			for (const i of this.#applied.keys()) if (i >= index) this.#applied.delete(i);
+		}
+		this.#applied.set(index, key);
+		return true;
+	}
 }
 
 export class CallLog {
 	mic: MicFrame[] = [];
 	reply: ReplyFrame[] = [];
-	gaps: { media: number; duration: number; track?: string }[] = [];
+	gaps: Gap[] = [];
 	// Reply media the player holds but has not played: received, decoded or not.
 	buffered: { start: number; end: number }[] = [];
 	// In the order the agent settled on them, which is the order they were said.
@@ -186,6 +223,8 @@ export class CallLog {
 				const end = ms(record, "end_ticks");
 				const at = agentMs(record, "at_ns");
 				if (typeof record.track !== "string" || start === undefined || end === undefined || at === undefined) return;
+				// A reconnect restates the window, and a repeated publish would look like an overlapping one.
+				if (this.publishes.some((p) => p.track === record.track && p.start === start && p.at === at)) return;
 				const publish = { track: record.track, start, end, at };
 				insert(this.publishes, publish, (p) => p.start);
 				this.#longest = Math.max(this.#longest, end - start);
@@ -196,6 +235,15 @@ export class CallLog {
 					if (frame.published !== undefined && frame.published >= at) continue;
 					if (!this.#sentBefore(at, frame.arrive)) continue;
 					this.#published(frame, publish);
+				}
+				// Likewise a gap found before its publish's record, which would otherwise mark every track's
+				// words at that media time lost.
+				for (const gap of this.gaps) {
+					if (gap.media < start || gap.media >= end) continue;
+					if (gap.published !== undefined && gap.published >= at) continue;
+					if (!this.#sentBefore(at, gap.at)) continue;
+					gap.track = publish.track;
+					gap.published = at;
 				}
 				return;
 			}
@@ -236,9 +284,9 @@ export class CallLog {
 		if (!frame.played) frame.discarded = true;
 	}
 
-	/** A reply frame as `@moq/watch` received it. */
+	/** A reply frame as `@moq/watch` received it. A `late` one still plays if playback stalled short of it. */
 	received(media: number, arrive: number, late: boolean) {
-		const frame: ReplyFrame = { media, arrive, late };
+		const frame: ReplyFrame = { media, arrive, late: late && media < (this.#head ?? Number.POSITIVE_INFINITY) };
 		const publish = this.#holder(media, arrive);
 		if (publish) this.#published(frame, publish);
 		insert(this.reply, frame, (f) => f.media);
@@ -264,7 +312,8 @@ export class CallLog {
 	/** Reply media that will never arrive, as found at local time `at`. */
 	gap(media: number, duration: number, at: number) {
 		// A barge-in's track can reuse the media times of the one it replaced, which lost nothing.
-		this.gaps.push({ media, duration, track: this.#holder(media, at)?.track });
+		const publish = this.#holder(media, at);
+		this.gaps.push({ media, duration, at, track: publish?.track, published: publish?.at });
 	}
 
 	/** The reply media the player holds, which runs ahead of the arrivals its decoder has reached. */
@@ -278,7 +327,8 @@ export class CallLog {
 		if (media === undefined || (this.#head !== undefined && media < this.#head)) return;
 		this.#head = media;
 		for (const frame of this.reply) {
-			if (!frame.played && !frame.discarded && frame.media <= media) frame.played = true;
+			// Strictly past its start: the ring's read index sits on the first frame before playing any of it.
+			if (!frame.played && !frame.discarded && frame.media < media) frame.played = true;
 		}
 	}
 
