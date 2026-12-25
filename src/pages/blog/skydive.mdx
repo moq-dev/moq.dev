@@ -1,0 +1,89 @@
+---
+layout: "@/layouts/global.astro"
+title: "Skydive Ate Half My $500 Subscription While I Slept"
+author: kixelated
+description: OpenAI's desktop agent streamed 2.58 million frames of my idle Mac overnight and burned ~45% of my Pro 500 weekly quota.
+cover: "/blog/webrtc-is-still-the-problem/context.svg"
+date: 2026-12-20
+---
+
+{/*
+	OUTLINE ONLY. Bullets are notes to myself, not prose.
+	TODO: draw a real cover, currently borrowing context.svg from webrtc-is-still-the-problem.
+	TODO: pick final title / slug.
+*/}
+
+# Skydive Ate Half My $500 Subscription While I Slept
+
+{/* Hook: wake up, weekly quota is wrecked on day 1 of a fresh reset, assume a runaway coding agent, find something way dumber. */}
+
+- Sunday morning, less than 24 hours after a fresh weekly quota reset, my ChatGPT Pro ($500/mo) account is already at 85% used.
+- First assumption: one of my coding agents got stuck in a retry loop overnight.
+- Nope. All my coding sessions went quiet after midnight.
+- The actual culprit: **Skydive** (`com.openai.sky.dive`), OpenAI's macOS screen-watching / voice desktop agent launched from the ChatGPT/Codex desktop app.
+- I finished Skydive onboarding Saturday evening at `18:49`, walked away from my Mac mini, and went to sleep.
+- For the next **11 hours and 56 minutes**, Skydive sat there streaming my idle desktop at 60 fps and running continuous model reasoning, quietly burning **~45% of a $500/mo weekly quota** (~3.8% per hour) while nobody touched the keyboard.
+
+## The Receipts
+
+{/* Keep it clinical and undeniable: exact timestamps, exact logs, exact DB counts from macOS. */}
+
+- **Quota burn timeline** (from OpenAI's own `rate_limits` headers recorded overnight):
+  - `14:02 -> 18:49 PST`: normal coding usage, `0% -> 15%`.
+  - `18:48:19 PST`: `Skydive.app` launches from ChatGPT desktop; onboarding completes at `18:49:37`.
+  - `18:49:51 PST`: `ScreenCaptureKit` (`SCStream`) starts capturing the display.
+  - `18:49 -> 06:45 PST`: quota climbs at a clockwork **~3.8%/hr**, from `15%` to `69%` (+54% total, ~45% pure Skydive burn).
+  - Smoking gun window (`01:02 -> 02:34 AM PST`): **zero** Codex coding activity, yet weekly usage still jumps from `47% -> 53%` (+6% in 92 minutes = 3.9%/hr).
+  - `06:46:24.880 PST`: macOS screen locks (`loginwindow` takes keyboard focus).
+  - `06:46:24.889 PST` (**9 milliseconds later**): Skydive calls `stopCaptureWithCompletionHandler:`.
+  - `06:45 -> 11:39 PST`: overnight burn disappears completely; quota returns to normal coding rate.
+- **What Skydive actually produced overnight** (from macOS unified logs and Skydive's local SQLite databases):
+  - **2,580,532 video frames** encoded at `1024x576`, `60 fps`, `0` dropped frames (`VTCompressionSessionInvalidate` across 21 encoder sessions, 11.96 hours total).
+  - **289 minutes of CPU time** on Apple Silicon just encoding an empty desktop.
+  - **183,986 `reasoning` items** (~4.3 per second, 14k-17k per hour) and **881 `command` / `command_result` pairs** (~1 every 50-95 seconds) logged into a **114 MB** `primary.sqlite3`, with `0` active tasks.
+  - **19 automatic stream/encoder restarts** overnight. Every time the WebRTC/video session dropped or rotated, Skydive helpfully reconnected and kept burning quota.
+
+## The Irony in `activity.sqlite3`
+
+{/* The funniest and most damning piece of evidence. */}
+
+- Skydive literally tracks local user input in `LocalInputStatistics/activity.sqlite3` (`activeSeconds` and mouse `millimeters` per hour).
+- Overnight from `19:00` to `05:00`:
+  - Mouse movement: **0 mm** in 9 out of 11 hours.
+  - Skydive's own `activeSeconds` counter: **`3600.0` seconds every single hour** for 11 straight hours.
+- Nobody was at the computer. The app has an activity tracker on disk. It still treated an untouched desktop as 100% active all night and never paused.
+
+## Why It Happened (And Why Regular Users Will Hit It)
+
+{/* Pre-empt the "you have a weird setup" dismissal. */}
+
+- Did I configure anything weird in Skydive? No. Default install, default `sd-fast` model, default voice mode, finished onboarding, walked away.
+- The only reason it ran all 12 hours instead of stopping earlier: my Mac mini doesn't sleep (`caffeinate` / desktop power settings) and didn't auto-lock until morning.
+- **Any user can hit this:**
+  - Anyone on a Mac mini, Mac Studio, or iMac with sleep disabled or a long lock timer.
+  - Anyone on a plugged-in MacBook with the lid open (or running Amphetamine / `caffeinate` / a long build / a presentation).
+  - Finishing onboarding starts screen capture immediately, with no obvious "you are burning subscription quota right now" meter and no idle auto-disconnect.
+- **It gets worse on other tiers and settings:**
+  - At ~3.8%/hr of a Pro 500 weekly quota, a single overnight session on **Pro 200** (~9.5%/hr) wipes out **~100% of your entire week** in one night.
+  - Skydive's own model picker lists `sd-ultrafast` ("Fastest") as: *"Uses quota up to 10x faster"*. The exact same idle bug on `Fastest` drains a $500/mo weekly limit in **~2.5 hours**.
+
+## The Media Engineering Crime
+
+{/* Bring it home to moq.dev's audience: real-time video + AI agents. */}
+
+- Light callback to [OpenAI has a WebRTC Problem](/blog/webrtc-is-the-problem) and [OpenAI still has a WebRTC Problem](/blog/webrtc-is-still-the-problem).
+- Even setting quota billing aside: **why on earth is an AI desktop agent encoding 2.58 million frames of a static desktop at 60 fps?!**
+- WebRTC / continuous video streaming defaults treat a desktop screen like a live Twitch stream or a Zoom call: keep pumping frames at 60 fps whether anything changed or not.
+- Basic engineering hygiene that should be table stakes before shipping an always-on screen agent tied to a paid quota:
+  1. **User-inactivity pause/disconnect:** if keyboard/mouse and mic have been dead for N minutes, stop streaming and stop running inference. Relying solely on `isScreenLocked` fails on desktops and caffeinated laptops.
+  2. **Change-driven / low-FPS capture:** a static desktop needs ~0 fps, not 60 fps. Frame diffing / damage rects exist.
+  3. **Hard session caps & explicit cost visibility:** don't auto-reconnect 19 times overnight with zero user interaction, and show live quota burn when capture is active.
+  4. **Never auto-drain the shared coding quota silently:** burning half a week of Codex compute on 184,000 idle reasoning ticks staring at a static screen is unacceptable.
+
+## Takeaway
+
+- Quit Skydive (or manually Disconnect / lock your screen) every single time you step away, especially on a desktop Mac or caffeinated laptop.
+- Always-on multimodal agents are cool, but shipping continuous 60 fps WebRTC screen capture with auto-reconnect and no idle timeout against a shared weekly subscription quota is a loaded footgun.
+- OpenAI: add an idle timeout, stop encoding static screens at 60 fps, and maybe don't bill people $200+ of weekly quota for sleeping.
+
+{/* TODO: optional interactive chart/timeline comparing Skydive's steady 3.8%/hr burn vs idle hours and 2.58M frames. */}
