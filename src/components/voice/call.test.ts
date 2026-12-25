@@ -330,6 +330,12 @@ describe("pending", () => {
 		expect(packets?.slice(10).every((p) => p === "flight")).toBe(true);
 	});
 
+	test("keeps showing the end of a long quiet stretch", () => {
+		const packets = talking().pending(31_000.1);
+		expect(packets?.length).toBe(499);
+		expect(packets?.every((p) => p === "flight")).toBe(true);
+	});
+
 	test("gives way to words, interim or final", () => {
 		const log = talking();
 		log.agent(word("interim", "hel", 1000, 1100, 1));

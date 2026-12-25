@@ -359,6 +359,8 @@ export class CallLog {
 		const none = Number.NEGATIVE_INFINITY;
 		let start = Math.max(first.capture, this.#replyStopped ?? none, this.userWords.at(-1)?.end ?? none);
 		for (const word of this.interims) start = Math.max(start, word.end);
+		// A long quiet stretch shows its end, kept under the longest span `slots` draws.
+		start = Math.max(start, now - MAX_WORD_MS + FRAME_MS);
 		if (now - start < FRAME_MS) return undefined;
 		return this.sent({ text: "", start, end: now });
 	}
