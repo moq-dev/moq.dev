@@ -1,70 +1,72 @@
-# [M] Zero-install browser loopback latency lab (/lab)
+# [S] Mount the upstream MoQ latency lab at /lab
 
 ## Goal
 
-`moq.dev/lab` lets any visitor measure real glass-to-glass MoQ latency on their
-own network and browser in one click without installing software or granting
-camera permissions, by publishing a synthetic 60 fps timestamped canvas through
-`cdn.moq.dev` and playing it back side-by-side over `@moq/watch` with live
-controls for `delay` budget and WebTransport vs WebSocket fallback.
+`moq.dev/lab` hosts the importable lab element from `moq-dev/moq` over private
+`/try` tokens, letting any visitor measure real glass-to-glass MoQ latency,
+compare two per-viewer delay budgets side by side on one broadcast, and watch
+upload drop to zero when the viewers pause, with no install or camera
+permission.
 
-Non-goals: publishing hardcoded latency claims, adding server-side Worker routes
-(reuse the existing `/try/token` and `/try/watch` flow in `sites/lib/try.ts`),
-or changing `@moq/publish`/`@moq/watch` locally.
+Non-goals: a second lab implementation in this repo, publishing hardcoded
+latency claims, new Worker routes, or bufferbloat, which
+[/benchmarks](/quest/m2/benchmarks-page-and-cards.md) covers.
 
 ## Plan
 
-Decided 2026-12-25 (maintainer delegated planning): ✅ use a zero-permission
-synthetic 60 fps canvas source (with optional camera switch) over the existing
-private `/try/token` broadcast flow so anyone can measure real encode → edge
-relay → decode latency on their own connection (rejected: requiring webcam
-permissions upfront, which blocks most developer visits; simulating latency
-locally instead of traversing the real edge relay).
+Decided 2026-12-25 (maintainer): ✅ build the lab once upstream in
+`moq-dev/moq` as an importable element and mount it here over private `/try`
+tokens (rejected: a duplicate local lab in `moq.dev`; closing
+[#384](https://github.com/moq-dev/moq.dev/issues/384) as a duplicate). This
+replaces the earlier plan to build the canvas source, barcode, and viewers in
+this repo. Fix lab bugs upstream.
+
+Decided 2026-12-25 (maintainer): ✅ drop both the WebTransport vs WebSocket
+toggle and the optional camera source, so `/lab` stays on latency, two-viewer
+delay budgets, and pull-on-demand zero upload; the planned upstream status strip
+still shows the active transport (rejected: keeping the transport toggle;
+keeping both).
 
 Steps:
 
-- Build `src/components/latency-lab.tsx` + `src/pages/lab.astro` (linked from
-  `/demo`, with OG card in `tools/cards/cards.ts` generated via `just og`):
-  - Starts idle (zero connections on page load); clicking **Start test** mints a
-    private broadcast via `sites/lib/try.ts`'s `Try.publish(PUBLIC_API_URL)`
-    (which returns both `publishToken` and `watchToken` in one response, built
-    into two separate relay URLs via `Broadcast.relay`), creates an
-    offscreen/visible 60 fps canvas drawing a high-contrast visual clock plus a
-    compact binary frame-ID barcode (`performance.now()`), and feeds
-    `canvas.captureStream(60)` into `@moq/publish` (`Publish.Broadcast` +
-    `Publish.Video.Encoder`).
-  - Mounts `@moq/watch` (`Watch.Player`) on a separate `Moq.Connection`
-    subscribed to the same broadcast (so traffic traverses `cdn.moq.dev` rather
-    than short-circuiting through a shared local `Origin`), sampling the
-    decoded receiver canvas on `requestAnimationFrame` to read back the binary
-    barcode and compute exact round-trip canvas-to-canvas latency
-    (`now - sentAt`) on every painted frame.
-  - Displays rolling p50 / p95 / current end-to-end latency, active transport
-    (`WebTransport` vs `WebSocket / qmux`), bitrate, and a lightweight rolling
-    sparkline, plus live toggles for:
-    - Receiver `delay` preset (`instant`, `100ms`, `auto`, `500ms`),
-    - Transport mode (`WebTransport` default vs `WebSocket` fallback via
-      `@moq/net`'s `webtransport: { enabled: false }` connection option, when
-      the browser supports WebTransport, so visitors can compare QUIC against
-      TCP/WebSocket on their own path),
-    - Optional camera source switch (in addition to the default zero-permission
-      synthetic canvas).
-  - Properly stops tracks and calls `close()` on Stop, page hide, or unmount;
-    renders `<moq-publish-support>` / `<moq-watch-support>` when a browser lacks
-    required WebCodecs APIs.
-- Add unit tests for the binary barcode encoder/decoder (verifying round-trip
-  resilience under H.264/VP9 quantization/chroma subsampling using high-contrast
-  block cells with parity/checksum).
-- Verify end-to-end in `just dev` in a real browser (confirming live measured
-  latency updates, delay switcher shifts measured latency as expected, Stop
-  cleans up connections) and run `just ci`.
-- Once the PR launches `/lab`, file a follow-up GitHub issue asking the
-  maintainer to try and promote it (per `quest guide` Creation).
+- Bump the `moq` submodule past the lab element, add its package and any new
+  workspace dependencies to `package.json`, and regenerate `bun.lock`.
+- Return a watch URL and the expiry as a `Date` from `publish()` in
+  `src/lib/try.ts` next to the publish URL. `Try.publish` already returns both
+  tokens, but this wrapper drops `watchToken`, and the publish token cannot
+  subscribe.
+- Add `src/pages/lab.mdx` and a client-only component like
+  `src/components/carla.tsx` (`assets("/assets/")` and the publish and watch
+  support elements):
+  - Loading the page mints nothing and opens no connection. A **Start** button
+    mints the broadcast and mounts the element with its publish URL, watch URL,
+    and name.
+  - **Stop**, leaving the page, or token expiry (one hour) removes
+    the element and returns to **Start**. A refused mint shows its error.
+- Link `/lab` from `src/pages/demo.mdx`, and add its OG card to
+  `tools/cards/cards.ts` with existing art, generated via `just og`. Keep the
+  copy factual, with no taglines or latency numbers.
+- Verify in a real browser with `bun astro dev --mode staging` (`just dev` expects
+  a local API and relay): nothing connects before **Start**,
+  both viewers show a measured latency, raising one viewer's delay raises only
+  its latency, pausing both drops upload to zero and resuming recovers, and
+  **Stop** closes every connection. Then run `just ci`.
+- File a GitHub issue asking the maintainer to try and promote `/lab`, and one
+  on `moq-dev/moq` to link it from `README.md`.
+
+## Waiting
+
+- moq-dev/moq: the lab must land as an importable element that takes separate publish and watch URLs ([moq-dev/moq#14113](https://github.com/moq-dev/moq/issues/14113), planned in [web-latency-lab-and-compose](https://github.com/moq-dev/moq/blob/main/quest/0.22.x/adoption/web-latency-lab-and-compose.md)). Cleared once a package on `moq-dev/moq` `main` lists the lab element in its `package.json` `exports` and the element accepts both URLs and a broadcast name.
 
 ## Required
 
-- [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - upgrades `@moq/publish` and `@moq/watch` to `0.22` (`instant` delay, arrival-jitter `auto`, and connection transport controls)
+- [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - migrates all three sites to the current `@moq/*` packages the lab element builds on
+
+## Closes
+
+- [#384](https://github.com/moq-dev/moq.dev/issues/384)
 
 ## Related
 
-- [Point live links and API from moq.pro to kixel.ai](/quest/m2/live-kixel-ai.md) - `/lab` reuses `src/lib/try.ts` so it migrates automatically when `PUBLIC_API_URL` moves
+- [Add data-backed congestion control and transport benchmark cards](/quest/m2/benchmarks-page-and-cards.md) - owns the bufferbloat part of #384
+- [Point live links and API from moq.pro to kixel.ai](/quest/m2/live-kixel-ai.md) - updates the shared try wrappers `/lab` mints through for the new API
