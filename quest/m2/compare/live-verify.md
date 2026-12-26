@@ -50,7 +50,7 @@ Steps:
 ## Required
 
 - [Ship /compare interactive bufferbloat comparator page](/quest/m2/compare/compare-page.md) - provides the `/compare` page hosting the drawer
-- [Embed click-to-play moq-watch preview with live latency control and quick-start tabs](/quest/m2/inline-hero-player.md) - introduces the shared `src/components/live-preview.tsx` component
+- [Embed click-to-play moq-watch preview with live latency control](/quest/m2/inline-hero-player.md) - introduces the shared `src/components/live-preview.tsx` component
 
 ## Related
 

@@ -20,8 +20,15 @@ Decided (triage): bundle the `moq` submodule bump with the `/carla` and `/boy`
 copy and source-link updates in one quest (rejected: splitting the submodule
 bump from the copy fix; a copy-only fix, which would misdescribe the currently
 pinned players). All three upstream player PRs landed on 2026-12-16; the bump
-still needs `@moq/demo-boy` to export `./element` upstream and the `/voice`
-telemetry decision under `## Waiting`.
+still needs `@moq/demo-boy` to export `./element` upstream.
+
+Decided 2026-12-26 (W8-P7 prune & decide): ✅ adapt `src/components/voice-demo.tsx`
+and `src/components/voice/call.ts` to read `el.audio.out.stats` (`arrival`,
+`skips`, `underruns`, `stalls`, `late`) alongside `el.audio.out.buffered`
+instead of blocking the 0.22 submodule bump on re-exposing a per-frame
+`Audio.Decoder.arrivals()` stream upstream in `moq-dev/moq` (rejected: adding a
+bespoke upstream `@moq/watch` API solely to preserve exact per-frame arrival/gap
+telemetry in `/voice`'s `CallLog` underlines).
 
 Treat this as a site-wide `@moq/*` migration rather than a routine pin bump:
 the current `moq` pin (`b8e77d803f`, 2026-11-04) is 1,000+ commits behind
@@ -70,8 +77,13 @@ Steps:
     - Adapt `el.audio.out.timestamp` / `buffered` reads from numeric `Milli` to
       `Clock.Duration` (`.asMillis()`).
     - Replace `el.audio.arrivals()` (deleted in
-      [moq-dev/moq#8461](https://github.com/moq-dev/moq/pull/8461)) per the
-      settled `## Waiting` decision below.
+      [moq-dev/moq#8461](https://github.com/moq-dev/moq/pull/8461)) by reading
+      `el.audio.out.stats` (`arrival`, `skips`, `underruns`, `stalls`, `late`)
+      alongside `el.audio.out.buffered`: feed `CallLog.received()` from
+      `el.audio.out.stats.arrival` (or rework `heard()` and the `minDown` clock
+      offset since `stats.arrival` only reports the newest frame and intermediate
+      arrivals can be skipped) and drop exact per-frame `CallLog.gap` ranges so
+      the 0.22 bump does not wait on a bespoke upstream API.
   - `worker/voice.ts` and `worker/voice.test.ts`:
     - `0.22` `@moq/auth` `Auth.Key.sign` strictly refuses both `/**` wildcards
       and `exp:` (`ClaimsFieldsSchema` in `moq/js/auth/src/claims.ts:95–115`).
@@ -103,21 +115,10 @@ Steps:
     status and mints valid `0.22` tokens, and `/publish`, `/watch`, `moq.pub`,
     and `moq.watch` continue working end-to-end.
 
-## Waiting
-
-- Maintainer: `src/components/voice-demo.tsx:542` calls `el.audio.arrivals()`
-  to feed per-frame reply arrivals and gaps into `/voice`'s `CallLog` word
-  underlines, but `Audio.Decoder.arrivals()` was deleted in
-  [moq-dev/moq#8461](https://github.com/moq-dev/moq/pull/8461). How should the
-  0.22 submodule bump handle `/voice`'s reply arrival telemetry?
-  - Adapt `voice-demo.tsx` and `call.ts` to read `el.audio.out.stats` (`arrival`, `skips`, `underruns`, `stalls`, `late`) alongside the existing `el.audio.out.buffered` signal (Recommended) - avoids adding a second upstream `@moq/watch` API change on top of exporting `./element` from `@moq/demo-boy`, at the cost of losing exact per-frame gap ranges (`CallLog.gap(media, duration, at)`) because `stats.arrival` only reports the newest frame
-  - Re-expose a per-frame arrival/gap stream upstream in `moq-dev/moq` first - keeps exact per-packet gap telemetry in `/voice`'s `CallLog`, at the cost of blocking the 0.22 submodule bump until an upstream `@moq/watch` API addition lands
-
 ## Closes
 
 - [#368](https://github.com/moq-dev/moq.dev/issues/368)
 
 ## Related
 
-- [Fix deleted moq-e2ee, Whisper, HLS, and /demo live-export drift](/quest/m1/fix-e2ee-and-live-accuracy-drift.md) - replaces the unpublished `docs.rs/moq-boy/` link on `/boy`
-- [Verify doc links, web-component snippets, and recipes in CI](/quest/m2/mechanize-doc-link-and-snippet-checks.md) - runs against `./moq` once this submodule bump lands
+- [Fix broken hero snippet, 404 doc links, and stale feature claims](/quest/m1/fix-broken-links-and-claims.md) - replaces the unpublished `docs.rs/moq-boy/` link on `/boy`

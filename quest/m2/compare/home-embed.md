@@ -7,8 +7,7 @@ impairments inside a compact embedded `<CompareLab compact client:visible />`
 band below `Demos`—zero unsolicited network traffic, zero edits to existing hero
 copy, and a direct link to `/compare` for full controls and model assumptions.
 
-Non-goals: rewriting homepage hero copy or CTAs (`AGENTS.md`,
-`/quest/m1/home-clarity-and-huh-spotlight.md`), or duplicating
+Non-goals: rewriting homepage hero copy or CTAs (`AGENTS.md`), or duplicating
 `/quest/m2/inline-hero-player.md`'s click-to-play `<moq-watch>` player.
 
 ## Plan
@@ -36,5 +35,4 @@ Steps:
 
 ## Related
 
-- [Streamline homepage CTAs, surface /huh simulations, and add a hero mesh legend](/quest/m1/home-clarity-and-huh-spotlight.md) - also updates `src/pages/index.astro`
-- [Embed click-to-play moq-watch preview with live latency control and quick-start tabs](/quest/m2/inline-hero-player.md) - adds the inline live player on `/`
+- [Embed click-to-play moq-watch preview with live latency control](/quest/m2/inline-hero-player.md) - adds the inline live player on `/`

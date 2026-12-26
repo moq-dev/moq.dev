@@ -48,5 +48,4 @@ Steps:
 
 ## Related
 
-- [Streamline homepage CTAs, surface /huh simulations, and add a hero mesh legend](/quest/m1/home-clarity-and-huh-spotlight.md) - streamlines hero CTAs and spotlights `/huh` on the same landing page
 - [Add HTTP Link discovery, agent-skills index, /llms-full.txt, and clean .md output](/quest/m1/agent-markdown-and-llms-full.md) - indexes `compare.md` and other canonical `doc.moq.dev` endpoints in `llms.txt`

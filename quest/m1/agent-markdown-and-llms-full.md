@@ -1,4 +1,4 @@
-# [M] Add HTTP Link discovery, agent-skills index, /llms-full.txt, and clean .md output
+# [S] Add HTTP Link discovery, agent-skills index, /llms-full.txt, and clean .md output
 
 ## Goal
 
@@ -8,6 +8,9 @@ can read the full non-blog site in one request via `/llms-full.txt`, get curated
 and dated guidance in `/llms.txt`, and receive clean `.md` pages free of leaked
 UI prompts/swatches, unanimated SSR zero counters, and duplicate mobile/desktop
 DOM blocks.
+
+Non-goals: adding global provenance banners to historical blog pages or coupling
+`scripts/check-pages.ts` to exact diagram copy strings.
 
 ## Plan
 
@@ -26,6 +29,12 @@ Decided 2026-12-25 (maintainer delegated planning):
   `src/lib/markdown.ts` while keeping accessible `<figcaption>` summaries and
   `<details>Data` tables (rejected: maintaining hand-written parallel `.md`
   sources).
+
+Decided 2026-12-26 (W8-P7 prune): ✅ drop the global historical-post banner in
+`src/layouts/global.astro` and brittle diagram-text checks in
+`scripts/check-pages.ts` (rejected: adding banners to every blog post and
+hardcoding incidental UI copy into build checks; `llms.txt` dates and
+`markdown.test.ts`/`pages.test.ts` already cover discovery and stripping).
 
 Steps:
 
@@ -47,8 +56,7 @@ Steps:
   - Group `moq.dev` pages into clear sections (`## Overview & Explainer`,
     `## Use Cases`, `## Live Demos`) instead of one flat alphabetical list.
   - Place blog posts under `## Optional` (per `llmstxt.org`) with `YYYY-MM-DD`
-    dates and a one-line header note explaining that older posts reflect their
-    publication date and `doc.moq.dev` is authoritative for current APIs.
+    dates and a one-line header note pointing to `doc.moq.dev` for current APIs.
 - `astro.config.ts` and `src/lib/pages.test.ts`:
   - In the `markdown` integration's `astro:build:done` hook, emit
     `dist/llms-full.txt` by concatenating the built Markdown of all non-blog
@@ -60,32 +68,18 @@ Steps:
 - `src/lib/markdown.ts`, `src/lib/markdown.test.ts`, and interactive components:
   - Drop `[aria-live]` and `[data-md-ignore]` elements in `content()` so
     live-region status prompts (`ui.tsx`) and animation-only DOM do not leak
-    into `.md` files.
+    into `.md` files, covered by `src/lib/markdown.test.ts`.
   - Mark interactive-only chrome and responsive duplicates with `data-md-ignore`:
     - `src/components/fanout/map.astro` (`sr-only` intro paragraph and canvas
-      HUD container so `dist/index.md` drops the background-canvas description
-      while preserving the Saronic production link and `# Real-time latency`
-      heading),
+      HUD container while preserving the Saronic production link and heading),
     - `src/components/huh/ui.tsx` (controls bar / swatch legends / slider
-      labels, keeping `<figcaption class="sr-only">` as the clean diagram
-      summary),
+      labels, keeping `<figcaption class="sr-only">` as the diagram summary),
     - `src/components/huh/tracks.tsx` (desktop/mobile live-total widgets and
       duplicate mobile viewer names),
     - `src/components/rind/quic.tsx` (unanimated SSR `0` lanes, keeping the
       headline and `<details class="data">` benchmark table).
   - On `src/pages/huh.astro`, ensure `<h1>` exposes plain text `"Huh?"` for
     screen readers and Markdown (rather than `# ![huh?](https://moq.dev/huh/huh.svg)`).
-  - In `src/layouts/global.astro`, add a compact plain provenance line on blog
-    posts noting that historical posts reflect their publication date and
-    linking `https://doc.moq.dev` for current APIs.
-- `scripts/check-pages.ts`:
-  - Add checks asserting `dist/llms-full.txt` exists, `dist/index.md` omits the
-    `FanoutMap` `sr-only` text (`Interactive live mesh:`) and includes
-    `# Real-time latency and massive scale.` (without hiding the Saronic
-    production link), `dist/huh.md` starts with `# Huh?` and contains no leaked
-    UI chrome (`Click a tile`, `waiting on a lost packet`,
-    `publisher max age 5 s`, `droneuplink`), and `dist/blog/rind.md` keeps its
-    benchmark tables without the SSR `0` lane counters.
 - Verify with `just ci` and inspect the built `dist/llms.txt`,
   `dist/llms-full.txt`, `dist/index.md`, `dist/huh.md`, and `dist/blog/rind.md`.
 

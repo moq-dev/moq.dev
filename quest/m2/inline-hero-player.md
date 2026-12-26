@@ -1,4 +1,4 @@
-# [M] Embed click-to-play moq-watch preview with live latency control and quick-start tabs
+# [S] Embed click-to-play moq-watch preview with live latency control
 
 ## Goal
 
@@ -6,19 +6,25 @@ Visitors on `/` (and `/demo`) can click once to play the live `demo/bbb.hang`
 broadcast inline via `<moq-watch>` with zero unsolicited bandwidth on initial
 load, toggle the live `delay` budget (`instant`, `100ms`, `auto`, `1s`, `4s`)
 while viewing real transport/rendition/playout telemetry from `@moq/watch`, and
-copy a synced working snippet in HTML, CLI, Rust, or TypeScript.
+copy a synced `<moq-watch>` HTML embed snippet (linking to `doc.moq.dev` for
+CLI, Rust, and TypeScript SDK docs).
 
-Non-goals: auto-connecting WebTransport on page load, modifying `@moq/watch`
-locally (any player fixes belong upstream in `moq-dev/moq`), or writing new
-marketing taglines (`AGENTS.md`).
+Non-goals: auto-connecting WebTransport on page load, duplicating `doc.moq.dev`'s
+CLI/Rust/TypeScript snippets in multi-tab homepage widgets, modifying
+`@moq/watch` locally (player fixes belong upstream in `moq-dev/moq`), or writing
+new marketing taglines (`AGENTS.md`).
 
 ## Plan
 
 Decided 2026-12-25 (maintainer delegated planning): ✅ make the inline
-`<moq-watch>` preview opt-in on click and pair it with synced 4-tab quick-start
-snippets (`HTML` / `CLI` / `Rust` / `TypeScript`) (rejected: auto-playing live
-video on homepage load, which burns relay egress and breaks quiet browsing;
-keeping only a static link to `/watch`).
+`<moq-watch>` preview opt-in on click (rejected: auto-playing live video on
+homepage load, which burns relay egress and breaks quiet browsing; keeping only
+a static link to `/watch`).
+
+Decided 2026-12-26 (W8-P7 prune): ✅ keep only the synced `<moq-watch>` HTML
+embed snippet beside the preview and link `https://doc.moq.dev` for CLI/Rust/TS
+instead of maintaining a 4-tab code switcher on `/` (rejected: duplicating Rust
+and TypeScript SDK snippets on the homepage where they drift from `doc.moq.dev`).
 
 Steps:
 
@@ -32,18 +38,14 @@ Steps:
     delay target, selected video rendition (codec, resolution, bitrate), and
     playback status (`connecting`/`live`/`offline`/`error`), tearing down cleanly
     via `el.close()` on Stop or unmount.
-  - Displays a 4-tab copy-paste snippet switcher beside or below the player:
-    - **HTML**: runnable `<script type="module">` (`esm.sh/@moq/watch/element`)
-      + `<moq-watch url="https://cdn.moq.dev/demo" name="bbb.hang" delay="...">`
-      with `<canvas></canvas>`, updating the `delay` attribute live as the user
-      changes the preset.
-    - **CLI**: `curl -fsSL https://moq.sh | sh` + `moq --connect https://cdn.moq.dev/demo --broadcast bbb.hang play`.
-    - **Rust**: minimal `moq-tokio` + `moq-net` connect/subscribe snippet matching `doc/lib/rs/index.md`.
-    - **TypeScript**: minimal `@moq/net` + `@moq/watch` snippet matching `doc/lib/js/watch.md`.
-- Embed the component on `src/pages/index.astro` (replacing or upgrading the
-  hero code pill band without crowding above-the-fold copy) and ensure SSR
-  renders clean code blocks into `dist/index.md` while interactive status UI is
-  marked `data-md-ignore`.
+  - Displays a synced copy-paste `<moq-watch>` HTML snippet (`esm.sh/@moq/watch/element`
+    + `<moq-watch url="https://cdn.moq.dev/demo" name="bbb.hang" delay="..."><canvas></canvas></moq-watch>`)
+    that updates its `delay` attribute as the user changes presets, with a plain
+    link to `https://doc.moq.dev` for CLI, Rust, and TypeScript guides.
+- Embed the component on `src/pages/index.astro` (upgrading the hero code pill
+  band without crowding above-the-fold copy) and ensure SSR renders the clean
+  HTML snippet into `dist/index.md` while interactive status UI is marked
+  `data-md-ignore`.
 - Verify in `just dev` on desktop and mobile (including Safari/WebSocket
   fallback behavior, zero network requests before click, clean close on Stop)
   and run `just ci`.
@@ -55,4 +57,3 @@ Steps:
 ## Related
 
 - [Fix broken hero snippet, 404 doc links, and stale feature claims](/quest/m1/fix-broken-links-and-claims.md) - immediately fixes the static hero `<moq-watch>` snippet before the inline player lands
-- [Streamline homepage CTAs, surface /huh simulations, and add a hero mesh legend](/quest/m1/home-clarity-and-huh-spotlight.md) - cleans up the homepage hero layout

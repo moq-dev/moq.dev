@@ -33,7 +33,10 @@ Steps:
     `winget`, and Docker instead of pushing Linux/Windows users straight to
     `cargo install moq-cli`.
   - Show zero-FFmpeg native `moq play` and `moq import capture` alongside the
-    `export fmp4 | ffplay -` pipe, matching `doc/bin/cli.md`.
+    `export fmp4 | ffplay -` pipe, matching `doc/bin/cli.md`, and add
+    `--max-delay 500ms` to the `moq --connect ... --broadcast ... export fmp4 | ffplay -`
+    live playback examples (lines 121–123 and 147–149) so `moq-cli` 0.22 joins
+    live instead of replaying up to 30 s of retained history.
   - Under `## FFmpeg`, keep the test-pattern publish snippet verified against
     `moq-cli` 0.22 (adding `import ts` as a low-friction remux alternative and
     noting the shorter `https://moq.watch/anon/YOUR_NAME.hang` watch URL
@@ -48,7 +51,11 @@ Steps:
 - `src/pages/watch.mdx` and `src/pages/publish.mdx`:
   - Under `## Embed it`, add a copy-pasteable web-component snippet using
     `https://esm.sh/@moq/watch/element` (`<moq-watch url="..." name="..."><canvas></canvas></moq-watch>`)
-    and `https://esm.sh/@moq/publish/element` (`<moq-publish url="..." name="..." source="camera"><video muted autoplay></video></moq-publish>`)
+    and `https://esm.sh/@moq/publish/element` + `https://esm.sh/@moq/publish/ui`
+    (`<moq-publish-ui><moq-publish url="..." name="..."><video muted autoplay playsinline></video></moq-publish></moq-publish-ui>`,
+    omitting `source="camera"` so embeds let the visitor pick a source via
+    `<moq-publish-ui>` rather than prompting on load, and keeping `playsinline`
+    for iOS Safari)
     beside the existing `<iframe>` snippet, plus a concise summary of the
     `moq.watch/<project>/<broadcast>` and `?relay=` / `?jwt=` query parameters.
     Do not advertise `?cloudflare=draft-16` (0.22 `@moq/net` dropped drafts
