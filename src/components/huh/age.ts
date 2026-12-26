@@ -61,10 +61,7 @@ export type Fate =
 // The upload of one group, final once it leaves `active`: whole at the relay, cut off by publisher eviction, or cut
 // off because it got older than the widest budget (`upstream()`) on `clock` before it finished.
 export type Uplink =
-	| { state: "active" }
-	| { state: "complete" }
-	| { state: "evicted" }
-	| { state: "expired"; clock: Clock };
+	{ state: "active" } | { state: "complete" } | { state: "evicted" } | { state: "expired"; clock: Clock };
 
 export interface Group {
 	sequence: number;
