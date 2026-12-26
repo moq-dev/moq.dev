@@ -49,14 +49,6 @@ Steps:
   browser session (`POST /v1/try/watch`) both succeed against `api.kixel.wtf`
   and `cdn.kixel.wtf`.
 
-## Waiting
-
-- kixel.wtf: `https://kixel.wtf`, `https://cdn.kixel.wtf`, and
-  `https://api.kixel.wtf` (both `POST /v1/try/token` and `POST /v1/try/watch`;
-  `/try/*` returns 404 there) are live and serving staging traffic; check with
-  `curl -fsSI https://kixel.wtf` and confirming both `/v1/try/*` routes and the
-  relay respond on `kixel.wtf` before switching.
-
 ## Closes
 
 - [#349](https://github.com/moq-dev/moq.dev/issues/349)

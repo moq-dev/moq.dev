@@ -54,7 +54,7 @@ Steps:
 
 ## Waiting
 
-- moq-dev/moq: [Hand off infra/nix and infra/mbx](https://github.com/moq-dev/moq/blob/main/quest/m3/ci/retire-infra-nix.md)
+- moq-dev/moq: [Hand off infra/nix and infra/mbx](https://github.com/moq-dev/moq/blob/main/quest/0.24/retire-infra-nix.md)
   deletes `infra/nix/` and `infra/mbx/` from `moq-dev/moq`; check once neither
   directory exists on `moq-dev/moq`'s `main`.
 
