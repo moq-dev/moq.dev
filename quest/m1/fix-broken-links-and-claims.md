@@ -48,7 +48,7 @@ Steps:
   - Replace `https://doc.moq.dev/concept/use-case/teleoperation` (404) with
     `https://doc.moq.dev/concept/use-case/` on `robotics.astro` and
     `https://doc.moq.dev/concept/use-case/interactive` on `interactive.astro`.
-- `src/pages/watch.mdx` and `src/pages/publish.mdx`:
+- `src/pages/watch.mdx`, `src/pages/publish.mdx`, and `src/pages/voice.mdx`:
   - Canonicalize `https://doc.moq.dev/lib/js/@moq/watch` → `/lib/js/watch`,
     `/lib/js/@moq/publish` → `/lib/js/publish`, and `/concept/layer/web-socket` →
     `/concept/transport`.
