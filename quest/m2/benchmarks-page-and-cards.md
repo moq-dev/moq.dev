@@ -4,9 +4,9 @@
 
 `moq.dev/benchmarks` presents interactive, data-backed benchmark cards built
 directly from committed, reproducible benchmark artifacts (`moq/bench/cc-sim`
-and `src/components/rind/data/libraries.json`), each paired with a collapsible
-`<details>Data` table, commit SHA, and reproduction command so both engineers
-and coding agents can verify every number.
+and the refreshed `kixel-ai/rind` `0.6.x` benchmark dataset), each paired with
+a collapsible `<details>Data` table, commit SHA, and reproduction command so
+both engineers and coding agents can verify every number.
 
 Non-goals: publishing unmeasured or hand-transcribed numbers without a
 rerunnable refresh script, or running live benchmarks inside Cloudflare Workers
@@ -40,12 +40,14 @@ Steps:
      the pinned `moq/bench/cc-sim/README.md` scorecard (no hardcoded figures),
      transparently including the CUBIC-coexistence row, citing `just bench-cc`
      in `moq-dev/moq` and `bun tools/bench/refresh.ts` to reproduce and refresh.
-  3. **QUIC packet crypto**: embeds the existing `rind` AES-128-GCM QUIC
-     packet-seal card (`src/components/rind/quic.tsx`, backed by
-     `src/components/rind/data/libraries.json`), citing the pinned `rind` commit,
-     `kixel-ai/rind`'s `bench` / `admin/bench-report` workflow, and
-     `bun tools/rind/refresh.ts libraries <rind>` (see `tools/rind/README.md`)
-     to reproduce and refresh.
+  3. **QUIC packet crypto**: embeds the `rind` AES-128-GCM QUIC packet-seal
+     card (`src/components/rind/quic.tsx`) backed by whichever refreshed `0.6.x`
+     dataset [update-rind-refresh-and-proof-status](/quest/m1/update-rind-refresh-and-proof-status.md)
+     settles on (`src/components/bench/data/rind.json` or refreshed
+     `src/components/rind/data/libraries.json`), citing the pinned `rind`
+     commit, `kixel-ai/rind`'s `bench` / `admin/bench-report` workflow, and the
+     repaired `bun tools/rind/refresh.ts libraries <rind>` command (see
+     `tools/rind/README.md`) to reproduce and refresh.
 - Create `src/pages/benchmarks.astro` (with OG card registered in
   `tools/cards/cards.ts`, generated via `just og`, and linked from `/` and
   `/huh#congestion`).
@@ -58,6 +60,7 @@ Steps:
 ## Required
 
 - [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - brings `moq/bench/cc-sim` into the `moq` submodule so `tools/bench/refresh.ts` reads a pinned revision in-tree
+- [Update rind benchmark refresh tool and proof coverage for kixel-ai/rind 0.6](/quest/m1/update-rind-refresh-and-proof-status.md) - repairs `tools/rind/refresh.ts` and settles the refreshed `0.6.x` `rind` dataset so Card 3 ships current numbers with a working reproduction command
 
 ## Related
 
