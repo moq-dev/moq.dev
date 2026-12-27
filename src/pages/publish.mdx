@@ -14,14 +14,14 @@ Start a private broadcast. Anyone with your watch link can watch it; other visit
 
 ## Features
 
-- 🔓 **Open Source**: powered by the [@moq/publish](https://doc.moq.dev/lib/js/@moq/publish) library.
+- 🔓 **Open Source**: powered by the [@moq/publish](https://doc.moq.dev/lib/js/publish) library.
 - 🌐 **100% Web**: WebTransport, WebCodecs, WebAudio, WebWorkers, WebEtc.
 - 🎬 **Modern Codecs**: Supports AV1, H.265, H.264, VP9, Opus, AAC, etc.
-- 💬 **Automatic Captions**: Generated [in-browser](https://huggingface.co/docs/transformers.js/en/index) using WebGPU and [Whisper](https://github.com/openai/whisper).
+- 💬 **Captions**: Supply text tracks for [@moq/watch](https://doc.moq.dev/lib/js/watch) to display (`vtt`, `utf8`, `transcript`, or `cea608`).
 - ⚡ **Real-Time**: Minimal latency by skipping unimportant media during congestion.
 - 🚀 **Massive Scale**: Everything is deduplicated and distributed across a global CDN.
-- 💪 **Efficient**: No encoding or bandwidth usage until a viewer needs it.
-- 🔧 **Compatible**: TCP fallback via [WebSocket](https://doc.moq.dev/concept/layer/web-socket), Safari fallback via [libav.js](https://github.com/Yahweasel/libav.js/).
+- 💪 **Encoding**: By default, the publisher buffers raw PCM until someone subscribes to audio and encodes video continuously. Set `onDemand: "all"` on `Publish.Broadcast` to encode video on demand too.
+- 🔧 **Compatible**: [WebSocket](https://doc.moq.dev/concept/transport) provides a TCP fallback. [@moq/libav](https://doc.moq.dev/lib/js/api/libav) encodes audio when WebCodecs `AudioEncoder` is unavailable.
 
 ## Embed it
 

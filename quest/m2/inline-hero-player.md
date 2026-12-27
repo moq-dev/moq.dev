@@ -53,7 +53,3 @@ Steps:
 ## Required
 
 - [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - upgrades `@moq/watch` to `0.22` (arrival-jitter `"auto"`, `"instant"`, `lookahead`/`stretch`, and live transport/rendition signals)
-
-## Related
-
-- [Fix broken hero snippet, 404 doc links, and stale feature claims](/quest/m1/fix-broken-links-and-claims.md) - immediately fixes the static hero `<moq-watch>` snippet before the inline player lands

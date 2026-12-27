@@ -29,7 +29,7 @@ export const CATALOG = {
 	json: { tracks: { scout: { mode: "stream" }, telemetry: { mode: "snapshot" } } },
 };
 
-/** A stand-in for the opaque name moq-e2ee derives from a real one; it only has to look the part and stay stable. */
+/** A stable stand-in for the opaque name an application can derive from a real one. */
 export function opaque(name: string): string {
 	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 	let h = 0x811c9dc5; // FNV-1a

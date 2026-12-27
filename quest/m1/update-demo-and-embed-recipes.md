@@ -69,5 +69,4 @@ Steps:
 
 ## Related
 
-- [Fix broken hero snippet, 404 doc links, and stale feature claims](/quest/m1/fix-broken-links-and-claims.md) - fixes stale claims and canonical doc links on `/watch` and `/publish`
 - [Point live links and API from moq.pro to kixel.ai](/quest/m2/live-kixel-ai.md) - removes remaining `moq.pro` runtime references

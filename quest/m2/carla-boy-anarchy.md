@@ -116,7 +116,3 @@ Steps:
 ## Closes
 
 - [#368](https://github.com/moq-dev/moq.dev/issues/368)
-
-## Related
-
-- [Fix broken hero snippet, 404 doc links, and stale feature claims](/quest/m1/fix-broken-links-and-claims.md) - replaces the unpublished `docs.rs/moq-boy/` link on `/boy`

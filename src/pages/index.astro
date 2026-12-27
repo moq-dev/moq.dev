@@ -65,10 +65,10 @@ const features = [
 	{ icon: "rocket", title: "Adaptive latency", body: "Keep viewers live through the shittiest network conditions." },
 	{ icon: "stonk", title: "Massive scale", body: "Fan out horizontally through CDNs, from one user to millions." },
 	{ icon: "link", title: "Live discovery", body: "Dynamic announcements, connecting arbitrary publishers to subscribers." },
-	{ icon: "battery", title: "On-demand delivery", body: "Encode and send only when someone is watching." },
+	{ icon: "battery", title: "On-demand delivery", body: "Send only the tracks viewers request. Optionally encode on demand." },
 	{ icon: "globe", title: "Modern web", body: "Publish and play directly in the browser. No need for WebRTC!" },
 	{ icon: "puzzle", title: "Every platform", body: "Build with Rust, TypeScript, and native bindings." },
-	{ icon: "lock", title: "Secure", body: "Use TLS, JWTs, and optional end-to-end encryption." },
+	{ icon: "lock", title: "Secure", body: "Encrypt connections with TLS 1.3. Scope access by path with JWTs or mTLS." },
 	{ icon: "back", title: "Works with your tools", body: "Ingest with OBS or FFmpeg; serve HLS and WebRTC players." },
 ];
 
@@ -79,8 +79,8 @@ const languages = [
 	{ name: "Kotlin", icon: "kotlin", href: "https://doc.moq.dev/lib/kt/" },
 	{ name: "Python", icon: "python", href: "https://doc.moq.dev/lib/py/" },
 	{ name: "Go", icon: "go", href: "https://doc.moq.dev/lib/go/" },
-	{ name: "Dart", icon: "dart", href: "https://doc.moq.dev/lib/dart/" },
 	{ name: "C", icon: "c", href: "https://doc.moq.dev/lib/c/" },
+	{ name: "C++", icon: "c", href: "https://doc.moq.dev/lib/cpp/" },
 ];
 
 // What visitors and coding agents check before adopting MoQ; doc.moq.dev holds the answers.
@@ -181,13 +181,15 @@ const useCases = [
 
 				<a
 					href="/watch?project=demo&name=bbb.hang"
-					class="mt-7 flex max-w-lg items-center justify-between gap-3 rounded-lg border border-line bg-[#020617]/80 px-3.5 py-2.5 text-[0.78rem] backdrop-blur-sm transition-colors hover:border-line-strong"
-					style="font-family: var(--font-code);"
+					class="mt-7 flex items-center justify-between gap-3 rounded-lg border border-line bg-[#020617]/80 px-3.5 py-2.5 text-[0.78rem] backdrop-blur-sm transition-colors hover:border-line-strong"
 				>
-					<span class="truncate text-ink-2">
+					<code class="min-w-0 font-code wrap-anywhere text-ink-2">
 						<span class="text-slate-500">&lt;</span><span class="text-accent-ink">moq-watch</span>{" "}
-						<span class="text-[#c4b5fd]">url</span>=<span class="text-[#fde68a]">"https://cdn.moq.dev/demo/bbb.hang"</span><span class="text-slate-500">&gt;</span>
-					</span>
+						<span class="text-[#c4b5fd]">url</span>=<span class="text-[#fde68a]">"https://cdn.moq.dev/demo"</span>{" "}
+						<span class="text-[#c4b5fd]">name</span>=<span class="text-[#fde68a]">"bbb.hang"</span><span class="text-slate-500">&gt;</span>
+						<span class="block pl-[2ch] text-accent-ink">&lt;canvas&gt;&lt;/canvas&gt;</span>
+						<span class="text-accent-ink">&lt;/moq-watch&gt;</span>
+					</code>
 					<span class="shrink-0 font-mono text-[0.7rem] text-accent-ink">live →</span>
 				</a>
 			</div>
@@ -315,7 +317,7 @@ const useCases = [
 					<strong class="font-semibold text-ink">Build first, argue later.</strong>{" "}
 					MoQ is being standardized by the <a class="green-link" href="https://datatracker.ietf.org/wg/moq/about/">IETF</a>{" "}
 					as a new RFC. We ship{" "}
-					<a class="green-link" href="https://doc.moq.dev/concept/layer/moq-lite">moq-lite</a> today: a forwards-compatible
+					<a class="green-link" href="https://doc.moq.dev/concept/moq-lite">moq-lite</a> today: a forwards-compatible
 					subset of <a class="green-link" href="https://datatracker.ietf.org/doc/draft-ietf-moq-transport/">moq-transport</a>{" "}
 					that works with any MoQ CDN.
 				</p>

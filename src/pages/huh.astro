@@ -185,9 +185,8 @@ const [quic, congestion, groups, tracks, discovery, routing, timestamps, maxAge]
 			</p>
 			<pre class="overflow-x-auto rounded-lg bg-bg p-4 font-mono text-xs leading-relaxed text-ink-2">{JSON.stringify(CATALOG, null, 2)}</pre>
 			<p>
-				End-to-end encryption is a separate project draft, <code>moq-e2ee</code>. It swaps broadcast paths and track names
-				for opaque ones and encrypts every payload, so a relay routes ciphertext it can't read. Relays never parse payloads
-				anyway; with E2EE they can't.
+				For end-to-end encryption, your app can encrypt each payload before publishing and share the key with viewers.
+				Use opaque track names so the relay can match subscriptions without learning what the tracks contain.
 			</p>
 			<p>A track can also skip groups and send unreliable datagrams instead.</p>
 		</Fragment>
@@ -327,7 +326,7 @@ const [quic, congestion, groups, tracks, discovery, routing, timestamps, maxAge]
 					<h3 class="mb-2 font-semibold text-ink">One piece at a time</h3>
 					Publish from <a class="green-link" href="https://doc.moq.dev/bin/obs">OBS</a> or FFmpeg,
 					serve <a class="green-link" href="https://doc.moq.dev/bin/hls">HLS and DASH</a> to players that can't speak MoQ, and
-					bridge WebRTC with <a class="green-link" href="https://doc.moq.dev/bin/rtc">WHIP and WHEP</a>.
+					bridge WebRTC with <a class="green-link" href="https://doc.moq.dev/bin/webrtc">WHIP and WHEP</a>.
 				</li>
 			</ul>
 			<div class="mt-8 flex flex-wrap gap-3">
