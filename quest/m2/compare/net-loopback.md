@@ -57,5 +57,4 @@ Steps:
 
 ## Required
 
-- [Build deterministic drop-tail bufferbloat simulator for MoQ, WebRTC, and HLS](/quest/m2/compare/sim-engine.md) - provides `ImpairedLink`, `media.ts`, and `harness.ts`'s `attachLiveMoqLane` seam
 - [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - upgrades `@moq/net` to `0.22.x` (`Connection.connect`/`accept` with supplied `transport` and `@moq/clock/test`)

@@ -72,10 +72,6 @@ Steps:
   requests), inspect `dist/compare.md`, run `just ci`, and file a follow-up
   GitHub issue asking the maintainer to try and promote `/compare`.
 
-## Required
-
-- [Build deterministic drop-tail bufferbloat simulator for MoQ, WebRTC, and HLS](/quest/m2/compare/sim-engine.md) - supplies the isolated per-stack bottleneck links, protocol engines, HUD snapshots, and URL-hash codec
-
 ## Related
 
 - [Link moq.dev to doc.moq.dev answers for AI-agent evaluation questions](/quest/m1/agent-eval-links.md) - links canonical comparison prose on `doc.moq.dev`
