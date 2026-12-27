@@ -50,5 +50,4 @@ Steps:
 
 ## Related
 
-- [Delete public assets nothing references](/quest/m2/orphan-public-assets.md) - removes other unreferenced files under `public/`
 - [Add HTTP Link discovery, agent-skills index, /llms-full.txt, and clean .md output](/quest/m1/agent-markdown-and-llms-full.md) - restructures `llms.txt` and agent endpoints
