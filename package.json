@@ -32,7 +32,7 @@
 		"@tailwindcss/forms": "^0.5.11",
 		"@tailwindcss/typography": "^0.5.20",
 		"@tailwindcss/vite": "^4.3.5",
-		"@types/bun": "^1.4.5",
+		"@types/bun": "^1.5.0",
 		"@types/hast": "^3.0.5",
 		"@types/node": "^26.6.12",
 		"hast-util-from-html": "^2.1.0",
