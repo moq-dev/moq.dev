@@ -11,7 +11,7 @@ export default function Boy() {
 	return (
 		<>
 			<moq-boy prop:url={url} prefix-game="boy" prefix-viewer="viewer/boy" />
-			<moq-watch-support prop:show="always" />
+			<moq-watch-support prop:show="error" />
 		</>
 	);
 }

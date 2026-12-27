@@ -57,22 +57,19 @@ export default function Publish() {
 							</div>
 
 							<moq-publish-ui>
-								<moq-publish
-									prop:url={current().url}
-									prop:name={Net.Path.from(current().broadcast.name)}
-									prop:source="camera"
-								>
+								<moq-publish prop:url={current().url} prop:name={Net.Path.from(current().broadcast.name)}>
 									<video
 										style={{ "max-width": "100%", height: "100%", margin: "0 auto", "border-radius": "1rem" }}
 										autoplay
 										muted
+										playsinline
 									/>
 								</moq-publish>
 							</moq-publish-ui>
 						</>
 					)}
 				</Show>
-				<moq-publish-support prop:show="always" />
+				<moq-publish-support prop:show="error" />
 			</div>
 		</ErrorBoundary>
 	);

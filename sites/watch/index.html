@@ -35,6 +35,16 @@
 				max-height: 100vh;
 			}
 
+			@supports (height: 100dvh) {
+				body {
+					height: 100dvh;
+				}
+
+				moq-watch-ui {
+					max-height: 100dvh;
+				}
+			}
+
 			moq-watch {
 				display: block;
 				width: 100%;
@@ -81,6 +91,21 @@
 
 			.message a {
 				color: #7aa2f7;
+			}
+
+			.message[role="alert"] a {
+				display: inline-block;
+				margin: 0 0.5rem;
+			}
+
+			.message button {
+				border: 1px solid #475569;
+				border-radius: 0.375rem;
+				background: #1e293b;
+				color: inherit;
+				cursor: pointer;
+				font: inherit;
+				padding: 0.4rem 0.75rem;
 			}
 		</style>
 	</head>

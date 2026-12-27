@@ -42,7 +42,7 @@ export default function Watch() {
 					</>
 				)}
 			</Show>
-			<moq-watch-support prop:show="always" />
+			<moq-watch-support prop:show="error" />
 		</ErrorBoundary>
 	);
 }
