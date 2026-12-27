@@ -44,6 +44,9 @@ test("sitemap.xml lists every page file once, llms.txt its Markdown, and no 404"
 		);
 		expect(links).toEqual(markdown.sort());
 		expect(llms).toContain("- [doc.moq.dev](https://doc.moq.dev/llms.txt)");
+		// The questions agents ask before recommending MoQ, each answered by the docs' Markdown.
+		for (const doc of ["lib/js", "concept/transport", "concept/standard", "concept/use-case/compare"])
+			expect(llms).toContain(`](https://doc.moq.dev/${doc}.md): `);
 	} finally {
 		await vite.close();
 	}

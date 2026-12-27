@@ -83,6 +83,15 @@ const languages = [
 	{ name: "C", icon: "c", href: "https://doc.moq.dev/lib/c/" },
 ];
 
+// What visitors and coding agents check before adopting MoQ; doc.moq.dev holds the answers.
+const evaluation = [
+	{ title: "Browser support", href: "https://doc.moq.dev/lib/js/#browser-support" },
+	{ title: "Safari's WebSocket fallback", href: "https://doc.moq.dev/concept/transport#websocket-fallback" },
+	{ title: "Draft versions and compatibility", href: "https://doc.moq.dev/concept/standard" },
+	{ title: "MoQ, WebRTC, or LL-HLS?", href: "https://doc.moq.dev/concept/use-case/compare" },
+	{ title: "DRM", href: "https://doc.moq.dev/concept/use-case/compare#playback-and-drm" },
+];
+
 // A few members of the MoQ Alliance. `icon` is hand-drawn art in public/icons/alliance/.
 const alliance = [
 	{ name: "Cloudflare", icon: "cloudflare" },
@@ -310,6 +319,19 @@ const useCases = [
 					subset of <a class="green-link" href="https://datatracker.ietf.org/doc/draft-ietf-moq-transport/">moq-transport</a>{" "}
 					that works with any MoQ CDN.
 				</p>
+			</div>
+
+			<div class="mt-7 flex flex-col gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between sm:gap-10">
+				<span class="label shrink-0">Docs</span>
+				<ul class="flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.92rem]">
+					{
+						evaluation.map((doc) => (
+							<li>
+								<a href={doc.href} class="green-link">{doc.title}</a>
+							</li>
+						))
+					}
+				</ul>
 			</div>
 
 			<div class="mt-7 flex flex-col gap-5 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">

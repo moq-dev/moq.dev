@@ -86,5 +86,4 @@ Steps:
 ## Related
 
 - [Retire stale orphan /source and /issues pages](/quest/m1/retire-orphan-source-and-issues.md) - removes stale orphan pages from `llms.txt` and `llms-full.txt`
-- [Link moq.dev to doc.moq.dev answers for AI-agent evaluation questions](/quest/m1/agent-eval-links.md) - links `doc.moq.dev/concept/use-case/compare` and browser/stability docs
 - [Monthly check of AI crawler and agent traffic to moq.dev](/quest/m2/agent-traffic.md) - measures whether `text/markdown` and `/llms.txt` fetches rise after discovery headers ship

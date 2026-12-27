@@ -20,6 +20,10 @@ export function GET() {
 ## Docs
 
 - [doc.moq.dev](https://doc.moq.dev/llms.txt): The protocol and library documentation, with its own llms.txt.
+- [Browser support](https://doc.moq.dev/lib/js.md): Which transport each browser uses, including Safari's WebSocket fallback.
+- [Transport](https://doc.moq.dev/concept/transport.md): QUIC, WebTransport, and how the WebSocket fallback works.
+- [Standards](https://doc.moq.dev/concept/standard.md): The IETF drafts supported and how versions are negotiated.
+- [MoQ, WebRTC, or LL-HLS?](https://doc.moq.dev/concept/use-case/compare.md): Latency, fan-out, playback, DRM, and ingest compared.
 
 ## Pages
 

@@ -78,6 +78,5 @@ Steps:
 
 ## Related
 
-- [Link moq.dev to doc.moq.dev answers for AI-agent evaluation questions](/quest/m1/agent-eval-links.md) - links canonical comparison prose on `doc.moq.dev`
 - [Add data-backed congestion control and transport benchmark cards](/quest/m2/benchmarks-page-and-cards.md) - pairs committed `cc-sim` scorecards with `/compare`
 - [Mount the upstream MoQ latency lab at /lab](/quest/m2/browser-latency-lab.md) - provides live relay self-loopback measurement linked from `/compare`
