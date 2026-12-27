@@ -1,7 +1,7 @@
 // Interactive Global Edge / Anycast Constellation behind the Self-host or Managed slice.
 // Move pointer to snap to the nearest online edge PoP with live simulated RTT and
 // shortest-path cluster routing. Click anywhere to fire a global broadcast wave;
-// click any PoP to simulate a region outage and live failover.
+// click any PoP (or the button, from the keyboard) to simulate a region outage and live failover.
 import { drawIcon, loadIcon } from "@/components/home/icons";
 import { whileLive } from "@/lib/motion";
 
@@ -49,6 +49,9 @@ const POP_SPECS: Array<{ code: string; nx: number; ny: number }> = [
 	{ code: "NRT", nx: 0.86, ny: 0.41 },
 	{ code: "SYD", nx: 0.88, ny: 0.79 },
 ];
+
+// The PoP the failover button takes down: well connected, and clear of the copy on desktop.
+const FAILOVER_POP = POP_SPECS.findIndex((p) => p.code === "GRU");
 
 const BACKBONE_INDICES: Array<[number, number]> = [
 	[0, 1], // SJC - IAD
@@ -162,6 +165,9 @@ export function mount(root: HTMLElement) {
 	const ctx: CanvasRenderingContext2D = foundCtx;
 
 	const surface = root.closest("section") ?? root;
+	const foundButton = root.querySelector<HTMLButtonElement>("button");
+	if (!foundButton) throw new Error("edge background has no failover button");
+	const failoverBtn: HTMLButtonElement = foundButton;
 
 	let w = 0;
 	let h = 0;
@@ -586,6 +592,30 @@ export function mount(root: HTMLElement) {
 	const isControl = (target: EventTarget | null) =>
 		target instanceof Element && Boolean(target.closest("a, button, input, [data-no-canvas]"));
 
+	function togglePop(index: number) {
+		const pop = pops[index];
+		if (pop.online && pops.filter((p) => p.online).length <= 1) {
+			broadcastFromPop(index);
+			return;
+		}
+		pop.online = !pop.online;
+		rebuildLinks();
+		if (pop.online) {
+			broadcastFromPop(index);
+		} else {
+			pushRing({ x: pop.x, y: pop.y, r: 5, maxR: 46, a: 0.9, rgb: "251, 113, 133" });
+			const backup = nearestPop(pop.x, pop.y);
+			if (backup) broadcastFromPop(backup.index);
+		}
+		failoverBtn.setAttribute("aria-pressed", String(pops.some((p) => !p.online)));
+	}
+
+	failoverBtn.addEventListener("click", () => {
+		const offline = pops.flatMap((p, i) => (p.online ? [] : [i]));
+		for (const i of offline.length ? offline : [FAILOVER_POP]) togglePop(i);
+		repaint();
+	});
+
 	function popAt(x: number, y: number) {
 		for (let i = 0; i < pops.length; i++) {
 			if (Math.hypot(pops[i].x - x, pops[i].y - y) < 22) return i;
@@ -631,21 +661,7 @@ export function mount(root: HTMLElement) {
 		if (tap.moved) return;
 
 		if (tap.popIdx !== -1) {
-			const pop = pops[tap.popIdx];
-			const onlineCount = pops.filter((p) => p.online).length;
-			if (pop.online && onlineCount <= 1) {
-				broadcastFromPop(tap.popIdx);
-			} else {
-				pop.online = !pop.online;
-				rebuildLinks();
-				if (pop.online) {
-					broadcastFromPop(tap.popIdx);
-				} else {
-					pushRing({ x: pop.x, y: pop.y, r: 5, maxR: 46, a: 0.9, rgb: "251, 113, 133" });
-					const backup = nearestPop(pop.x, pop.y);
-					if (backup) broadcastFromPop(backup.index);
-				}
-			}
+			togglePop(tap.popIdx);
 			if (!isLive) render();
 			return;
 		}

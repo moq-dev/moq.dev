@@ -8,7 +8,7 @@
 // - Click an endpoint to publish a live burst in the selected media kind.
 // - Click empty space to spawn a new viewer that auto-connects to its nearest edge.
 // - Click a relay to toggle it offline/online and watch endpoints fail over.
-// - Drag any relay or endpoint to rewire the mesh in real time.
+// - Drag any relay or endpoint to rewire the mesh in real time (not by touch, which scrolls the page).
 import { drawIcon, loadIcon } from "@/components/home/icons";
 import { whileLive } from "@/lib/motion";
 
@@ -205,7 +205,7 @@ export function mount(root: HTMLElement) {
 	// Pointer, hover, and drag state
 	const pan = { x: 0, y: 0, tx: 0, ty: 0 };
 	const finePointer = typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches;
-	let pointer: { x: number; y: number; inside: boolean } = { x: 0, y: 0, inside: false };
+	let pointer = { x: 0, y: 0, inside: false, touch: false };
 	let hovered: HitTarget | null = null;
 	let dragging: {
 		target: HitTarget;
@@ -214,7 +214,13 @@ export function mount(root: HTMLElement) {
 		startClientY: number;
 		moved: boolean;
 	} | null = null;
-	let pendingTap: { pointerId: number; clientX: number; clientY: number; moved: boolean } | null = null;
+	let pendingTap: {
+		target: HitTarget | null;
+		pointerId: number;
+		clientX: number;
+		clientY: number;
+		moved: boolean;
+	} | null = null;
 
 	const relayById = (id: number) => relays.find((r) => r.id === id);
 	const endpointById = (id: number) => endpoints.find((e) => e.id === id);
@@ -1232,7 +1238,8 @@ export function mount(root: HTMLElement) {
 			if (isHov) {
 				ctx.font = '500 10px "DM Mono", ui-monospace, monospace';
 				ctx.fillStyle = r.online ? "rgba(251, 113, 133, 0.9)" : "rgba(74, 222, 128, 0.92)";
-				ctx.fillText(r.online ? "click to fail over · drag" : "click to restore", lx, r.y + 15.5);
+				const hint = pointer.touch ? "click to fail over" : "click to fail over · drag";
+				ctx.fillText(r.online ? hint : "click to restore", lx, r.y + 15.5);
 			}
 		}
 
@@ -1307,7 +1314,7 @@ export function mount(root: HTMLElement) {
 
 	surface.addEventListener("pointermove", (e) => {
 		const pt = toCanvasPoint(e);
-		pointer = { x: pt.x, y: pt.y, inside: true };
+		pointer = { x: pt.x, y: pt.y, inside: true, touch: e.pointerType === "touch" };
 
 		if (finePointer && isLive && !dragging) {
 			const srect = surface.getBoundingClientRect();
@@ -1357,7 +1364,8 @@ export function mount(root: HTMLElement) {
 		if (e.button !== 0 || isInteractiveControl(e.target) || isSelectableText(e.target)) return;
 		const pt = toCanvasPoint(e);
 		const hit = hitTest(pt.x, pt.y);
-		if (hit) {
+		// The browser pans the page on a one-finger drag, so touch only ever taps a node.
+		if (hit && e.pointerType !== "touch") {
 			dragging = {
 				target: hit,
 				pointerId: e.pointerId,
@@ -1374,9 +1382,14 @@ export function mount(root: HTMLElement) {
 			}
 			return;
 		}
-		// Defer spawning until a confirmed tap (pointerup without scroll/drag in viewport coordinates).
-		pendingTap = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, moved: false };
+		// Defer acting until a confirmed tap (pointerup without scroll/drag in viewport coordinates).
+		pendingTap = { target: hit, pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, moved: false };
 	});
+
+	function activate(target: HitTarget) {
+		if (target.type === "relay") toggleRelay(target.node);
+		else publishFromEndpoint(target.node, activeKind, true);
+	}
 
 	const finishDrag = (e: PointerEvent) => {
 		if (pendingTap && e.pointerId === pendingTap.pointerId) {
@@ -1384,8 +1397,11 @@ export function mount(root: HTMLElement) {
 			pendingTap = null;
 			const moved = tap.moved || Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) > 6;
 			if (!moved) {
-				const pt = toCanvasPoint(e);
-				spawnUserEndpoint(pt.x, pt.y);
+				if (tap.target) activate(tap.target);
+				else {
+					const pt = toCanvasPoint(e);
+					spawnUserEndpoint(pt.x, pt.y);
+				}
 				if (!isLive) render();
 			}
 			return;
@@ -1400,8 +1416,7 @@ export function mount(root: HTMLElement) {
 			// Ignore if not captured.
 		}
 		if (!active.moved) {
-			if (active.target.type === "relay") toggleRelay(active.target.node);
-			else publishFromEndpoint(active.target.node, activeKind, true);
+			activate(active.target);
 		} else if (active.target.type === "relay" && active.target.node.online) {
 			publishFromRelay(active.target.node, activeKind, false);
 		} else if (active.target.type === "endpoint") {

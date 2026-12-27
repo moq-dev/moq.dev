@@ -1,6 +1,7 @@
 // Interactive QUIC multi-track stream lanes for the Features slice.
 // Each video group (keyframe + delta frames) rides on its own QUIC stream.
-// Click and hold anywhere in the background to inject congestion/packet loss:
+// Click and hold anywhere in the background (or toggle the button, from the keyboard) to inject
+// congestion/packet loss:
 // - Frames inside a hit group stall and queue up while QUIC retransmits.
 // - Brief loss recovers cleanly once the retransmit lands.
 // - If congestion persists until the next group (new keyframe) catches up and
@@ -66,7 +67,7 @@ interface FloatingTag {
 }
 
 interface LossZone {
-	pointerId: number;
+	pointerId: number | null; // null when the button holds it
 	x: number;
 	y: number;
 	r: number;
@@ -95,6 +96,9 @@ export function mount(root: HTMLElement) {
 	const ctx: CanvasRenderingContext2D = foundCtx;
 
 	const surface = root.closest("section") ?? root;
+	const foundButton = root.querySelector<HTMLButtonElement>("button");
+	if (!foundButton) throw new Error("streams background has no packet loss button");
+	const lossBtn: HTMLButtonElement = foundButton;
 
 	let w = 0;
 	let h = 0;
@@ -496,6 +500,10 @@ export function mount(root: HTMLElement) {
 		if (first) {
 			for (let i = 0; i < 180; i++) step(1 / 30);
 		}
+		if (loss && heldByButton()) {
+			Object.assign(loss, buttonLossPoint());
+			if (!isLive) syncPausedStalls();
+		}
 		render();
 	}
 
@@ -512,6 +520,35 @@ export function mount(root: HTMLElement) {
 			g.stalled = isGroupInLoss(g);
 		}
 	}
+
+	// On the lane that runs along the bottom edge, where the copy covers the least of it.
+	function buttonLossPoint() {
+		const x = w * 0.4;
+		return { x, y: laneY(lanes[lanes.length - 1], x) };
+	}
+
+	const heldByButton = () => Boolean(loss?.holding && loss.pointerId === null);
+
+	function injectLoss(pointerId: number | null, pt: { x: number; y: number }) {
+		loss = { pointerId, ...pt, r: 76, life: 1, holding: true };
+		lossBtn.setAttribute("aria-pressed", String(pointerId === null));
+		if (!isLive) {
+			syncPausedStalls();
+			render();
+		}
+	}
+
+	function releaseLoss() {
+		if (!loss) return;
+		lossBtn.setAttribute("aria-pressed", "false");
+		if (isLive) loss.holding = false;
+		else clearPausedLoss();
+	}
+
+	lossBtn.addEventListener("click", () => {
+		if (heldByButton()) releaseLoss();
+		else injectLoss(null, buttonLossPoint());
+	});
 
 	function clearPausedLoss() {
 		loss = null;
@@ -534,39 +571,23 @@ export function mount(root: HTMLElement) {
 
 	surface.addEventListener("pointerleave", () => {
 		pointer.inside = false;
-		if (loss) {
-			if (!isLive) {
-				clearPausedLoss();
-				return;
-			}
-			loss.holding = false;
-		}
+		if (!heldByButton()) releaseLoss();
 		if (!isLive) render();
 	});
 
 	surface.addEventListener("pointerdown", (e) => {
 		if (e.button !== 0 || isControl(e.target)) return;
-		if (loss?.holding) return;
+		if (loss?.holding && !heldByButton()) return;
 		const overText = e.target instanceof Element && Boolean(e.target.closest("h2, h3, p, span, code"));
 		if (overText) return;
-		const pt = toCanvas(e);
-		loss = { pointerId: e.pointerId, x: pt.x, y: pt.y, r: 76, life: 1, holding: true };
-		if (!isLive) {
-			syncPausedStalls();
-			render();
-		}
+		injectLoss(e.pointerId, toCanvas(e));
 	});
 
-	const releaseLoss = (e: PointerEvent) => {
-		if (!loss || e.pointerId !== loss.pointerId) return;
-		if (!isLive) {
-			clearPausedLoss();
-			return;
-		}
-		loss.holding = false;
+	const releasePointer = (e: PointerEvent) => {
+		if (e.pointerId === loss?.pointerId) releaseLoss();
 	};
-	surface.addEventListener("pointerup", releaseLoss);
-	surface.addEventListener("pointercancel", releaseLoss);
+	surface.addEventListener("pointerup", releasePointer);
+	surface.addEventListener("pointercancel", releasePointer);
 
 	const tick = (now: number) => {
 		const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
