@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
-import { worklet } from "../../moq/js/common/vite-plugin-worklet.ts";
 import { routing } from "../lib/dev";
+import { media } from "../lib/media.ts";
 
 // moq.watch — a static Vite build of the @moq/watch player. The Worker in
 // ../lib/worker.ts serves the dist/ output.
@@ -9,7 +9,7 @@ export default defineConfig({
 	// PUBLIC_ prefix rather than Vite's default VITE_.
 	envDir: "../..",
 	envPrefix: "PUBLIC_",
-	plugins: [routing(), worklet()],
+	plugins: [routing(), media()],
 	build: {
 		target: "esnext",
 		outDir: "dist",

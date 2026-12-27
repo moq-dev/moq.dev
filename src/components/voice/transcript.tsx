@@ -1,7 +1,9 @@
 // Both sides' words, each underlined by its own audio: one segment per 20 ms packet, colored by how
 // far it got. Your words fill in as the agent receives them, behind a bar of the speech it has not
 // recognized yet; its words land in your buffer well ahead of the playhead and turn solid as you
-// hear them.
+// hear them. Reply delivery between decoder samples is estimated from the playhead.
+
+import { MediaClock } from "@moq/publish";
 import { createEffect, createMemo, createSignal, For, Index, type JSX, onCleanup, Show } from "solid-js";
 import { align, type CallLog, FRAME_MS, type Packet } from "./call";
 
@@ -61,6 +63,10 @@ function underline(packets: Packet[]): JSX.CSSProperties {
 /** `live` while the call's audio still moves, so the underlines follow its packets. */
 export default function Transcript(props: { turns: Turn[]; log?: CallLog; live: boolean }) {
 	const [tick, setTick] = createSignal(0);
+	const audio = createMemo(() => {
+		tick();
+		return props.log?.audio;
+	});
 	createEffect(() => {
 		if (!props.live) return;
 		const timer = setInterval(() => setTick((t) => t + 1), REDRAW_MS);
@@ -93,7 +99,7 @@ export default function Transcript(props: { turns: Turn[]; log?: CallLog; live: 
 	// Your speech the agent has heard but not made words of, while the call is up.
 	const pending = createMemo(() => {
 		tick();
-		return props.live ? props.log?.pending(performance.now()) : undefined;
+		return props.live ? props.log?.pending(MediaClock.now().asMillis()) : undefined;
 	});
 	const bar = (packets: () => Packet[]) => (
 		<span
@@ -182,6 +188,14 @@ export default function Transcript(props: { turns: Turn[]; log?: CallLog; live: 
 						)}
 					</For>
 				</ul>
+				<Show when={audio()}>
+					{(stats) => (
+						<p class="mt-1 mb-0 text-xs text-slate-400">
+							Reply delivery is estimated. {stats().late} late frames · {stats().skips} skips · {stats().underruns}{" "}
+							underruns · {stats().stalls} stalls
+						</p>
+					)}
+				</Show>
 			</Show>
 		</Show>
 	);

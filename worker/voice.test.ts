@@ -73,14 +73,14 @@ describe("POST /voice/token", () => {
 		expect(ticket.project).toBe(PROJECT);
 		expect(ticket.id).toMatch(Voice.SESSION_ID);
 
-		// The exact grant on the wire, in the legacy prefix form every relay reads.
+		// The exact grant on the wire, using the 0.22 role names.
 		const now = Date.now() / 1000;
 		// The signer orders patterns, so compare the subscribe list as a set.
 		const payload = decode(ticket.token);
-		expect({ ...payload, get: payload.get.toSorted() }).toEqual({
+		expect({ ...payload, subscribe: payload.subscribe.toSorted() }).toEqual({
 			root: PROJECT,
-			put: [Voice.caller(ticket.id)],
-			get: [Voice.agent(ticket.id), Voice.STATUS].toSorted(),
+			publish: [`${Voice.caller(ticket.id)}/**`],
+			subscribe: [`${Voice.agent(ticket.id)}/**`, `${Voice.STATUS}/**`].toSorted(),
 			exp: payload.exp,
 		});
 		expect(payload.exp).toBeGreaterThan(now + Voice.TOKEN_SECS - 5);
@@ -88,7 +88,7 @@ describe("POST /voice/token", () => {
 
 		// And as a relay reads it: signed by the project key, granting nothing beside the call.
 		const claims = await Auth.Key.verify(Auth.Key.public(key), ticket.token);
-		const at = (path: string) => Auth.authorize(claims, `${PROJECT}/${path}`);
+		const at = (path: string) => Auth.Claims.authorize(claims, `${PROJECT}/${path}`);
 		expect(at(Voice.caller(ticket.id)).publish.matches("")).toBe(true);
 		expect(at(Voice.agent(ticket.id)).subscribe.matches("")).toBe(true);
 		expect(at(Voice.STATUS).subscribe.matches("")).toBe(true);

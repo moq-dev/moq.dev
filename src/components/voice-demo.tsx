@@ -5,7 +5,7 @@
 // `transcript.json.z` side track in each direction. A hidden <moq-watch> follows the public status
 // broadcast for live capacity.
 import * as Json from "@moq/json";
-import { Clock, Net, assets as publishAssets, Signals } from "@moq/publish";
+import { Clock, MediaClock, Net, assets as publishAssets, Signals } from "@moq/publish";
 import "@moq/publish/element";
 import type MoqPublish from "@moq/publish/element";
 import { assets as watchAssets } from "@moq/watch";
@@ -268,7 +268,7 @@ export default function VoiceDemo() {
 	const send = (call: Call, message: Message) => {
 		const record = { ...message, seq: call.messages.length, epoch: call.epoch };
 		call.messages.push(record);
-		call.producer?.append({ value: record });
+		call.producer?.append(record, Net.Time.Timestamp.unscaled(0n));
 	};
 
 	// End whatever is in progress and show why. `undefined` is the reader's own Stop.
@@ -469,27 +469,28 @@ export default function VoiceDemo() {
 				return;
 			}
 			// A read can fail while the broadcast stays up, so subscribe again, backing off, until it goes.
-			let track: { close(): void } | undefined;
-			effect.cleanup(() => track?.close());
+			let consumer: Json.Snapshot.Consumer<unknown> | undefined;
+			effect.cleanup(() => consumer?.close());
 			effect.spawn(async () => {
 				for (let backoff = STATUS_RETRY_MS; ; backoff = Math.min(backoff * 2, STATUS_RETRY_MAX_MS)) {
-					const subscribed = active.track("status").subscribe();
-					track = subscribed;
-					const consumer = new Json.Snapshot.Consumer<unknown>({ track: subscribed });
+					consumer = new Json.Snapshot.Consumer<unknown>({ track: active.track("status") });
 					try {
 						for (;;) {
 							const next = await consumer.latest();
+							if (effect.abort.aborted) return;
 							// A finished track: the worker is going away, and its broadcast with it.
 							if (!next) return setAgentStatus(undefined);
 							setAgentStatus(parseAgentStatus(next.value));
 							backoff = STATUS_RETRY_MS;
 						}
 					} catch {
+						if (effect.abort.aborted) return;
 						setAgentStatus(undefined);
-						subscribed.close();
+					} finally {
+						consumer.close();
 					}
 					try {
-						await Clock.sleep(Clock.Nano.fromMilli(Clock.Milli(backoff)), { signal: effect.abort });
+						await Clock.sleep(Clock.Duration.millis(backoff), { signal: effect.abort });
 					} catch {
 						return; // The broadcast changed or the page went away.
 					}
@@ -498,15 +499,15 @@ export default function VoiceDemo() {
 		});
 	};
 
-	// Our side of RTVI. The broadcast is rebuilt on every reconnect, so each one replays the log.
+	// Each new publisher broadcast starts with our whole RTVI log, including queued messages.
 	const bindPublish = (effects: Signals.Effect, el: MoqPublish, current: Call) => {
 		effects.run((effect) => {
-			const broadcast = effect.get(el.broadcast.net);
+			const broadcast = effect.get(el.broadcast.out.active);
 			if (!broadcast) return;
-			const producer = new Json.Stream.Producer<Message>({
-				track: broadcast.createTrack(RTVI_TRACK, { compress: true }),
-			});
-			for (const record of current.messages) producer.append({ value: record });
+			const track = broadcast.createTrack(RTVI_TRACK, { compression: "deflate" });
+			if (!track) throw new Error(`the track ${RTVI_TRACK} already exists`);
+			const producer = new Json.Stream.Producer<Message>({ track });
+			for (const record of current.messages) producer.append(record, Net.Time.Timestamp.unscaled(0n));
 			current.producer = producer;
 			effect.cleanup(() => {
 				if (current.producer === producer) current.producer = undefined;
@@ -527,26 +528,22 @@ export default function VoiceDemo() {
 			effect.cleanup(() => setVoice((v) => (v === root ? undefined : v)));
 		});
 		effects.run((effect) => {
-			current.log.playhead(effect.get(el.audio.out.timestamp));
+			current.log.playhead(effect.get(el.audio.out.timestamp)?.asMillis());
 		});
 		// The decoder reports a frame only once playback nears it, so a reply streamed ahead shows up
 		// here first: the frames are already in the buffer.
 		effects.run((effect) => {
-			current.log.buffer(effect.get(el.audio.out.buffered));
+			current.log.buffer(
+				effect.get(el.audio.out.buffered).map(({ start, end }) => ({ start: start.asMillis(), end: end.asMillis() })),
+			);
 		});
 		// The ring stalls before the first reply, when one runs dry, and on a barge-in's reset.
 		effects.run((effect) => {
-			current.log.replying(!effect.get(el.audio.out.stalled), performance.now());
+			current.log.replying(!effect.get(el.audio.out.stalled), MediaClock.now().asMillis());
 		});
-		effects.spawn(async () => {
-			const arrivals = el.audio.arrivals();
-			effects.cleanup(() => arrivals.close());
-			for (;;) {
-				const next = await arrivals.next();
-				if (!next) return;
-				if (next.kind === "frame") current.log.received(next.timestamp, next.arrival, next.late);
-				else current.log.gap(next.timestamp, next.duration, performance.now());
-			}
+		effects.run((effect) => {
+			const stats = effect.get(el.audio.out.stats);
+			if (stats) current.log.audioStats(stats);
 		});
 		effects.run((effect) => {
 			const active = effect.get(el.broadcast.out.active);
@@ -704,9 +701,9 @@ export default function VoiceDemo() {
 								prop:url={current.url}
 								prop:name={Net.Path.from(Voice.caller(current.ticket.id))}
 								prop:source="camera"
-								prop:invisible={true}
-								// Without this, an invisible camera source still opens the camera.
-								prop:capture="release"
+								prop:visible="never"
+								// Without this, an idle camera source still opens the camera.
+								prop:idle="release"
 							/>
 							<moq-watch
 								ref={(el: MoqWatch) => bindWatch(effects, el, current)}
@@ -714,9 +711,9 @@ export default function VoiceDemo() {
 								prop:url={current.url}
 								prop:name={Net.Path.from(Voice.agent(current.ticket.id))}
 								prop:volume={1}
-								prop:delay={Clock.Milli(100)}
+								prop:delay={Clock.Duration.millis(100)}
 								// The agent sends its reply up to ~25s ahead of real time; holding less drops it.
-								prop:buffer={Clock.Milli(30_000)}
+								prop:lookahead={Clock.Duration.secs(30)}
 							/>
 						</>
 					);

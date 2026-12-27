@@ -1,17 +1,21 @@
-// Everything measured about one live call's audio, on this page's clock (`performance.now()` ms).
+// Everything measured about one live call's audio, on the publish media clock (milliseconds).
 //
 // Three sources feed it:
 // - Your mic frames: `@moq/publish` stamps each with its capture time on this clock, so the media
-//   timestamp the agent reports is already a local time.
+//   timestamp the agent reports is already a local media-clock time.
 // - The agent's `voice.json` (version 2): its view of the call on its own
 //   monotonic clock.
-// - The reply: `@moq/watch` reports each frame's arrival on this clock, and the playhead.
+// - The reply: `@moq/watch` reports the newest frame's arrival and cumulative decoder stats.
 //
 // The agent's clock is placed on ours NTP-style, from the fastest transit each way: request frames
 // bound the offset from one side and reply frames from the other, so it needs no clock agreement.
 
+import type { Audio } from "@moq/watch";
+
 // The agent's Opus frames, and the span each packet of a word covers.
 export const FRAME_MS = 20;
+
+type AudioStats = Pick<Audio.Stats, "frames" | "arrival" | "skips" | "underruns" | "stalls" | "late">;
 
 /** A `voice.json` record. Unknown types are skipped. */
 export type AgentRecord = { version?: number; type?: string; [key: string]: unknown };
@@ -45,15 +49,6 @@ export interface Word {
 	start: number; // local capture time for yours, reply media time for the agent's
 	end: number;
 	track?: string;
-}
-
-// Reply media that will never arrive, found at local time `at`, and the publish that held it once known.
-interface Gap {
-	media: number;
-	duration: number;
-	at: number;
-	track?: string;
-	published?: number; // agent
 }
 
 interface Publish {
@@ -134,9 +129,10 @@ export class Timeline {
 export class CallLog {
 	mic: MicFrame[] = [];
 	reply: ReplyFrame[] = [];
-	gaps: Gap[] = [];
 	// Reply media the player holds but has not played: received, decoded or not.
 	buffered: { start: number; end: number }[] = [];
+	// Cumulative decoder counters, used to explain skipped or late reply audio.
+	audio: AudioStats = { frames: 0, skips: 0, underruns: 0, stalls: 0, late: 0 };
 	// In the order the agent settled on them, which is the order they were said.
 	userWords: Word[] = [];
 	agentWords: Word[] = [];
@@ -149,8 +145,8 @@ export class CallLog {
 	publishes: Publish[] = [];
 	// The longest publish, which bounds how far back one can still hold a media time.
 	#longest = 0;
-	// Tracks a barge-in retired: their later arrivals never play.
-	#retired = new Set<string>();
+	// Freeze playback at a barge-in. A replacement can reuse that track's media times.
+	#retired = new Map<string, number>();
 	// A reconnect restates the window, so a word can come twice.
 	#seen = new Set<string>();
 	// The reply's media time only moves forward, across track changes too.
@@ -236,20 +232,12 @@ export class CallLog {
 					if (!this.#sentBefore(at, frame.arrive)) continue;
 					this.#published(frame, publish);
 				}
-				// Likewise a gap found before its publish's record, which would otherwise mark every track's
-				// words at that media time lost.
-				for (const gap of this.gaps) {
-					if (gap.media < start || gap.media >= end) continue;
-					if (gap.published !== undefined && gap.published >= at) continue;
-					if (!this.#sentBefore(at, gap.at)) continue;
-					gap.track = publish.track;
-					gap.published = at;
-				}
 				return;
 			}
 			case "retire": {
 				if (typeof record.track !== "string") return;
-				this.#retired.add(record.track);
+				if (this.#retired.has(record.track)) return;
+				this.#retired.set(record.track, this.#head ?? 0);
 				for (const frame of this.reply) {
 					if (frame.track === record.track) this.#discard(frame);
 				}
@@ -309,11 +297,15 @@ export class CallLog {
 		return best;
 	}
 
-	/** Reply media that will never arrive, as found at local time `at`. */
-	gap(media: number, duration: number, at: number) {
-		// A barge-in's track can reuse the media times of the one it replaced, which lost nothing.
-		const publish = this.#holder(media, at);
-		this.gaps.push({ media, duration, at, track: publish?.track, published: publish?.at });
+	/** A stats update can cover several frames, or just a stall with no new frame. */
+	audioStats(stats: AudioStats) {
+		const frames = stats.frames - this.audio.frames;
+		const late = stats.late - this.audio.late;
+		this.audio = stats;
+		if (!stats.arrival || frames <= 0) return;
+		// Only the newest arrival is sampled. We know it was late only if the entire batch was.
+		const { timestamp, wall } = stats.arrival;
+		this.received(timestamp.asMillis(), wall.asUnixMillis() - performance.timeOrigin, late === frames);
 	}
 
 	/** The reply media the player holds, which runs ahead of the arrivals its decoder has reached. */
@@ -377,14 +369,11 @@ export class CallLog {
 				if (frame.late) return "lost";
 				return frame.played ? "delivered" : "buffered";
 			}
-			if (word.track !== undefined && this.#retired.has(word.track)) return "interrupted";
-			const lost = this.gaps.some(
-				(g) =>
-					t >= g.media &&
-					t < g.media + g.duration &&
-					(g.track === undefined || word.track === undefined || g.track === word.track),
-			);
-			if (lost) return "lost";
+			// Between arrival samples, estimate delivery from playback. Aggregate skips don't say
+			// which frames were lost, and a later track's playhead cannot advance a retired one.
+			const retired = word.track === undefined ? undefined : this.#retired.get(word.track);
+			if (retired !== undefined) return t < retired ? "delivered" : "interrupted";
+			if (this.#head !== undefined && t < this.#head) return "delivered";
 			// The decoder reports a frame only once playback nears it; the player holds it before that.
 			if (this.buffered.some((r) => t >= r.start && t < r.end)) return "buffered";
 			return "flight";

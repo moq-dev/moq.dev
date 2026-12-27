@@ -48,7 +48,7 @@ Coding agents inherit the shell that launched them, so start one inside that
 shell, such as `nix develop -c claude`.
 Running `just check` or `just ci` also uses the host [`quest`](https://github.com/kixel-ai/quest/blob/main/SETUP.md) CLI on `PATH`.
 
-Don't have Nix? Install `bun`, Node.js 24, and `just` yourself, matching the `bun`
+Don't have Nix? Install `bun`, Node.js 24, `just`, and Python 3 yourself, matching the `bun`
 version in `packageManager`. You still need `nix` on your `PATH`: the `@moq/*`
 packages build from the `moq` submodule, and its `@moq/libav` is built with Nix.
 Either way, fetch the submodule and install with `bun`:

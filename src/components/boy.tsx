@@ -1,4 +1,4 @@
-import "@moq/boy/element";
+import "@moq/demo-boy/element";
 import { assets } from "@moq/watch";
 import "@moq/watch/support/element";
 

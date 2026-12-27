@@ -29,7 +29,11 @@
         { pkgs, mkShell, ... }:
         {
           # Astro and Vite rely on Node even when launched with Bun.
-          shell.packages = [ pkgs.nodejs_24 ];
+          shell.packages = [
+            pkgs.nodejs_24
+            # moq/js/libav/stage.ts uses python3 as the cross-process build lock holder.
+            pkgs.python3
+          ];
 
           devShells.art = mkShell (
             {
@@ -37,6 +41,8 @@
                 bun
                 nodejs_24
                 just
+                # moq/js/libav/stage.ts uses python3 as the cross-process build lock holder.
+                python3
                 imagemagick
                 librsvg
                 potrace

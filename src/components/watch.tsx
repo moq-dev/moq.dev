@@ -33,8 +33,8 @@ export default function Watch() {
 								prop:url={current().url}
 								prop:name={Net.Path.from(current().broadcast.name)}
 								prop:muted={true}
-								// The default "auto" sizes the buffer from RTT alone, too small for relay jitter.
-								prop:delay={Clock.Milli(100)}
+								// Keep a small fixed delay for relay jitter.
+								prop:delay={Clock.Duration.millis(100)}
 							>
 								<canvas style={{ "max-width": "100%", height: "auto", margin: "0 auto", "border-radius": "1rem" }} />
 							</moq-watch>

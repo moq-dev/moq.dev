@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Duration, Wall } from "@moq/clock";
 import { align, CallLog, Timeline } from "./call";
 
 // Millisecond ticks, so media times read as written.
@@ -204,6 +205,63 @@ describe("sent", () => {
 	});
 });
 
+describe("decoder stats", () => {
+	const sample = (frames: number, media: number, late = 0) => ({
+		frames,
+		late,
+		skips: 0,
+		stalls: 0,
+		underruns: 0,
+		arrival: { timestamp: Duration.millis(media), wall: Wall.unixMillis(performance.timeOrigin + 110) },
+	});
+
+	test("measures the newest frame on the page clock only once across counter updates", () => {
+		const log = new CallLog();
+		log.agent(arrival(0, 1010));
+		log.agent(publish("track", 0, 5000, 1100));
+		log.audioStats(sample(3, 40));
+		log.audioStats({ ...sample(3, 40), stalls: 1, underruns: 1, skips: 2 });
+		expect(log.reply).toHaveLength(1);
+		expect(log.reply[0].media).toBe(40);
+		expect(log.offset).toBeCloseTo(1000);
+		expect(log.audio).toMatchObject({ stalls: 1, underruns: 1, skips: 2 });
+	});
+
+	test("uses playback and buffered ranges between samples, freezing the old track on interruption", () => {
+		const log = new CallLog();
+		const original = { text: "hi", start: 0, end: 80, track: "old" };
+		log.agent(publish("old", 0, 80, 1100));
+		log.buffer([{ start: 0, end: 60 }]);
+		log.audioStats(sample(3, 40));
+		expect(log.heard(original)).toEqual(["buffered", "buffered", "buffered", "flight"]);
+		log.playhead(40);
+		log.agent({ version: 2, type: "retire", track: "old" });
+		log.buffer([{ start: 40, end: 80 }]);
+		const replacement = { text: "bye", start: 40, end: 80, track: "new" };
+		expect(log.heard(replacement)).toEqual(["buffered", "buffered"]);
+		log.playhead(80);
+		log.agent({ version: 2, type: "retire", track: "old" });
+		expect(log.heard(original)).toEqual(["delivered", "delivered", "interrupted", "interrupted"]);
+		expect(log.heard(replacement)).toEqual(["delivered", "delivered"]);
+	});
+
+	test("attributes late audio only when the newest frame is known to be late", () => {
+		const log = new CallLog();
+		log.playhead(100);
+		log.audioStats(sample(1, 0, 1));
+		log.audioStats(sample(3, 40, 2));
+		log.audioStats(sample(5, 80, 4));
+		log.playhead(120);
+		expect(log.heard({ text: "hi", start: 0, end: 100 })).toEqual([
+			"lost",
+			"delivered",
+			"delivered",
+			"delivered",
+			"lost",
+		]);
+	});
+});
+
 describe("heard", () => {
 	test("buffered ahead of the playhead, delivered once played", () => {
 		const log = synced();
@@ -257,24 +315,6 @@ describe("heard", () => {
 		expect(log.heard({ text: "hi", start: 2000, end: 2020, track: "bot-audio-1" })).toEqual(["flight"]);
 	});
 
-	test("a retired track's gap is not the replacement's loss", () => {
-		const log = synced();
-		log.gap(200, 100, 150);
-		log.agent({
-			version: 2,
-			type: "retire",
-			track: "bot-audio",
-			timescale: 1000,
-			unplayed_ticks: 4800,
-			at_ns: 1200 * 1e6,
-		});
-		log.agent(publish("bot-audio-1", 200, 1000, 1300));
-		log.buffer([{ start: 200, end: 1000 }]);
-
-		expect(log.heard({ text: "hi", start: 200, end: 240, track: "bot-audio-1" })).toEqual(["buffered", "buffered"]);
-		expect(log.heard({ text: "hi", start: 200, end: 240, track: "bot-audio" })).toEqual(["interrupted", "interrupted"]);
-	});
-
 	test("a late frame is lost only behind the playhead", () => {
 		const log = synced();
 		log.agent(publish("bot-audio", 5000, 7000, 1450));
@@ -288,19 +328,6 @@ describe("heard", () => {
 
 		expect(log.heard({ text: "hi", start: 5020, end: 5040, track: "bot-audio" })).toEqual(["delivered"]);
 		expect(log.heard({ text: "hi", start: 4980, end: 5000 })).toEqual(["lost"]);
-	});
-
-	test("a gap found before its publish's record is that track's loss alone", () => {
-		const log = synced();
-		// Found at 1500 local, before the record of the publish holding media 6000 arrived.
-		log.gap(6000, 100, 1500);
-		log.agent(publish("bot-audio", 5000, 7000, 1450));
-		// A replacement sent after the gap was found reuses that media time.
-		log.agent(publish("bot-audio-1", 6000, 8000, 2600));
-		log.buffer([{ start: 6000, end: 8000 }]);
-
-		expect(log.heard({ text: "hi", start: 6000, end: 6040, track: "bot-audio-1" })).toEqual(["buffered", "buffered"]);
-		expect(log.heard({ text: "hi", start: 6000, end: 6040, track: "bot-audio" })).toEqual(["lost", "lost"]);
 	});
 });
 

@@ -44,13 +44,12 @@ export async function ticket(request: Request, env: VoiceEnv): Promise<Response>
 	if (((await verified.json()) as { success?: unknown }).success !== true) return refuse("challenge", 403);
 
 	const id = Voice.sessionId();
-	// Each grant is the broadcast and anything beneath it, written as the legacy prefix form every
-	// relay version reads.
+	// Bare prefixes cover each broadcast and everything beneath it.
 	const token = await Auth.Key.sign(Auth.Key.parse(jwk), {
 		root: project,
-		publish: [`${Voice.caller(id)}/**`],
-		subscribe: [`${Voice.agent(id)}/**`, `${Voice.STATUS}/**`],
-		exp: Math.floor(Date.now() / 1000) + Voice.TOKEN_SECS,
+		publish: [Voice.caller(id)],
+		subscribe: [Voice.agent(id), Voice.STATUS],
+		expires: Math.floor(Date.now() / 1000) + Voice.TOKEN_SECS,
 	});
 	const result: Voice.Ticket = { project, id, token };
 	return Response.json(result, { headers: { "Cache-Control": "no-store" } });

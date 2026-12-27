@@ -56,11 +56,7 @@ Steps:
 
 ## Waiting
 
-- moq-dev/moq: the lab must land as an importable element that takes separate publish and watch URLs ([moq-dev/moq#14113](https://github.com/moq-dev/moq/issues/14113), planned in [web-latency-lab-and-compose](https://github.com/moq-dev/moq/blob/main/quest/0.22.x/adoption/web-latency-lab-and-compose.md)). Cleared once a package on `moq-dev/moq` `main` lists the lab element in its `package.json` `exports` and the element accepts both URLs and a broadcast name.
-
-## Required
-
-- [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - migrates all three sites to the current `@moq/*` packages the lab element builds on
+- moq-dev/moq: the lab must land as an importable element that takes separate publish and watch URLs ([moq-dev/moq#14113](https://github.com/moq-dev/moq/issues/14113), planned in [web-latency-lab-and-compose](https://github.com/moq-dev/moq/blob/main/quest/0.24/web-latency-lab-and-compose.md)). Cleared once a package on `moq-dev/moq` `main` lists the lab element in its `package.json` `exports` and the element accepts both URLs and a broadcast name.
 
 ## Closes
 

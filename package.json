@@ -4,6 +4,7 @@
 	"version": "0.0.1",
 	"private": true,
 	"workspaces": [
+		"moq/demo/boy",
 		"moq/demo/carla/web",
 		"moq/js/*"
 	],
@@ -12,7 +13,7 @@
 	},
 	"dependencies": {
 		"@moq/auth": "workspace:*",
-		"@moq/boy": "workspace:*",
+		"@moq/demo-boy": "workspace:*",
 		"@moq/demo-carla": "workspace:*",
 		"@moq/json": "workspace:*",
 		"@moq/publish": "workspace:*",
@@ -27,7 +28,10 @@
 		"@astrojs/solid-js": "7.1.6",
 		"@astrojs/ts-content-mapper": "^0.2.1",
 		"@biomejs/biome": "^2.6.11",
+		"@moq/clock": "workspace:*",
+		"@moq/common": "workspace:*",
 		"@moq/hang": "workspace:*",
+		"@moq/libav": "workspace:*",
 		"@microsoft/api-extractor": "7.61.1",
 		"@tailwindcss/forms": "^0.5.11",
 		"@tailwindcss/typography": "^0.5.20",

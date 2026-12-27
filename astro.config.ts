@@ -4,7 +4,7 @@ import solidJs from "@astrojs/solid-js";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import { createCssVariablesTheme } from "shiki";
-import { worklet } from "./moq/js/common/vite-plugin-worklet.ts";
+import { media } from "./sites/lib/media.ts";
 import { markdown } from "./src/lib/markdown.ts";
 import { markdownPath, SITE, workerFirst } from "./src/lib/site.ts";
 
@@ -65,7 +65,7 @@ export default defineConfig({
 		},
 	],
 	vite: {
-		plugins: [tailwindcss(), worklet()],
+		plugins: [tailwindcss(), media()],
 		build: {
 			target: "esnext",
 		},
