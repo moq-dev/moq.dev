@@ -146,18 +146,6 @@ export const OG_CARDS: Card[] = [
 		art: "blog/open-for-business/viewers-1.svg",
 		ogOut: "public/og/page/blog.png",
 	},
-	{
-		slug: "og-source",
-		title: "**Open Source**",
-		art: "layout/github-icon.svg",
-		ogOut: "public/og/page/source.png",
-	},
-	{
-		slug: "og-issues",
-		title: "Known **Issues**",
-		art: "issues/warning.svg",
-		ogOut: "public/og/page/issues.png",
-	},
 ];
 
 export const CARDS: Card[] = [

@@ -21,3 +21,11 @@
 /setup/upgrade/ https://doc.moq.dev/setup/upgrade 301
 /bin/relay/auth https://doc.moq.dev/bin/relay/auth 301
 /bin/relay/auth/ https://doc.moq.dev/bin/relay/auth 301
+
+# The library docs and issue tracker replace the old local pages.
+/source https://doc.moq.dev/lib/ 301
+/source/ https://doc.moq.dev/lib/ 301
+/source.md https://doc.moq.dev/lib.md 301
+/issues https://github.com/moq-dev/moq/issues 301
+/issues/ https://github.com/moq-dev/moq/issues 301
+/issues.md https://github.com/moq-dev/moq/issues 301

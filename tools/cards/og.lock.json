@@ -159,10 +159,6 @@
 		"inputs": "de9e02b04b27f5ad7cf6b7815c21d1f343adfcd63f7a581b5164f9bceb72deee",
 		"png": "cced530ac418ac096b91840b03ca2007d288b3b26ce193c7d7ff2c878a6ed8a1"
 	},
-	"public/og/page/issues.png": {
-		"inputs": "e99f72f35eae23d4bf64d1260b75d8dde10f2dba0688e607fff865824d804116",
-		"png": "94f8e215d7fcbf27cccc537db5f30f3bbdde68a1c5e392009baae0e389171479"
-	},
 	"public/og/page/publish.png": {
 		"inputs": "ef735645a4a5ba18069339aabadecba9022c51d43bb72977aacaeb3059be620b",
 		"png": "9a56b5c26ebe4ce895e8443302244b34f5befc7d2ff4756353c4a340810a0a5b"
@@ -170,10 +166,6 @@
 	"public/og/page/robotics.png": {
 		"inputs": "ad7f5dc1a574a8f701babc04a489e67f15e261a3ca6753ef9eea5fdd72b2a951",
 		"png": "077506de8c3ab9f89c6d687cd3c392c0730de6383ec0110759f71891010ec042"
-	},
-	"public/og/page/source.png": {
-		"inputs": "89270077c1b589c23225bb6c5bc96e805137766641e6aa910d51030c2c9d05ba",
-		"png": "3b9b18499078dd50949a607db05d1f6a69d715f802390c2662e93e1cb815679b"
 	},
 	"public/og/page/voice.png": {
 		"inputs": "5402edbcfeb21c1af494be0e3ae20d1ff88c0037d50e72467b2b980c2fbcb361",
