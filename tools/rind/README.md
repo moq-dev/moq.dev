@@ -1,5 +1,7 @@
 # rind post data
 
+> Note: `src/components/rind/data/*.json` is a frozen Nov 2026 `/blog/rind` launch snapshot, and `tools/rind/refresh.ts` is historical (not maintained for newer `kixel-ai/rind` schemas).
+
 The charts in `src/pages/blog/rind.mdx` read `src/components/rind/data/*.json`.
 Each file records its source: the rind commit, host, CPU, and date.
 Refresh them all just before posting, from rind main after its latest report collection, then run `just fix`.

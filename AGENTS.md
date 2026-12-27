@@ -3,7 +3,7 @@ Read `README.md` for the three sites (moq.dev, moq.pub, moq.watch), setup, and t
 # Rules
 
 - Merging to main deploys staging. Ask before merging into or pushing to `release`, or deploying by hand (`just deploy*`, `wrangler deploy`).
-- Protocol, player, and publisher fixes belong upstream in moq-dev/moq (`@moq/publish`, `@moq/watch`, ...). Fix them there first, then bump the `moq` submodule here; the `@moq/*` packages build from it.
+- Keep this repo a thin shell over the three sites (blog, thin demo mounts, `moq.pub`, `moq.watch`): protocol, players, publishers, and new interactive labs belong upstream in `moq-dev/moq` (`@moq/*`), reference docs in `doc.moq.dev`, benchmarks upstream (`moq-dev/bench` / `bench.moq.dev` and `moq-dev/moq`'s `bench/`), and package/release-distribution Workers in a dedicated infra repo. Do not add new synthetic network simulators, mirrored API docs, duplicate benchmark pipelines, or release-distribution Workers here (existing `/huh` diagrams and `worker/vanity.ts` stay here); fix `@moq/*` issues upstream first, then bump the `moq` submodule here.
 
 # Development
 

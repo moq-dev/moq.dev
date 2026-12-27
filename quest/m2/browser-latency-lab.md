@@ -10,7 +10,7 @@ permission.
 
 Non-goals: a second lab implementation in this repo, publishing hardcoded
 latency claims, new Worker routes, or bufferbloat, which
-[/benchmarks](/quest/m2/benchmarks-page-and-cards.md) covers.
+[bench.moq.dev](https://bench.moq.dev) covers.
 
 ## Plan
 
@@ -68,5 +68,4 @@ Steps:
 
 ## Related
 
-- [Add data-backed congestion control and transport benchmark cards](/quest/m2/benchmarks-page-and-cards.md) - owns the bufferbloat part of #384
 - [Point live links and API from moq.pro to kixel.ai](/quest/m2/live-kixel-ai.md) - updates the shared try wrappers `/lab` mints through for the new API

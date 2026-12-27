@@ -119,7 +119,7 @@ dev-watch:
 prod: install (build "live")
 	bun astro preview --open
 
-# Print AI crawler and agent traffic to the moq.dev zone for the last 7 days (quest/m2/agent-traffic.md).
+# Print AI crawler and agent traffic to the moq.dev zone for the last 7 days.
 agent-traffic *args:
 	@CLOUDFLARE_OBSERVABILITY_TOKEN="$(bws secret list | jq -r '.[] | select(.key == "cloudflare-observability-token") | .value')" \
 	CLOUDFLARE_CRAWLER_HINTS_TOKEN="$(bws secret list | jq -r '.[] | select(.key == "cloudflare-moq-dev-crawler-hints") | .value')" \

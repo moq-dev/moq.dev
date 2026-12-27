@@ -1,6 +1,5 @@
-// Prints AI crawler and agent traffic to the moq.dev zone as Markdown, for the monthly check in
-// quest/m2/agent-traffic.md. Reads two Cloudflare tokens from the environment (`just agent-traffic`
-// fills them from bws):
+// Prints AI crawler and agent traffic to the moq.dev zone as Markdown. Reads two Cloudflare tokens
+// from the environment (`just agent-traffic` fills them from bws):
 //
 //   CLOUDFLARE_OBSERVABILITY_TOKEN  GraphQL Analytics: requests, statuses, paths, Worker invocations
 //   CLOUDFLARE_CRAWLER_HINTS_TOKEN  Zone Settings Read on moq.dev for the Crawler Hints flag
