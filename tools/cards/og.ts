@@ -14,6 +14,47 @@ const ROOT = join(import.meta.dirname, "..", "..");
 export const LOCK = join(ROOT, "tools/cards/og.lock.json");
 export type Lock = Record<string, { inputs: string; png: string }>;
 
+// Inputs shared by every card render. Keep this list in sync with the static
+// data URLs and mesh artwork in render.ts, so a renderer or asset change marks
+// every committed card stale instead of leaving old pixels behind the lock.
+const RENDERER_FILES = [
+	"tools/cards/render.ts",
+	"public/home/logo.svg",
+	"public/layout/favicon.svg",
+	"tools/cards/jetbrains-mono-latin.woff2",
+	"src/assets/fonts/public-sans-latin.woff2",
+	"src/assets/fonts/dm-sans-latin.woff2",
+	"src/assets/fonts/dm-mono-500-latin.woff2",
+	"public/drawn/icon-globe.svg",
+	"public/icons/cards/snapshot.svg",
+	"public/demo/moqboy.svg",
+	"public/demo/carla.svg",
+	"public/voice/ai.svg",
+	"public/icons/cards/mic.svg",
+	"public/icons/cards/window.svg",
+	"public/blog/open-for-business/viewers-1.svg",
+	"public/icons/use-case/robotics.svg",
+	"public/icons/use-case/contribution.svg",
+	"public/icons/cards/linux.svg",
+	"public/icons/cards/apple.svg",
+	"public/icons/use-case/conferencing.svg",
+] as const;
+
+// A digest of the renderer source and every asset it embeds independently of
+// a card's fields. Relative names make the digest stable across checkouts.
+export function rendererFingerprint(): string {
+	const hash = createHash("sha256");
+	for (const path of RENDERER_FILES) {
+		hash.update(path);
+		hash.update("\0");
+		hash.update(readFileSync(join(ROOT, path)));
+		hash.update("\0");
+	}
+	return hash.digest("hex");
+}
+
+const RENDERER_DIGEST = rendererFingerprint();
+
 // A hex SHA-256 digest.
 export function sha256(data: string | Uint8Array): string {
 	return createHash("sha256").update(data).digest("hex");
@@ -57,6 +98,8 @@ export function ogCards(): Card[] {
 // redrawn cover marks its committed PNG stale.
 export function fingerprint(card: Card): string {
 	const hash = createHash("sha256").update(JSON.stringify(card));
+	hash.update("\0");
+	hash.update(RENDERER_DIGEST);
 	for (const art of [card.art, card.blogCover]) {
 		if (art) hash.update(readFileSync(join(ROOT, "public", art)));
 	}
