@@ -7,7 +7,7 @@
 // - If congestion persists until the next group (new keyframe) catches up and
 //   touches the stalled queue, MoQ resets/drops the stale group so live frames
 //   keep moving with zero head-of-line blocking.
-import { whileLive } from "@/lib/motion";
+import { createCanvasLoop } from "@/components/home/canvas";
 
 type TrackKind = "video" | "audio" | "data";
 
@@ -88,24 +88,17 @@ const FRAME_GAP = 16;
 const QUEUED_GAP = 7;
 
 export function mount(root: HTMLElement) {
-	const foundCanvas = root.querySelector<HTMLCanvasElement>("[data-streams-canvas]");
-	if (!foundCanvas) throw new Error("streams background has no canvas");
-	const foundCtx = foundCanvas.getContext("2d");
-	if (!foundCtx) throw new Error("streams background could not acquire 2d context");
-	const canvas: HTMLCanvasElement = foundCanvas;
-	const ctx: CanvasRenderingContext2D = foundCtx;
-
+	const canvas = root.querySelector<HTMLCanvasElement>("[data-streams-canvas]");
+	if (!canvas) throw new Error("streams background has no canvas");
 	const surface = root.closest("section") ?? root;
+	const canvasLoop = createCanvasLoop(surface, canvas, { step, render, resized });
+	const { ctx, toCanvas, isControl, repaint } = canvasLoop;
 	const foundButton = root.querySelector<HTMLButtonElement>("button");
 	if (!foundButton) throw new Error("streams background has no packet loss button");
 	const lossBtn: HTMLButtonElement = foundButton;
 
 	let w = 0;
 	let h = 0;
-	let dpr = 1;
-	let isLive = false;
-	let frame = 0;
-	let last = 0;
 	let time = 0;
 
 	const lanes: Lane[] = LANE_SPECS.map((spec, i) => ({
@@ -487,33 +480,18 @@ export function mount(root: HTMLElement) {
 		}
 	}
 
-	function resize() {
-		const rect = canvas.getBoundingClientRect();
-		if (rect.width < 1 || rect.height < 1) return;
+	function resized(width: number, height: number) {
 		const first = w < 1;
-		dpr = Math.min(window.devicePixelRatio || 1, 2);
-		w = rect.width;
-		h = rect.height;
-		canvas.width = Math.round(w * dpr);
-		canvas.height = Math.round(h * dpr);
-		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		w = width;
+		h = height;
 		if (first) {
 			for (let i = 0; i < 180; i++) step(1 / 30);
 		}
 		if (loss && heldByButton()) {
 			Object.assign(loss, buttonLossPoint());
-			if (!isLive) syncPausedStalls();
+			if (!canvasLoop.live) syncPausedStalls();
 		}
-		render();
 	}
-
-	const toCanvas = (e: PointerEvent) => {
-		const rect = canvas.getBoundingClientRect();
-		return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-	};
-
-	const isControl = (target: EventTarget | null) =>
-		target instanceof Element && Boolean(target.closest("a, button, input, [data-no-canvas]"));
 
 	function syncPausedStalls() {
 		for (const g of groups) {
@@ -532,7 +510,7 @@ export function mount(root: HTMLElement) {
 	function injectLoss(pointerId: number | null, pt: { x: number; y: number }) {
 		loss = { pointerId, ...pt, r: 76, life: 1, holding: true };
 		lossBtn.setAttribute("aria-pressed", String(pointerId === null));
-		if (!isLive) {
+		if (!canvasLoop.live) {
 			syncPausedStalls();
 			render();
 		}
@@ -541,7 +519,7 @@ export function mount(root: HTMLElement) {
 	function releaseLoss() {
 		if (!loss) return;
 		lossBtn.setAttribute("aria-pressed", "false");
-		if (isLive) loss.holding = false;
+		if (canvasLoop.live) loss.holding = false;
 		else clearPausedLoss();
 	}
 
@@ -564,15 +542,15 @@ export function mount(root: HTMLElement) {
 		if (loss?.holding && e.pointerId === loss.pointerId) {
 			loss.x = pt.x;
 			loss.y = pt.y;
-			if (!isLive) syncPausedStalls();
+			if (!canvasLoop.live) syncPausedStalls();
 		}
-		if (!isLive) render();
+		repaint();
 	});
 
 	surface.addEventListener("pointerleave", () => {
 		pointer.inside = false;
 		if (!heldByButton()) releaseLoss();
-		if (!isLive) render();
+		repaint();
 	});
 
 	surface.addEventListener("pointerdown", (e) => {
@@ -589,25 +567,5 @@ export function mount(root: HTMLElement) {
 	surface.addEventListener("pointerup", releasePointer);
 	surface.addEventListener("pointercancel", releasePointer);
 
-	const tick = (now: number) => {
-		const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
-		last = now;
-		step(dt);
-		render();
-		frame = requestAnimationFrame(tick);
-	};
-
-	whileLive(surface, (live) => {
-		isLive = live;
-		cancelAnimationFrame(frame);
-		if (!live) {
-			render();
-			return;
-		}
-		last = performance.now();
-		frame = requestAnimationFrame(tick);
-	});
-
-	resize();
-	new ResizeObserver(() => resize()).observe(surface);
+	canvasLoop.start();
 }
