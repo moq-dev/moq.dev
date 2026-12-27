@@ -21,7 +21,7 @@ item was checked against `main`:
   and drop "drag" from the hint and hover label on coarse pointers.
 - Firefox icons: `drawIcon` in `src/components/home/icons.ts` returns early when
   `naturalWidth` is 0, and the loaded SVGs carry only a `viewBox`. Confirm in
-  Firefox first (the dev shell's Playwright ships Chromium only); if it
+  Firefox first (the art shell's Playwright ships only Chromium on Linux). If it
   reproduces, take the aspect ratio from the `viewBox` instead.
 - Keyboard: `streams-bg` and `edge-bg` act on pointer events only, inside
   `aria-hidden` containers. Add a native button per action, outside the hidden

@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
-// Renders the announcement cards in cards.ts to PNG with the devshell's
-// Playwright Chromium. Run from the devshell:
+// Renders the announcement cards in cards.ts to PNG with Playwright Chromium.
+// The recipes enter the art shell (nix develop .#art) when needed.
 //
 //   just cards            # every card -> tools/cards/out/<slug>.png
-//   just cards e2ee   # one or more slugs
+//   just cards e2ee       # one or more slugs
 //   just cards --html     # also keep the HTML, to tweak in a browser
 //
 // The look is moq.pro's splash page, shared with moq.pro's copy of this tool:
@@ -725,7 +725,7 @@ pre .prompt { color: var(--green); font-weight: 700; }
 </html>`;
 }
 
-// The devshell's ImageMagick strips metadata and recompresses losslessly.
+// The art shell's ImageMagick strips metadata and recompresses losslessly.
 function optimizePng(filePath: string) {
 	execFileSync("magick", [filePath, "-strip", "-define", "png:compression-level=9", filePath], { stdio: "inherit" });
 }
@@ -743,10 +743,9 @@ async function main() {
 	const cards = slugs.length ? slugs.map((s) => catalog.find((c) => c.slug === s) ?? unknown(s)) : catalog;
 	const lock: Lock = syncOg && existsSync(LOCK) ? JSON.parse(readFileSync(LOCK, "utf8")) : {};
 
-	// The devshell's Playwright, not a node_modules copy, so the library and its
-	// Chromium come from the same nixpkgs pin.
+	// The art shell pins Playwright and Chromium to the same nixpkgs revision.
 	const nodePath = process.env.PLAYWRIGHT_NODE_PATH;
-	if (!nodePath) throw new Error("PLAYWRIGHT_NODE_PATH is unset; run inside the devshell (nix develop)");
+	if (!nodePath) throw new Error("PLAYWRIGHT_NODE_PATH is unset. Run inside the art shell (nix develop .#art).");
 	const { chromium } = await import(join(nodePath, "playwright"));
 
 	mkdirSync(OUT, { recursive: true });

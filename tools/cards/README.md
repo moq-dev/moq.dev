@@ -9,9 +9,12 @@ tool, which shares the look.
 | --- | --- |
 | `cards.ts` | The cards. Add one entry per post; the comment at the top documents the fields and the inline markup. |
 | `og.ts` | The committed OG cards and the fingerprint that flags a stale one. |
-| `render.ts` | Renders each card to `out/<slug>.png` with the devshell's Playwright Chromium. Fails on a card whose content overflows rather than cropping it. |
+| `render.ts` | Renders each card to `out/<slug>.png` with Playwright Chromium. Fails on a card whose content overflows rather than cropping it. |
 | `public/icons/cards/` | Traced tile icons. A hand-drawn `public/drawn/icon-<name>.svg` takes precedence when present. |
 | `jetbrains-mono-latin.woff2` | The code font, from moq.pro's splash page. The wordmark (`public/home/logo.svg`), underline stroke, and drawn icons come from the site. |
+
+`just cards` and `just og` enter the art shell automatically when needed.
+Use `nix develop .#art` to run the renderer directly.
 
 ```sh
 just cards            # every card

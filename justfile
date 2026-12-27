@@ -42,23 +42,35 @@ fix:
 test:
 	bun test
 
-# Render the social announcement cards (tools/cards/cards.ts) to PNG with the
-# devshell's Playwright Chromium: `just cards` for all, `just cards <slug>...`
-# for some, `--html` to keep the page for tweaking. Output lands in
-# tools/cards/out/, which is ignored; the PNGs are posted, not committed.
+# Render announcement cards to tools/cards/out/ with Chromium from the art shell.
+# Pass slugs to select cards and --html to keep the page for tweaking.
+[positional-arguments]
 cards *args:
+	#!/usr/bin/env bash
+	set -e
+	if [[ -z ${PLAYWRIGHT_NODE_PATH:-} || -z ${PLAYWRIGHT_BROWSERS_PATH:-} ]]; then
+		exec nix develop .#art --command just cards "$@"
+	fi
 	bun i
-	bun tools/cards/render.ts {{args}}
+	exec bun tools/cards/render.ts "$@"
 
 # Regenerate every per-page and per-blog-post OG card under public/og/ and public/layout/og.png.
+[positional-arguments]
 og *args:
-	bun i
-	bun tools/cards/render.ts --og {{args}}
+	#!/usr/bin/env bash
+	exec just cards --og "$@"
 
 # Trace hand-drawn PNGs into SVGs beside them (tools/drawn/trace.ts). Then delete
 # each PNG and point its references at the SVG; a cover still gets a PNG og:image.
+[positional-arguments]
 trace *args:
-	bun tools/drawn/trace.ts {{args}}
+	#!/usr/bin/env bash
+	for tool in potrace magick rsvg-convert; do
+		if ! command -v "$tool" >/dev/null; then
+			exec nix develop .#art --command bun tools/drawn/trace.ts "$@"
+		fi
+	done
+	exec bun tools/drawn/trace.ts "$@"
 
 # Update the NPM dependencies within their package.json ranges, then list what is still behind.
 upgrade:
