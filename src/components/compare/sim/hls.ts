@@ -6,7 +6,6 @@ import { Cubic } from "./tcp";
 const SEGMENT = 2000;
 
 export class HlsLane extends Lane {
-	readonly mode: "hls" | "ll-hls";
 	private tcp = new Stream(new Order());
 	private cubic: Cubic;
 	private part: number;
@@ -21,7 +20,6 @@ export class HlsLane extends Lane {
 
 	constructor(path: Path, mode: "hls" | "ll-hls") {
 		super(path, fits(capacity(path, 0)));
-		this.mode = mode;
 		this.cubic = new Cubic(this.link.kbps);
 		this.part = mode === "hls" ? SEGMENT : 250;
 	}
@@ -76,7 +74,6 @@ export class HlsLane extends Lane {
 	override snapshot() {
 		return {
 			...super.snapshot(),
-			mode: this.mode,
 			driftMs: this.now - this.position,
 			playbackRate: this.rate,
 			downloadedMs: this.available,

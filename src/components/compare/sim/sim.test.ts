@@ -192,3 +192,17 @@ test("async playback samples only the replacement MoQ HUD, paused jumps stay syn
 	expect(await h.advanceLive(50)).toEqual(control.advance(50));
 	expect(calls).toEqual([8010]);
 });
+
+test("qmux repairs holes already committed to TCP through unsubscribe", () => {
+	const h = new Harness({ preset: "av-bloat", queueDepth: 1, transport: "qmux" });
+	const before = h.advance(10040).moq;
+	expect(before.router.tailDrops).toBeGreaterThan(0);
+	h.setHidden(true);
+	const unsub = h.advance(RTT / 2).moq;
+	const hidden = h.advance(5000 - RTT / 2).moq;
+	expect(hidden.hiddenVideoSent).toBe(unsub.hiddenVideoSent);
+	expect(hidden.hiddenVideoRetransmitted).toBeGreaterThan(unsub.hiddenVideoRetransmitted);
+	expect(hidden.audioId).toBeGreaterThan(14 * 50);
+	h.setHidden(false);
+	expect(h.advance(2500).moq.rejoinMs).toBeDefined();
+});

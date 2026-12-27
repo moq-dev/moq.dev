@@ -11,8 +11,6 @@ interface Group extends Present {
 // moq-lite-07: one ordered stream per group. qmux has the same application
 // priorities but all writes that entered TCP share its one delivery order.
 export class MoqLane extends Lane {
-	readonly transport: "quic" | "qmux";
-	readonly maxAge: 250 | 500 | 2000;
 	private readonly tcp?: Order;
 	private readonly cubic?: Cubic;
 	private readonly opus: Stream;
@@ -32,8 +30,6 @@ export class MoqLane extends Lane {
 		private maxAgeMs: 250 | 500 | 2000,
 	) {
 		super(path, fits(capacity(path, 0)));
-		this.transport = transport;
-		this.maxAge = maxAgeMs;
 		this.estimate = this.rate = this.link.kbps;
 		if (transport === "qmux") {
 			this.tcp = new Order();
@@ -110,7 +106,6 @@ export class MoqLane extends Lane {
 				this.generation++;
 				for (const g of this.groups) this.discard(g);
 				this.groups = [];
-				this.repairs = [];
 			}
 		}
 		if (!this.cubic && this.now % 500 === 0 && !this.feedback && this.observed > this.estimate) {
@@ -140,8 +135,6 @@ export class MoqLane extends Lane {
 			...super.snapshot(),
 			resets: this.resets,
 			subscribed: this.subscribed,
-			transport: this.transport,
-			maxAge: this.maxAge,
 		};
 	}
 }

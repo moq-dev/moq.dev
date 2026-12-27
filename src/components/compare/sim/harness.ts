@@ -67,7 +67,6 @@ export function decodeHash(hash: string): Settings {
 // and visibility on every sample, including after a synchronous paused jump.
 export interface LiveMoqLane {
 	sample(nowMs: number, hidden: boolean): Promise<Hud>;
-	setHidden?(hidden: boolean): void | Promise<void>;
 }
 
 export class Harness {
@@ -92,7 +91,6 @@ export class Harness {
 		this.moq.setHidden(hidden);
 		this.webrtc.setHidden(hidden);
 		this.hls.setHidden(hidden);
-		if (this.live) void this.live.setHidden?.(hidden);
 	}
 
 	advance(ms: number) {
