@@ -50,7 +50,3 @@ Steps:
 ## Closes
 
 - [#372](https://github.com/moq-dev/moq.dev/issues/372)
-
-## Related
-
-- [Move TypeScript to 7.1 stable](/quest/m2/typescript-stable.md) - updates the `typescript` devDependency pin until `bun check` replaces `tsc`
