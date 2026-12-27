@@ -5,7 +5,7 @@ import worker, { prefersMarkdown } from "./index";
 /** A stand-in for the static assets: the pages and Markdown versions below, recording what the Worker asked for. */
 const assets = () => {
 	const files: Record<string, [string, string]> = {
-		"/": ["<h1>home</h1>", "text/html"],
+		"/": ["<h1>home</h1>", "text/html; charset=utf-8"],
 		"/index.md": ["# home", "text/markdown"],
 		"/blog/": ["<h1>blog</h1>", "text/html"],
 		"/blog.md": ["# blog", "text/markdown"],
@@ -46,6 +46,7 @@ describe("fetch", () => {
 		const env = assets();
 		const res = await send("https://moq.dev/missing", env);
 		expect(res.status).toBe(404);
+		expect(res.headers.get("link")).toBeNull();
 		expect(await res.text()).toBe("missing");
 		expect(env.seen).toEqual(["/missing", "/404"]);
 	});
@@ -58,10 +59,28 @@ describe("fetch", () => {
 		}
 	});
 
+	test("links HTML to its Markdown, the index, and the canonical skill catalog, even on staging", async () => {
+		for (const [path, md] of [
+			["/", "/index.md"],
+			["/blog/?from=home", "/blog.md"],
+		]) {
+			for (const NOINDEX of [false, true]) {
+				const res = await send(`https://moq.dev${path}`, { ...assets(), NOINDEX });
+				expect(res.headers.get("link")?.split(", ")).toEqual([
+					`<${md}>; rel="alternate"; type="text/markdown"`,
+					'</llms.txt>; rel="index"; type="text/plain"',
+					'<https://doc.moq.dev/.well-known/agent-skills/index.json>; rel="related"; type="application/json"',
+				]);
+				expect(res.headers.get("x-robots-tag")).toBe(NOINDEX ? "noindex" : null);
+			}
+		}
+	});
+
 	test("serves Markdown to a request asking for it", async () => {
 		for (const path of ["/blog/", "/blog"]) {
 			const res = await send(`https://moq.dev${path}`, assets(), markdown);
 			expect(res.headers.get("content-type")).toBe("text/markdown");
+			expect(res.headers.get("link")).toBeNull();
 			expect(await res.text()).toBe("# blog");
 			expect(res.headers.get("vary")).toBe("Accept");
 		}

@@ -22,6 +22,9 @@
 /bin/relay/auth https://doc.moq.dev/bin/relay/auth 301
 /bin/relay/auth/ https://doc.moq.dev/bin/relay/auth 301
 
+# The docs publish the skill and its index together.
+/.well-known/agent-skills/* https://doc.moq.dev/.well-known/agent-skills/:splat 301
+
 # The library docs and issue tracker replace the old local pages.
 /source https://doc.moq.dev/lib/ 301
 /source/ https://doc.moq.dev/lib/ 301

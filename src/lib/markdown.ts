@@ -49,11 +49,12 @@ function find(node: Nodes, match: (el: Element) => boolean): Element | undefined
 // Controls do nothing in a document, so the text on them is noise.
 const CONTROLS = new Set(["button", "fieldset", "input", "select", "textarea", "template"]);
 
-// Whether an element is content: not a control, hidden, or a decoration (hidden from screen
-// readers, or an image whose empty alt marks it decorative).
+// Use data-md-ignore for interactive UI that belongs in HTML only. Keep accessible
+// descriptions and static tables outside those elements so they carry over to Markdown.
 function content(el: Element): boolean {
-	const { ariaHidden, hidden, alt } = el.properties;
+	const { ariaHidden, ariaLive, dataMdIgnore, hidden, alt } = el.properties;
 	if (CONTROLS.has(el.tagName) || ariaHidden === "true" || hidden !== undefined) return false;
+	if (ariaLive !== undefined || dataMdIgnore !== undefined) return false;
 	return !(el.tagName === "img" && !alt);
 }
 

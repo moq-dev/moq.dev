@@ -1,5 +1,8 @@
 export const SITE = "https://moq.dev";
 
+/** Application pages grouped together in the navigation and llms.txt. */
+export const USE_CASE_PATHS = ["/robotics", "/distribution", "/contribution", "/ai", "/interactive", "/conferencing"];
+
 /** Where a page's Markdown version lives, such as `/blog/rind.md` for `/blog/rind/` and `/index.md` for `/`. */
 export function markdownPath(pathname: string): string {
 	return `${pathname.replace(/\/$/, "") || "/index"}.md`;

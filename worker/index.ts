@@ -27,6 +27,15 @@ export default {
 		const served = await page(request, env);
 		const response = new Response(served.body, served);
 		response.headers.append("Vary", "Accept");
+		const type = response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+		if (response.status === 200 && type === "text/html") {
+			response.headers.append("Link", `<${markdownPath(url.pathname)}>; rel="alternate"; type="text/markdown"`);
+			response.headers.append("Link", '</llms.txt>; rel="index"; type="text/plain"');
+			response.headers.append(
+				"Link",
+				'<https://doc.moq.dev/.well-known/agent-skills/index.json>; rel="related"; type="application/json"',
+			);
+		}
 		return noindex(response, env);
 	},
 };

@@ -126,7 +126,7 @@ export const band = (ratio: number) => {
 // The speed key under a heatmap.
 export function Bands() {
 	return (
-		<div class="key">
+		<div class="key" data-md-ignore>
 			<For each={BANDS}>
 				{(label, i) => (
 					<span>

@@ -30,6 +30,7 @@ export default defineConfig({
 			hooks: {
 				"astro:build:done": async ({ dir, pages }) => {
 					const written = new Set<string>();
+					const full: string[] = [];
 					for (const { pathname } of pages) {
 						const path = `/${pathname}`;
 						if (path === "/404/") continue;
@@ -42,9 +43,17 @@ export default defineConfig({
 						if (!html.includes(`<link rel="alternate" type="text/markdown" href="${md}">`)) {
 							throw new Error(`markdown: ${path} does not link ${md} from its head`);
 						}
-						await writeFile(new URL(`.${md}`, dir), markdown(html, new URL(path, SITE)));
+						const text = markdown(html, new URL(path, SITE));
+						await writeFile(new URL(`.${md}`, dir), text);
 						written.add(`${SITE}${md}`);
+						if (path === "/") full.unshift(text);
+						else if (!path.startsWith("/blog/")) full.push(text);
 					}
+
+					const intro =
+						"# moq.dev\n\n> For current APIs, see [the full documentation](https://doc.moq.dev/llms-full.txt).\n";
+					await writeFile(new URL("./llms-full.txt", dir), [intro, ...full].join("\n"));
+					written.add(`${SITE}/llms-full.txt`);
 
 					// llms.txt links each page's Markdown, so a page it names without one is a broken link.
 					const llms = await readFile(new URL("./llms.txt", dir), "utf8");

@@ -1,7 +1,7 @@
 ---
 import MotionToggle from "@/components/motion-toggle.astro";
 import { AUTHORS, day, jsonLd } from "@/lib/schema";
-import { markdownPath, SITE, SITE_DESCRIPTION } from "@/lib/site";
+import { markdownPath, SITE, SITE_DESCRIPTION, USE_CASE_PATHS } from "@/lib/site";
 import "./global.css";
 
 // NOTE: This is magically used as the type for Astro.props
@@ -49,7 +49,6 @@ const ogImage = new URL(cover ?? "/layout/og.png", SITE).toString();
 const proUrl = import.meta.env.MODE === "staging" ? "https://moq.wtf" : "https://moq.pro";
 
 const path = Astro.url.pathname;
-const useCasePaths = ["/robotics", "/distribution", "/contribution", "/ai", "/interactive", "/conferencing"];
 const nav = [
 	{ href: "/demo", word: "Demos" },
 	{ href: "/blog", word: "Blog" },
@@ -58,7 +57,7 @@ const nav = [
 	{ href: "https://doc.moq.dev", word: "Docs" },
 ];
 const isActive = (href: string) =>
-	href === "/#applications" ? useCasePaths.some((p) => path.startsWith(p)) : path.startsWith(href);
+	href === "/#applications" ? USE_CASE_PATHS.some((p) => path.startsWith(p)) : path.startsWith(href);
 const longDate = (value: Date | string) =>
 	new Date(value).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 const date = frontmatter?.date ? longDate(frontmatter.date) : undefined;

@@ -61,7 +61,7 @@ export default function Timings() {
 				</>
 			}
 		>
-			<div class="scroll">
+			<div class="scroll" data-md-ignore>
 				<div class="heat" style={{ "--libs": LIBRARIES.length }}>
 					<div />
 					<For each={LIBRARIES}>{(lib) => <div class={`lib${lib === "rind" ? " me" : ""}`}>{name(lib)}</div>}</For>
@@ -104,8 +104,8 @@ export default function Timings() {
 			</div>
 			<Bands />
 			<p class="fine">
-				Squares: {data.hosts.map((h) => h.name).join(", ")}. Blank: not offered. On Mac, rind holds DIT (constant-time
-				mode) across each batch.
+				<span data-md-ignore>Squares: {data.hosts.map((h) => h.name).join(", ")}. </span>Blank: not offered. On Mac,
+				rind holds DIT (constant-time mode) across each batch.
 			</p>
 		</Figure>
 	);

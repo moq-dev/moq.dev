@@ -117,7 +117,7 @@ export function RuntimeHeat() {
 			table={TABLE}
 			source={SOURCE}
 		>
-			<div class="scroll">
+			<div class="scroll" data-md-ignore>
 				<div class="heat runtimes">
 					<div />
 					<For each={RUNS}>{(r) => <div class={`lib${r.runtime === RIND ? " me" : ""}`}>{label(r)}</div>}</For>

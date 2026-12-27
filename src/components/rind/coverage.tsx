@@ -64,7 +64,7 @@ export default function Coverage() {
 				</>
 			}
 		>
-			<div class="scroll">
+			<div class="scroll" data-md-ignore>
 				<div class="heat" style={{ "--libs": data.libraries.length }}>
 					<div />
 					<For each={data.libraries}>{(lib) => <div class={`lib${lib === "rind" ? " me" : ""}`}>{name(lib)}</div>}</For>
@@ -86,7 +86,7 @@ export default function Coverage() {
 					</For>
 				</div>
 			</div>
-			<div class="key">
+			<div class="key" data-md-ignore>
 				<span>
 					<span class="trio">
 						<i class="e2e" />
@@ -106,7 +106,9 @@ export default function Coverage() {
 					unproven
 				</span>
 			</div>
-			<p class="fine">Squares: {data.hosts.map((h) => h.name).join(", ")}. Blank: not offered.</p>
+			<p class="fine">
+				<span data-md-ignore>Squares: {data.hosts.map((h) => h.name).join(", ")}. </span>Blank: not offered.
+			</p>
 		</Figure>
 	);
 }

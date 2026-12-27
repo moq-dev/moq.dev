@@ -38,15 +38,37 @@ test("sitemap.xml lists every page file once, llms.txt its Markdown, and no 404"
 			else expect(lastmod).toBeUndefined();
 		}
 
-		const links = [...llms.matchAll(/^- \[.+\]\((https:\/\/moq\.dev\/\S*)\)/gm)].map((match) => match[1]).sort();
+		const links = [...llms.matchAll(/^- \[.+?\]\((https:\/\/moq\.dev\/[^)]+)\)/gm)].map((match) => match[1]);
 		const markdown = expected.map((url) =>
 			url === "https://moq.dev/" ? "https://moq.dev/index.md" : url.replace(/\/$/, ".md"),
 		);
-		expect(links).toEqual(markdown.sort());
-		expect(llms).toContain("- [doc.moq.dev](https://doc.moq.dev/llms.txt)");
-		// The questions agents ask before recommending MoQ, each answered by the docs' Markdown.
-		for (const doc of ["lib/js", "concept/transport", "concept/standard", "concept/use-case/compare"])
-			expect(llms).toContain(`](https://doc.moq.dev/${doc}.md): `);
+		expect(links.sort()).toEqual([...markdown, "https://moq.dev/llms-full.txt"].sort());
+
+		const [, docs, overview, cases, demos, optional] = llms.split(/^## /m);
+		expect(docs).toStartWith("Docs\n");
+		expect(docs).toContain("- [doc.moq.dev](https://doc.moq.dev/llms.txt)");
+		expect(docs).toContain("](https://moq.dev/llms-full.txt)");
+		for (const path of [
+			"llms-full.txt",
+			"setup/agent.md",
+			"lib/js.md",
+			"concept/transport.md",
+			"concept/standard.md",
+			"concept/use-case/compare.md",
+			"lib.md",
+			"bin/cli.md",
+		])
+			expect(docs).toContain(`](https://doc.moq.dev/${path}): `);
+		expect(overview).toStartWith("Overview & Explainer\n");
+		expect(overview).toContain("](https://moq.dev/index.md)");
+		expect(overview).toContain("](https://moq.dev/huh.md)");
+		expect(cases).toStartWith("Use Cases\n");
+		expect(cases).toContain("](https://moq.dev/robotics.md)");
+		expect(demos).toStartWith("Live Demos\n");
+		expect(demos).toContain("](https://moq.dev/demo.md)");
+		expect(optional).toMatch(/^Optional\n\n.*current APIs.*https:\/\/doc\.moq\.dev/);
+		const dated = [...optional.matchAll(/\]\((https:\/\/moq\.dev\/blog\/[^)]+)\) \(\d{4}-\d{2}-\d{2}\)/g)];
+		expect(dated.map((m) => m[1]).sort()).toEqual(markdown.filter((link) => link.includes("/blog/")).sort());
 	} finally {
 		await vite.close();
 	}

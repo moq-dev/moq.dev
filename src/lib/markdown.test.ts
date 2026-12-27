@@ -29,6 +29,20 @@ test("drops controls, decorations, hidden elements, and comments", () => {
 	expect(md).toBe("# Post\n\nkept\n");
 });
 
+test("keeps a diagram's summary and data without the animation or live status", () => {
+	const md = markdown(
+		page(`<h1>Post</h1><figure><figcaption class="sr-only">Summary</figcaption>
+			<div data-md-ignore><p>Count: 0</p></div><p aria-live="polite">Press play</p>
+			<details><summary>Data</summary><table><tr><th>Rate</th></tr><tr><td>1</td></tr></table></details></figure>`),
+		url,
+	);
+	expect(md).toContain("Summary");
+	expect(md).toContain("Data");
+	expect(md).toContain("| Rate |");
+	expect(md).not.toContain("Count");
+	expect(md).not.toContain("Press play");
+});
+
 test("keeps tables", () => {
 	const md = markdown(page("<h1>Post</h1><table><tr><th>a</th></tr><tr><td>1</td></tr></table>"), url);
 	expect(md).toContain("| a |\n| - |\n| 1 |");

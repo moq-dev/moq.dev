@@ -69,7 +69,3 @@ Steps:
 ## Required
 
 - [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - brings `moq/bench/cc-sim` into the `moq` submodule so `tools/bench/refresh.ts` reads a pinned revision in-tree
-
-## Related
-
-- [Add HTTP Link discovery, agent-skills index, /llms-full.txt, and clean .md output](/quest/m1/agent-markdown-and-llms-full.md) - ensures benchmark figures render cleanly in `.md`

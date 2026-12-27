@@ -21,10 +21,13 @@ export function Figure(props: { label: string; children: JSX.Element; controls?:
 	return (
 		<figure class="not-prose card relative -mx-5 select-none rounded-none border-x-0 px-3 py-4 sm:mx-0 sm:rounded-2xl sm:border-x sm:p-6">
 			<figcaption class="sr-only">{props.label}</figcaption>
-			{props.children}
-			<Show when={"controls" in props}>
-				<div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm text-ink-2">{props.controls}</div>
-			</Show>
+			{/* The caption describes the diagram without its initial animation state or controls. */}
+			<div data-md-ignore>
+				{props.children}
+				<Show when={"controls" in props}>
+					<div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm text-ink-2">{props.controls}</div>
+				</Show>
+			</div>
 			<Show when={"news" in props}>
 				<p class="mt-3 min-h-5 text-[0.82rem] text-ink-3" aria-live="polite">
 					{props.news}
