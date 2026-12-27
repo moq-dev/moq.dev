@@ -57,4 +57,3 @@ Verified against `flake.nix`, `justfile`, `tools/cards/render.ts`,
 ## Related
 
 - [Build all three sites in just ci and simplify workspace manifests](/quest/m0/ci-build-all-sites-and-clean-manifests.md) - pairs with this shell split to keep `just ci` fast while covering all three sites
-- [Audit build and CI cost](/quest/m2/audit-cost.md) - tracks shell materialization and CI runner minutes

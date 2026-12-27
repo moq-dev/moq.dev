@@ -79,5 +79,3 @@ Verified against `justfile`, `package.json`, `pnpm-workspace.yaml`, and
 - [Split art tools out of the default Nix shell](/quest/m2/split-art-devshell.md) - trims Playwright/Chromium and tracing tools out of the default dev shell used by `just ci`
 - [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - benefits immediately from `"moq/js/*"` workspace globbing when upstream adds/removes `moq/js/` packages
 - [Adopt Bun 1.5 and switch just check to bun check](/quest/m2/bun-1-5.md) - edits the same `justfile` `check` recipe
-- [Audit build and CI cost](/quest/m2/audit-cost.md) - measures build and CI timings once the pipeline is unified
-- [Audit dependencies](/quest/m2/audit-deps.md) - tracks remaining unused devDependencies such as `@microsoft/api-extractor`

@@ -108,6 +108,5 @@ Steps:
 
 ## Related
 
-- [Audit the docs](/quest/m2/audit-docs.md) - broader repository-wide doc audit
 - [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - updates `boy.mdx`, `carla.mdx`, and the pinned `@moq/*` packages
 - [Update /demo, /watch, and /publish recipes to 0.22](/quest/m1/update-demo-and-embed-recipes.md) - refreshes copy-paste CLI, GStreamer, and web-component recipes
