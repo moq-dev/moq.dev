@@ -14,7 +14,7 @@ link it. Announcement copy is the maintainer's to write.
 
 ## Waiting
 
-- Maintainer: try https://new.moq.dev/huh (staging; https://moq.dev/huh once
-  released) on desktop and mobile, then announce it; trying the page and
-  writing the announcement are judgment calls an agent can't make. Delete
-  this quest when done.
+- Maintainer (action): try https://new.moq.dev/huh (staging; https://moq.dev/huh once
+  released) on desktop and mobile, then announce it wherever you choose;
+  verify that the explainer works on both viewports and delete this quest
+  once announced.
