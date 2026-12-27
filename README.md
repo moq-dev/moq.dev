@@ -18,9 +18,10 @@ requires both, for example `/watch?project=demo&name=bbb.hang`. There is no
 implicit project. Explicit public `demo` streams and the `anon` sandbox remain
 available.
 
-Use `?cloudflare=draft-16` to connect either player to
-`https://draft-16.cloudflare.mediaoverquic.com` without spelling out the full
-`?relay=` value. The first path segment remains the Cloudflare relay token.
+For a named broadcast, use the same path on both sites, for example
+`https://moq.pub/anon/YOUR_NAME.hang` and `https://moq.watch/anon/YOUR_NAME.hang`.
+Use `?relay=<url>` to override the relay base URL. Each site appends the project
+and forwards `?jwt=<token>` to the relay. Never share a publish token with viewers.
 
 Media connects directly to the relay. Private demos also call `/try/token` and
 `/try/watch` on the API configured by `PUBLIC_API_URL`.

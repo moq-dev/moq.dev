@@ -75,5 +75,4 @@ Steps:
 
 - [Point staging links and endpoints from moq.wtf to kixel.wtf](/quest/m2/staging-kixel-wtf.md) - selects try API wire shape per environment at build time
 - [Point live links and API from moq.pro to kixel.ai](/quest/m2/live-kixel-ai.md) - switches live try API to `api.kixel.ai`
-- [Update /demo, /watch, and /publish recipes to 0.22](/quest/m1/update-demo-and-embed-recipes.md) - covers `?cloudflare=` and `/demo` icons
 - [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - updates `src/pages/boy.mdx` links

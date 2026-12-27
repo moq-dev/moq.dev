@@ -25,6 +25,35 @@ Start a private broadcast. Anyone with your watch link can watch it; other visit
 
 ## Embed it
 
-Drop this in any HTML page.
+### Hosted publisher
+
+Embed [moq.pub](https://moq.pub) to start a private broadcast. Share the watch link it generates.
 
 <PublishEmbed />
+
+To choose your own path, publish at `https://moq.pub/<project>/<broadcast>`
+and watch at `https://moq.watch/<project>/<broadcast>`.
+Add `?relay=<url>` to both URLs to use another relay. Each site appends the project to that base URL.
+If the relay requires `?jwt=<token>`, give viewers a watch token. Never share a publish token.
+
+### Web component
+
+To publish directly from your page, serve it over HTTPS or on localhost.
+The component takes the relay URL including the project in `url`.
+Leave `source` unset so visitors can choose what to share before capture starts.
+
+This example uses the **public** `anon` project. Replace `YOUR_NAME` with a unique name
+and watch at `https://moq.watch/anon/YOUR_NAME.hang`.
+
+```html
+<script type="module">
+  import "https://esm.sh/@moq/publish/element";
+  import "https://esm.sh/@moq/publish/ui";
+</script>
+
+<moq-publish-ui>
+  <moq-publish url="https://cdn.moq.dev/anon" name="YOUR_NAME.hang">
+    <video muted autoplay playsinline></video>
+  </moq-publish>
+</moq-publish-ui>
+```

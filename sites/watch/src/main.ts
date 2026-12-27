@@ -2,7 +2,6 @@
 //
 // Everything that isn't part of the broadcast's identity stays in the query:
 //   ?relay=<url>          Relay server URL (default: the relay this site was built for)
-//   ?cloudflare=<label>  Shorthand for <label>.cloudflare.mediaoverquic.com
 //   ?jwt=<token>          Appended to the relay URL as ?jwt=<token>
 import { assets } from "@moq/watch";
 import "@moq/watch/element";
@@ -59,7 +58,6 @@ function usage() {
 			it back at the same path here.</p>
 			<p>Optional:<br />
 			<code>?relay=https://cdn.moq.dev</code> &nbsp;
-			<code>?cloudflare=draft-16</code> &nbsp;
 			<code>?jwt=&lt;token&gt;</code></p>
 		</div>`;
 }

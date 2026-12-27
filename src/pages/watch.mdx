@@ -23,6 +23,28 @@ import WatchEmbed from "@/components/watch-embed.astro";
 
 ## Embed it
 
-Drop this in any HTML page.
+### Hosted player
+
+Use `https://moq.watch/<project>/<broadcast>` to watch a stream, for example
+[Big Buck Bunny](https://moq.watch/demo/bbb.hang).
+Add `?relay=<url>` to change the relay base URL or `?jwt=<token>` to pass a viewer token.
+The player appends the project to the relay URL.
+
+To embed the hosted player, [open a broadcast](/watch?project=demo&name=bbb.hang#embed-it) and copy its iframe.
 
 <WatchEmbed />
+
+### Web component
+
+To render the video directly on your page, put the relay URL **including the project**
+in `url` and the broadcast name in `name`. Serve the page over HTTPS or on localhost.
+
+```html
+<script type="module">
+  import "https://esm.sh/@moq/watch/element";
+</script>
+
+<moq-watch url="https://cdn.moq.dev/demo" name="bbb.hang">
+  <canvas></canvas>
+</moq-watch>
+```
