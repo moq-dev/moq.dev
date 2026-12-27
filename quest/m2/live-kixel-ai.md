@@ -17,9 +17,8 @@ posts under `src/pages/blog/`.
 
 Decided (maintainer): keep `cdn.moq.dev` as the live relay, use `api.kixel.ai`
 with the v1 try API (`/v1/try/token`, `/v1/try/watch`, ISO date string
-`expiresAt`), and coordinate with
-[Point staging links and endpoints from moq.wtf to kixel.wtf](/quest/m2/staging-kixel-wtf.md)
-so staging can move early without breaking intermediate `release` merges.
+`expiresAt`). Staging and local development already use v1; `PUBLIC_TRY_API` in
+each `.env.<mode>` selects the shape, and only `.env.live` still sets `legacy`.
 
 Steps:
 
@@ -43,13 +42,9 @@ Steps:
 - Update `sites/lib/try.ts` and `sites/lib/try.test.ts` (and callers in
   `src/lib/try.ts`, `sites/pub/src/main.ts`, `sites/watch/src/main.ts` if
   affected) for `api.kixel.ai`'s `/v1/try/*` routes and ISO date string
-  `expiresAt`:
-  - If `/quest/m2/staging-kixel-wtf.md` has already landed, delete the legacy
-    `/try/*` + numeric `expiresAt` branch and any per-environment wire-shape
-    selector so all deployed environments use v1 directly.
-  - If `/quest/m2/staging-kixel-wtf.md` has not landed yet, keep per-environment
-    build/setup-time selection (no runtime fallback) until staging moves off
-    `api.moq.wtf`.
+  `expiresAt`: delete the legacy `/try/*` + numeric `expiresAt` shape and the
+  `PUBLIC_TRY_API` selector (`.env.*`, `env.d.ts`, `README.md`) so every
+  environment uses v1 directly.
 - Run `just ci` and `just build live`, confirm the built live output points at
   `https://kixel.ai`, `https://api.kixel.ai`, and `https://cdn.moq.dev`, and
   verify after the `release` deploy that anonymous publishing
@@ -66,7 +61,3 @@ Steps:
 ## Closes
 
 - [#362](https://github.com/moq-dev/moq.dev/issues/362)
-
-## Related
-
-- [Point staging links and endpoints from moq.wtf to kixel.wtf](/quest/m2/staging-kixel-wtf.md) - adds per-environment v1 vs legacy try API selection so staging can switch before live

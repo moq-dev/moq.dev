@@ -23,8 +23,9 @@ For a named broadcast, use the same path on both sites, for example
 Use `?relay=<url>` to override the relay base URL. Each site appends the project
 and forwards `?jwt=<token>` to the relay. Never share a publish token with viewers.
 
-Media connects directly to the relay. Private demos also call `/try/token` and
-`/try/watch` on the API configured by `PUBLIC_API_URL`.
+Media connects directly to the relay. Private demos also mint credentials on the
+API configured by `PUBLIC_API_URL`: `PUBLIC_TRY_API="v1"` calls `/v1/try/token`
+and `/v1/try/watch`, and `"legacy"` calls `/try/token` and `/try/watch`.
 You'll either need to run a local server using [moq](https://github.com/moq-dev/moq) or use a public server such as `cdn.moq.dev`.
 
 Join the [Discord](https://discord.moq.dev) for updates and discussion.

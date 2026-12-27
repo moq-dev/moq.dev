@@ -24,7 +24,10 @@ async function start() {
 		return;
 	}
 	document.body.textContent = "Creating a private broadcast…";
-	const token = await Try.publish(import.meta.env.PUBLIC_API_URL);
+	const token = await Try.publish({
+		url: import.meta.env.PUBLIC_API_URL,
+		shape: import.meta.env.PUBLIC_TRY_API,
+	});
 	const created = { project: token.project, name: token.broadcast };
 	params.set("jwt", token.publishToken);
 	// Reloads retain the credential, while sharing only the path grants watch access.

@@ -12,8 +12,8 @@ Non-goals: modifying upstream `@moq/*` support elements or browser-capability
 detection (like `AudioWorkletNode` checks, which belong in `moq-dev/moq`),
 adding custom HTTP status taxonomies, client-side JWT expiry decoding/countdowns,
 or social OG unfurl cards on bare-bones `moq.pub`/`moq.watch`, or changing the
-per-environment try API wire-shape policy owned by
-`/quest/m2/staging-kixel-wtf.md` and `/quest/m2/live-kixel-ai.md`.
+per-environment try API wire shape (`PUBLIC_TRY_API`), which
+`/quest/m2/live-kixel-ai.md` retires.
 
 ## Plan
 
@@ -73,6 +73,5 @@ Steps:
 
 ## Related
 
-- [Point staging links and endpoints from moq.wtf to kixel.wtf](/quest/m2/staging-kixel-wtf.md) - selects try API wire shape per environment at build time
 - [Point live links and API from moq.pro to kixel.ai](/quest/m2/live-kixel-ai.md) - switches live try API to `api.kixel.ai`
 - [Bump moq submodule for CARLA and MoQ Boy anarchy players](/quest/m2/carla-boy-anarchy.md) - updates `src/pages/boy.mdx` links

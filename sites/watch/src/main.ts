@@ -25,7 +25,8 @@ if (broadcast) {
 }
 
 async function mount(broadcast: Broadcast.Broadcast) {
-	const params = await Try.watch(import.meta.env.PUBLIC_API_URL, broadcast, new URLSearchParams(location.search));
+	const api: Try.Api = { url: import.meta.env.PUBLIC_API_URL, shape: import.meta.env.PUBLIC_TRY_API };
+	const params = await Try.watch(api, broadcast, new URLSearchParams(location.search));
 	const relay = Broadcast.relay(broadcast, params, DEFAULT_RELAY);
 	if (!relay) {
 		document.body.textContent = "Invalid relay configuration.";

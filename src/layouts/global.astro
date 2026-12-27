@@ -45,8 +45,8 @@ const blogSlug = frontmatter?.date ? Astro.url.pathname.match(/^\/blog\/([^/]+)\
 const cover = blogSlug ? `/og/blog/${blogSlug}.png` : (coverProp ?? frontmatter?.cover);
 const ogImage = new URL(cover ?? "/layout/og.png", SITE).toString();
 
-// moq.wtf for staging builds, moq.pro for live (and local dev).
-const proUrl = import.meta.env.MODE === "staging" ? "https://moq.wtf" : "https://moq.pro";
+// kixel.wtf for staging builds, moq.pro for live (and local dev).
+const proUrl = import.meta.env.MODE === "staging" ? "https://kixel.wtf" : "https://moq.pro";
 
 const path = Astro.url.pathname;
 const nav = [
