@@ -5,22 +5,7 @@
 	"private": true,
 	"workspaces": [
 		"moq/demo/carla/web",
-		"moq/js/auth",
-		"moq/js/clock",
-		"moq/js/hang",
-		"moq/js/json",
-		"moq/js/libav",
-		"moq/js/loc",
-		"moq/js/moq-boy",
-		"moq/js/msf",
-		"moq/js/net",
-		"moq/js/pattern",
-		"moq/js/publish",
-		"moq/js/qmux",
-		"moq/js/signals",
-		"moq/js/ui",
-		"moq/js/video",
-		"moq/js/watch"
+		"moq/js/*"
 	],
 	"scripts": {
 		"postinstall": "bun run --cwd moq/js/libav build"

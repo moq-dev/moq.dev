@@ -34,7 +34,7 @@ Steps:
   `@astrojs/ts-content-mapper`, Astro, or other dev tools before removing it;
   leave it installed if anything still resolves it.
 - Run `just ci` (`bun check`, `biome check`, `quest check`, `bun test`,
-  `bun astro build --mode live`, `check-og.ts`, `check-pages.ts`, and the
+  `just build live` for all three sites, `check-pages.ts`, and the
   flake's `bun-version` check) and fix any Bun 1.5 behavior changes surfaced
   in tests or scripts (such as `bun test` async assertion `await`s or
   `Bun.spawnSync().exitCode`).

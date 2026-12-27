@@ -41,11 +41,9 @@ Steps:
   `#12125`, and `#12129`) and regenerate `bun.lock`.
 - Update `package.json` workspaces and dependencies to match the upstream
   layout:
-  - Remove deleted workspaces `moq/js/loc`, `moq/js/moq-boy`, and
-    `moq/js/pattern`.
-  - Add `moq/js/common` (`@moq/common`) and `moq/demo/boy` (`@moq/demo-boy`,
-    which replaced `moq/js/moq-boy`), plus any other newly required upstream
-    workspaces.
+  - Add the `moq/demo/boy` workspace (`@moq/demo-boy`, which replaced
+    `moq/js/moq-boy`). The `moq/js/*` glob already follows upstream's packages
+    there.
   - Because `moq/demo/boy/package.json` currently has no `exports` field
     (unlike `moq/demo/carla/web/package.json`), first add
     `"exports": { "./element": "./src/element.ts" }` upstream in `moq-dev/moq`

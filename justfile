@@ -6,10 +6,12 @@
 default:
   just --list
 
-# Run the checks.
-check:
+# Install the locked dependencies, which also builds @moq/libav.
+install:
 	bun install --frozen-lockfile
 
+# Run the checks.
+check: install
 	# Lint the JS packages
 	bunx biome check
 
@@ -20,10 +22,8 @@ check:
 	quest check
 
 # Run before pushing (Kixel Queue also runs this before landing to main): no CI runs on pull requests.
-# The checks and tests, a live build with its social cards and rendered pages checked, and the Bun pin.
-ci: check test
-	bun astro build --mode live
-	bun scripts/check-og.ts
+# The checks and tests, a live build of all three sites with its rendered pages checked, and the Bun pin.
+ci: check test (build "live")
 	bun scripts/check-pages.ts
 
 	# package.json's Bun pin matches this revision's flake, even from a shell
@@ -65,9 +65,8 @@ upgrade:
 	bun update
 	bun outdated
 
-# Build the packages
+# Build all three sites, after `just install`.
 build mode="live":
-	bun i
 	bun astro build --mode {{mode}}
 
 	# Only the built HTML shows whether each page's social card renders.
@@ -81,7 +80,7 @@ build mode="live":
 	bun scripts/headers.ts {{mode}} dist sites/pub/dist sites/watch/dist
 
 # Build and deploy all three sites to Cloudflare.
-deploy env="staging": (build env) (deploy-upload env)
+deploy env="staging": install (build env) (deploy-upload env)
 
 # Upload the already built sites to Cloudflare.
 deploy-upload env="staging":
@@ -105,7 +104,7 @@ dev-watch:
 	bun i
 	bun vite sites/watch --open
 
-prod: (build "live")
+prod: install (build "live")
 	bun astro preview --open
 
 # Print AI crawler and agent traffic to the moq.dev zone for the last 7 days (quest/m2/agent-traffic.md).
