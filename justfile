@@ -22,7 +22,7 @@ check: install
 	quest check
 
 # Run before pushing (Kixel Queue also runs this before landing to main): no CI runs on pull requests.
-# The checks and tests, a live build of all three sites with its rendered pages checked, and the Bun pin.
+# The checks and tests, a live build with its rendered pages checked, and the Bun pin.
 ci: check test (build "live")
 	bun scripts/check-pages.ts
 
@@ -77,27 +77,21 @@ upgrade:
 	bun update
 	bun outdated
 
-# Build all three sites, after `just install`.
+# Build the site, after `just install`.
 build mode="live":
 	bun astro build --mode {{mode}}
 
 	# Only the built HTML shows whether each page's social card renders.
 	bun scripts/check-og.ts
 
-	# The moq.pub and moq.watch player sites, which share these .env files.
-	bun vite build sites/pub --mode {{mode}}
-	bun vite build sites/watch --mode {{mode}}
-
 	# Staging marks every static asset noindex (src/lib/robots.ts).
-	bun scripts/headers.ts {{mode}} dist sites/pub/dist sites/watch/dist
+	bun scripts/headers.ts {{mode}} dist
 
-# Build and deploy all three sites to Cloudflare.
+# Build and deploy to Cloudflare.
 deploy env="staging": install (build env) (deploy-upload env)
 
-# Upload the already built sites to Cloudflare.
+# Upload the already built site to Cloudflare.
 deploy-upload env="staging":
-	bun wrangler deploy --config sites/pub/wrangler.jsonc --env {{env}}
-	bun wrangler deploy --config sites/watch/wrangler.jsonc --env {{env}}
 	bun wrangler deploy --env {{env}}
 
 dev:
@@ -105,16 +99,6 @@ dev:
 
 	# Run the web development server
 	bun astro dev --open
-
-# Run the moq.pub development server on :5174.
-dev-pub:
-	bun i
-	bun vite sites/pub --open
-
-# Run the moq.watch development server on :5173.
-dev-watch:
-	bun i
-	bun vite sites/watch --open
 
 prod: install (build "live")
 	bun astro preview --open

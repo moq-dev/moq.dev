@@ -2,10 +2,10 @@
 // `Accept: text/markdown`; it also sees the Go vanity import paths, missing pages, and missing
 // /_astro/ files, and mints /voice call tokens.
 
+import { ticket, type VoiceEnv } from "@moq/demo-voice/worker";
 import { noindex } from "../src/lib/robots";
 import { markdownPath } from "../src/lib/site";
 import { vanity } from "./vanity";
-import { ticket, type VoiceEnv } from "./voice";
 
 interface Env extends VoiceEnv {
 	ASSETS: { fetch: (request: Request) => Promise<Response> };

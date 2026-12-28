@@ -1,5 +1,5 @@
 {
-  description = "moq.dev - the blog, moq.pub, and moq.watch";
+  description = "moq.dev - the Media over QUIC blog and demos";
 
   inputs = {
     # quest's nixpkgs, so every repository's dev shell gets the same C compiler and mbx

@@ -1,6 +1,6 @@
 {
 	"extends": "astro/tsconfigs/strict",
-	"exclude": ["**/dist", "node_modules", "moq"],
+	"exclude": ["**/dist", "node_modules", "moq", "demos"],
 	"compilerOptions": {
 		"jsx": "preserve",
 		"jsxImportSource": "solid-js",

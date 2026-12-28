@@ -3,7 +3,7 @@ import { libav } from "@moq/common/vite-plugin-libav";
 import { worklet } from "@moq/common/vite-plugin-worklet";
 import type { Plugin } from "vite";
 
-// All three sites point their players at /assets/. The worklet plugin handles both
+// Point players at /assets/. The worklet plugin handles both
 // modes, but libav only emits the audio fallback's worker and wasm during builds.
 export function media(): Plugin[] {
 	return [

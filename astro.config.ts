@@ -4,8 +4,8 @@ import solidJs from "@astrojs/solid-js";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import { createCssVariablesTheme } from "shiki";
-import { media } from "./sites/lib/media.ts";
 import { markdown } from "./src/lib/markdown.ts";
+import { media } from "./src/lib/media.ts";
 import { markdownPath, SITE, workerFirst } from "./src/lib/site.ts";
 
 // Colors come from the --astro-code-* variables in global.css, shared with highlight.js.

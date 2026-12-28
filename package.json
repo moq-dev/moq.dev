@@ -4,8 +4,11 @@
 	"version": "0.0.1",
 	"private": true,
 	"workspaces": [
-		"moq/demo/boy",
-		"moq/demo/carla/web",
+		"demos/shared/ui",
+		"demos/boy/web",
+		"demos/carla/web",
+		"demos/world/web",
+		"demos/voice",
 		"moq/js/*"
 	],
 	"scripts": {
@@ -15,6 +18,7 @@
 		"@moq/auth": "workspace:*",
 		"@moq/demo-boy": "workspace:*",
 		"@moq/demo-carla": "workspace:*",
+		"@moq/demo-voice": "workspace:*",
 		"@moq/json": "workspace:*",
 		"@moq/publish": "workspace:*",
 		"@moq/watch": "workspace:*",

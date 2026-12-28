@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, test } from "bun:test";
-import { type Api, publish, watch } from "./try";
+import { type Api, publish, watch } from "./try-api";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {

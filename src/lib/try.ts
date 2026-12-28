@@ -1,5 +1,5 @@
-import * as Broadcast from "../../sites/lib/broadcast";
-import * as Try from "../../sites/lib/try";
+import * as Broadcast from "./broadcast";
+import * as Try from "./try-api";
 
 const API: Try.Api = { url: import.meta.env.PUBLIC_API_URL, shape: import.meta.env.PUBLIC_TRY_API };
 
