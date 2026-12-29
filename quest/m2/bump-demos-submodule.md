@@ -1,62 +1,111 @@
-# [S] Bump demos submodule to main and reuse @moq-demos/ui/vite-plugin-moq-assets
+# [S] Bump demos submodule for plain-DOM Voice/Cat and shared asset plugin
 
 ## Goal
 
-The `demos` submodule tracks current `moq-dev/demos` `main` (bringing in the
-`boy` `Watch.Player` + NES multiplayer updates, the plain-DOM `voice` custom
-element with buffer-ahead visualizer, 3s simulated network freeze, and Worker
-token hardening, and the `shared/ui` embed contract), and `moq.dev` deletes its
-local `src/lib/media.ts` plugin in favor of
-`@moq-demos/ui/vite-plugin-moq-assets`.
+Once `moq-dev/demos` reverts `#64`, bump the `demos` submodule onto
+`moq-dev/demos@main`, delete `src/lib/media.ts` in favor of
+`@moq-demos/ui/vite-plugin-moq-assets`, mount `<moq-voice>` and `<moq-cat>`
+directly as plain-DOM custom elements (dropping
+`@source "../../demos/voice/src"`), align Turnstile hostname config and
+`@theme static` tokens with `#49`/`#50`, and verify `/`, `/demo`, `/boy`,
+`/carla`, and `/voice`.
 
 Non-goals: publishing new `@moq/*` releases, modifying demo source code inside
-the submodule (fix upstream in `moq-dev/demos` first), or deploying `moq.pub` /
-`moq.watch` (tracked in
-[/quest/m0/verify-release-embeds-and-media.md](/quest/m0/verify-release-embeds-and-media.md)).
+the submodule (fix upstream in `moq-dev/demos` first), churning unrelated Solid
+islands (`/huh`, `/blog/rind`), or deploying `moq.pub` / `moq.watch`.
+The [release verification quest](/quest/m0/verify-release-embeds-and-media.md)
+covers the live embed and media checks before release.
 
 ## Plan
 
-Decided 2026-12-29 (maintainer): ✅ bump the `demos` submodule (currently 244+
-commits behind at `fadd272`) as a dedicated quest alongside the pre-release
-verification gate (rejected: deferring the submodule bump).
+The `demos` submodule is currently pinned at `fadd2724`. Once
+[moq-dev/demos#64](https://github.com/moq-dev/demos/pull/64) (`8115421a`) is
+reverted, bumping onto `moq-dev/demos@main` brings in:
 
-Upstream check (2026-12-29): `moq-dev/demos` `main` keeps the same `0.22.x`
-`@moq/*` ranges (`@moq/watch ^0.22.1`, `@moq/publish ^0.22.1`,
-`@moq/signals ^0.22.1`, `@moq/net ^0.22.3`), preserves drop-in `VoiceDemo` and
-`Cat` SSR/hydration exports (`@moq/demo-voice` and `@moq/demo-voice/cat`), and
-already exports `@moq-demos/ui/vite-plugin-moq-assets` (`media("@moq/watch",
-"@moq/publish")`) with empty-directory checks, conflict detection, and explicit
-MIME types.
+- [moq-dev/demos#41](https://github.com/moq-dev/demos/pull/41):
+  `@moq-demos/ui/vite-plugin-moq-assets` (`media(...)`).
+- [moq-dev/demos#47](https://github.com/moq-dev/demos/pull/47): Solid-free
+  plain-DOM `<moq-voice>`, `<moq-cat>`, and `VoiceSession`.
+- [moq-dev/demos#49](https://github.com/moq-dev/demos/pull/49): hardened
+  `/voice/token` Worker (`application/json`, `VOICE_KEY` scope validation,
+  Turnstile `hostname` verification, and `VOICE_TURNSTILE_HOSTNAMES`).
+- [moq-dev/demos#50](https://github.com/moq-dev/demos/pull/50): fail-closed
+  `EmbedElement`, `BorrowedConnection`, and host theme-token shadowing guard.
+- [moq-dev/demos#53](https://github.com/moq-dev/demos/pull/53): `Watch.Player`
+  in `@moq/demo-boy`.
+
+Decided 2026-12-29 ([#447](https://github.com/moq-dev/moq.dev/issues/447)): ✅
+migrate `<VoiceDemo>` and `<Cat>` to plain-DOM `<moq-voice>` / `<moq-cat>`
+custom elements instead of keeping Solid wrapper islands (unblocking removal of
+the temporary `{ t: "<moq-cat ...>" }` SSR shim in `moq-dev/demos`), and gate
+the bump on reverting `moq-dev/demos#64` (rejected: bumping while `#64` degrades
+live Voice AI playback; keeping Solid wrapper islands).
 
 Steps:
 
-- Update the `demos` git submodule to current `moq-dev/demos` `main` and add
-  `"@moq-demos/ui": "workspace:*"` to root `devDependencies` (if needed for
-  direct import resolution) while keeping root `@moq/*` ranges aligned with
-  `demos` so every `@moq/*` package resolves once in `bun.lock`.
-- Replace `import { media } from "./src/lib/media.ts"` in `astro.config.ts`
-  with `import { media } from "@moq-demos/ui/vite-plugin-moq-assets"` called as
-  `media("@moq/watch", "@moq/publish")`, and delete `src/lib/media.ts`.
-  Confirm `dist/assets/` still contains the worklets and `@moq/libav`
-  worker/wasm with matching byte content and Content-Types in `just dev`.
-- Verify all `moq.dev` demo mounts against the updated workspace exports:
-  - `src/components/voice-demo.astro` (`@moq/demo-voice` default export)
-  - `src/pages/demo.mdx` and `src/pages/index.astro` (`@moq/demo-voice/cat`
-    `client:visible` SSR + hydration)
-  - `src/components/boy.tsx` (`<moq-boy prefix-game="boy" prefix-viewer="viewer/boy">`)
-  - `src/components/carla.tsx` (`<moq-carla>`)
-  - `worker/index.ts` and `worker/index.test.ts` against the hardened
-    `@moq/demo-voice/worker` (`VoiceEnv` now adds optional
-    `VOICE_TURNSTILE_HOSTNAMES`, strict JSON `Content-Type`, and Turnstile
-    hostname verification; update local `/voice` `.dev.vars` instructions in
-    `README.md` if Cloudflare test keys require `VOICE_TURNSTILE_HOSTNAMES`).
-- Verify `src/pages/boy.mdx` and `src/pages/voice.mdx` copy still matches the
-  mounted demos (without inventing marketing taglines).
-- Regenerate `bun.lock`, run `just ci`, unconditionally run
-  `just install-worker && worker/node_modules/.bin/wrangler deploy --env live --dry-run --outdir .tmp/wrangler-check`
-  to prove the updated `@moq/demo-voice/worker` bundles cleanly for Cloudflare
-  Workers, confirm `package-versions.test.ts` passes, and smoke-test `/`,
-  `/demo`, `/boy`, `/carla`, and `/voice` in `just dev` and `just prod`.
+1. Bump the `demos` submodule to post-`#64`-revert `moq-dev/demos@main`
+   (confirm `demos/voice/src/freeze.ts` is absent; keep `fadd2724` as the
+   prior good rollback pointer). Add `"@moq-demos/ui": "workspace:*"` to root
+   `devDependencies` if needed for direct import resolution from
+   `astro.config.ts`, and keep `@moq/*` ranges aligned so
+   `src/lib/package-versions.test.ts` passes with a single resolution in
+   `bun.lock` (also verify `@moq/net` resolves once across the site and demos).
+2. Delete `src/lib/media.ts` and update `astro.config.ts` to
+   `import { media } from "@moq-demos/ui/vite-plugin-moq-assets"` called as
+   `media("@moq/watch", "@moq/publish")`. Verify `dist/assets/` emits the audio
+   worklets and `@moq/libav` worker/wasm files with matching `text/javascript`
+   and `application/wasm` Content-Types.
+3. Replace `<VoiceDemo client:only="solid-js" />` in
+   `src/components/voice-demo.astro` with plain-DOM
+   `<moq-voice full ...></moq-voice>` (passing `url` built from
+   `PUBLIC_VOICE_RELAY_URL` and `PUBLIC_VOICE_PROJECT` when both are set, and
+   `site-key` when `PUBLIC_TURNSTILE_SITE_KEY` is set) plus a client `<script>`
+   that calls `assets("/assets/")` on both `@moq/publish` and `@moq/watch`
+   before registering `@moq/demo-voice/element` (for example via
+   `await import("@moq/demo-voice/element")`, since `voice/src/element.ts` does
+   not call `assets("/assets/")` at module load).
+4. Replace `<Cat client:visible babble ... />` Solid islands in
+   `src/pages/index.astro` and `src/pages/demo.mdx` with plain-DOM
+   `<moq-cat babble ...></moq-cat>` (via a thin `src/components/cat.astro` with
+   `<script>import "@moq/demo-voice/cat";</script>`). After landing, file a
+   follow-up issue in `moq-dev/demos` to drop the temporary
+   `{ t: "<moq-cat ...>" }` SSR shim in `voice/src/cat.ts`.
+5. Update `src/layouts/global.css`: remove unused
+   `@source "../../demos/voice/src";`, switch `@theme` to `@theme static` (or
+   verify every `--color-*` and `--font-*` token read by
+   `demos/shared/ui/src/theme.css` stays emitted on `:root` per
+   `demos/shared/ui/EMBED.md`), and trim the `moq-carla` override block against
+   `demos/carla/web/src/style.css`'s `--_*` aliases (keeping only non-inherited
+   overrides such as `--map-bg` and `--accent-hover`).
+6. Align Worker and Turnstile configuration with `moq-dev/demos#49`:
+   configure/document `VOICE_TURNSTILE_HOSTNAMES=example.com` for local dev
+   Turnstile test keys (`README.md` `.dev.vars` / `wrangler.jsonc` local `vars`,
+   which named environments do not inherit) so local `wrangler dev` on
+   `localhost` does not reject with `403 challenge`; confirm live `moq.dev`
+   leaves `VOICE_TURNSTILE_HOSTNAMES` unset so Turnstile's hostname matches the
+   request hostname (staging keeps `/voice` unconfigured); and add
+   `/voice/token` tests (`415` non-JSON, `503` unconfigured) to
+   `worker/index.test.ts`.
+7. Verify `src/components/boy.tsx`, `src/components/carla.tsx`, and
+   `src/pages/{boy,carla,voice}.mdx` copy against fail-closed `EmbedElement`
+   (`#50`) and `Watch.Player` (`#53`) without inventing taglines.
+8. Regenerate `bun.lock` and run `just ci`. For every submodule bump, run
+   `just install-worker && worker/node_modules/.bin/wrangler deploy --env live --dry-run --outdir .tmp/wrangler-check`
+   to verify that the updated `@moq/demo-voice/worker` bundles cleanly for
+   Cloudflare Workers, even when the Worker manifests are unchanged. Verify
+   `/`, `/demo`, `/boy`, `/carla`, `/voice`, and
+   `/blog/webrtc-is-still-the-problem` in `just dev` and `just prod` (checking
+   plain-DOM custom-element loading and hosted `/assets/` URLs). Use the local
+   Wrangler flow documented in `README.md` to exercise `/voice/token` mint and
+   error paths.
+
+## Waiting
+
+- moq-dev/demos: revert of [moq-dev/demos#64](https://github.com/moq-dev/demos/pull/64) (`8115421a`, planned in [moq-dev/demos#70](https://github.com/moq-dev/demos/pull/70)'s `quest/m2/revert-voice-network-freeze.md`) is merged on `main` so `voice/src/freeze.ts` is removed and `VoiceSession` plays directly without `ReplyForwarder`. Check: `moq-dev/demos#70` and the revert PR are merged and `voice/src/freeze.ts` does not exist on `moq-dev/demos@main`.
+
+## Closes
+
+- [#447](https://github.com/moq-dev/moq.dev/issues/447)
 
 ## Related
 
