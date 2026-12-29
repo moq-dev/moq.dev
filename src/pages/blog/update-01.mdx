@@ -62,7 +62,7 @@ We use JSON Merge Patch and DEFLATE to minimize the size of each update, served 
 You don't need to care; there's a **moq-stats** crate to do all of the heavy lifting.
 
 You might need some aggregation service, since each node publishes their own metrics independently.
-That's how [moq.pro](https://moq.pro) works.
+That's how [moq.pro](https://kixel.ai) works.
 
 There's also `/metrics` for Prometheus if you want to integrate with other stuff.
 Boring.
@@ -88,7 +88,7 @@ ur welcome.
 The last one is cool, although kind of niche.
 If you establish multiple connections that can both serve broadcast A, any subscriptions will prefer the shortest path but seamlessly switch to the other path if the first one fails (or becomes higher cost).
 
-So like... you could connect to both [moq.pro](https://moq.pro) and any nearby P2P peers.
+So like... you could connect to both [moq.pro](https://kixel.ai) and any nearby P2P peers.
 The P2P route is shorter so that will be preferred.
 If you get disconnected, the other route (moq.pro) will take over SEAMLESSLY; no need to resubscribe.
 

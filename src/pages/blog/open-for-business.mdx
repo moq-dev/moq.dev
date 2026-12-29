@@ -13,7 +13,7 @@ import Author from "@/components/author.astro";
 I'm starting a company: [Kixel, Corp.](https://kixel.us/)
 We can now exchange goods and services.
 
-The first good is [moq.pro](https://moq.pro), a managed MoQ CDN.
+The first good is [moq.pro](https://kixel.ai), a managed MoQ CDN.
 
 <figure>
 	![moq.pro](/blog/open-for-business/logo-full-dark.png)
@@ -80,7 +80,7 @@ Backwards compatibility, authorization, metrics, etc.
 The type of stuff that makes you want to stay in bed.
 The unfortunate reality is that scale is not the problem until everything else just works™.
 
-My goal with [moq.pro](https://moq.pro) is to make it easy to start using MoQ **now**.
+My goal with [moq.pro](https://kixel.ai) is to make it easy to start using MoQ **now**.
 I'll do the boring stuff so you can focus on the cool stuff.
 
 With this first release we have:
@@ -90,7 +90,7 @@ With this first release we have:
 - **Scoped Authorization**: Use keys/tokens to control access to your broadcasts.
 
 All of this functionality is open source via [moq.dev](https://github.com/moq-dev/moq).
-[moq.pro](https://moq.pro) is the hosted glue that makes stuff easier to use.
+[moq.pro](https://kixel.ai) is the hosted glue that makes stuff easier to use.
 
 
 ## Cost
@@ -99,7 +99,7 @@ I am a bad business person.
 There's a reason why I quit my job to work on open source.
 A normal human bean has a job and a salary.
 
-[moq.pro](https://moq.pro) is **$0.04/GB** for all outbound network traffic.
+[moq.pro](https://kixel.ai) is **$0.04/GB** for all outbound network traffic.
 Inbound is free so if nobody is watching your broadcast, you pay nothing.
 We charge based on usage and not vibes.
 
@@ -145,12 +145,12 @@ We don't need more tech demos.
 Start charging customers for your services.
 
 All of the [moq.dev](https://moq.dev) clients are fully compatible with the standard, supporting drafts 14-19+.
-You can switch out the `https://cdn.moq.pro` URL with a different CDN provider and *should* just work™.
+You can switch out the `https://cdn.kixel.ai` URL with a different CDN provider and *should* just work™.
 
 The *should* is there because the `moq-transport` standard is bloated and even worse: **optional**.
 There's a lot of cruft that I don't implement in the [moq.dev](https://moq.dev) libraries, and to be fair, zero implementations fully implement the standard.
 
-Anyway, even if you only use [moq.pro](https://moq.pro) to prototype before switching to a big boye CDN, it's still a win for MoQ.
+Anyway, even if you only use [moq.pro](https://kixel.ai) to prototype before switching to a big boye CDN, it's still a win for MoQ.
 The entire point of a **standard** is so you can switch out cloud providers without eating dirt.
 And the entire point of **open-source** is so cloud providers can sell something they didn't make.
 
@@ -162,15 +162,15 @@ And the entire point of **open-source** is so cloud providers can sell something
 </figure>
 
 ## Try it!
-**Fun fact:** here's a *few* of the ways to watch MoQ broadcasts via [moq.pro](https://moq.pro):
+**Fun fact:** here's a *few* of the ways to watch MoQ broadcasts via [moq.pro](https://kixel.ai):
 
 - [Web](https://doc.moq.dev/lib/js/@moq/watch.html): https://moq.watch/demo/bbb.hang
-- [ffmpeg](https://doc.moq.dev/bin/cli.html): `moq --client-connect "https://cdn.moq.pro/demo/bbb.hang" export ts | ffplay -`
-- [Gstreamer](https://doc.moq.dev/bin/gstreamer.html#gstreamer-plugin): `gst-launch-1.0 -v -e moqsrc name=s url=https://cdn.moq.pro/demo broadcast=bbb.hang`
-- [OBS](https://doc.moq.dev/bin/obs.html#obs-plugin): Create a MoQ source for `https://cdn.moq.pro/demo/bbb.hang`
-- [RTMP](https://github.com/moq-dev/moq/tree/main/rs/moq-rtmp): `rtmps://cdn.moq.pro:1935/demo/bbb.hang`
-- [SRT](https://github.com/moq-dev/moq/tree/main/rs/moq-srt): `srt://cdn.moq.pro:877?latency=500&streamid=#!::r=demo/bbb.hang,m=request`
-- [WebRTC](https://github.com/moq-dev/moq/tree/main/rs/moq-rtc): `https://cdn.moq.pro/whep/demo/bbb.hang`
+- [ffmpeg](https://doc.moq.dev/bin/cli.html): `moq --client-connect "https://cdn.kixel.ai/demo/bbb.hang" export ts | ffplay -`
+- [Gstreamer](https://doc.moq.dev/bin/gstreamer.html#gstreamer-plugin): `gst-launch-1.0 -v -e moqsrc name=s url=https://cdn.kixel.ai/demo broadcast=bbb.hang`
+- [OBS](https://doc.moq.dev/bin/obs.html#obs-plugin): Create a MoQ source for `https://cdn.kixel.ai/demo/bbb.hang`
+- [RTMP](https://github.com/moq-dev/moq/tree/main/rs/moq-rtmp): `rtmps://cdn.kixel.ai:1935/demo/bbb.hang`
+- [SRT](https://github.com/moq-dev/moq/tree/main/rs/moq-srt): `srt://cdn.kixel.ai:877?latency=500&streamid=#!::r=demo/bbb.hang,m=request`
+- [WebRTC](https://github.com/moq-dev/moq/tree/main/rs/moq-rtc): `https://cdn.kixel.ai/whep/demo/bbb.hang`
 
 Of course there are libraries for [Rust](https://doc.moq.dev/lib/rs/) (native) and [Typescript](https://doc.moq.dev/lib/js/) (web).
 There are Rust-based bindings for [C](https://doc.moq.dev/lib/c/), [Python](https://doc.moq.dev/lib/py/), [Go](https://doc.moq.dev/lib/go/), [Swift](https://doc.moq.dev/lib/swift/), and [Kotlin](https://doc.moq.dev/lib/kt/).
@@ -188,7 +188,7 @@ donate some tokens.
 </figure>
 
 ## The Roadmap
-If you need something, [let me know](mailto:hello@moq.pro).
+If you need something, [let me know](mailto:hello@kixel.us).
 Or post on the Discord.
 
 Next I'm working on:
@@ -216,7 +216,7 @@ Hit me up if you want to throw money at this endeavor.
 Or you (or someone you know) wants to leave your cushy job.
 Especially if you speak the language of business.
 
-- Email me: `hello@moq.pro`
+- Email me: `hello@kixel.us`
 - Meet me: [https://meet.kixel.me](https://meet.kixel.me)
 
 <Author />
