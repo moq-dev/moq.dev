@@ -1,6 +1,5 @@
-# m2: later
+# m2: later mounts, promotions, and upstream-gated cutovers
 
 ## Goal
 
-Site work after the demos: blog polish that improves every post.
-
+Upstream-gated demo/toolchain cutovers and maintainer launch promotions once m0 and m1 are clear.

@@ -2,4 +2,4 @@
 
 ## Goal
 
-The checks cover what they claim, passing on a developer's machine.
+The checks cover what they claim across live, staging, Worker, and browser surfaces, and deploys are smoke-verified and reversible.
