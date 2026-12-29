@@ -1,0 +1,168 @@
+---
+layout: "@/layouts/global.astro"
+title: "The Kernel is QUIC"
+author: kixelated
+description: "TODO: Linux is getting an in-kernel QUIC stack. Is it any good for real-time media?"
+cover: "/blog/quic-powers/vegeta.svg"
+date: 2026-12-02
+---
+
+import Latency from "@/components/kernel-quic/latency";
+import Author from "@/components/author.astro";
+
+# The Kernel is QUIC
+
+**News Flash**: The first part of QUIC implementation in the Linux kernel was just [merged](https://lwn.net/Articles/1034269/).
+
+People keep asking me what I think, like my opinion even matters.
+I just write cringe blog posts.
+
+**Does MoQ benefit from QUIC in the kernel?**
+
+## tl;dr
+**no**
+
+## Why is QUIC?
+QUIC is built on top of UDP for a few reasons:
+1. Operating systems only\* support TCP/UDP.
+
+Okay, well it turns out there wasn't much choice.
+
+QUIC uses UDP because it's the only way to avoid TCP without your packets getting dropped.
+But this means that every QUIC library **is in user-space**.
+Your application **must bundle or link a QUIC library**.
+
+With QUIC in the kernel, you *could* rely on the Linux QUIC implementation instead.
+But I'm here to be negative and say **you should not.**
+
+\* Technically, Linux has supported SCTP (over IP) for 20+ years.
+**Fun Fact**: Xin Long, who wrote the kernel QUIC, is one of the SCTP maintainers.
+
+
+## Congestion Control
+The most important thing about a network protocol is **how it responds to congestion**.
+
+The benefit of shipping your own QUIC library is that you have **full control**.
+You choose when to transmit every packet, instead of being stuck with whatever defaults Microsoft/Linus decided to use.
+
+For example, the default congestion controller for TCP (and QUIC) is usually Reno/CUBIC.
+And these algorithms **are terrible for latency sensitive applications** because they suffer from [bufferbloat](https://www.bufferbloat.net/).
+
+**It is a mistake** to rely on the congestion control algorithm shipped with the user's smart TV from 2018.
+But that's what **we've been forced to do** for TCP.
+
+Don't let them take back our freedom!
+
+
+## Performance
+One of the strongest justifications for QUIC in the kernel is **perf**.
+
+See there were these spooky thing called [Meltdown](https://meltdownattack.com/) and [Spectre](https://spectreattack.com/).
+To mitigate it and other potential exploits, syscalls are **slow on purpose**.
+Any leak during a mode switch from user-space to kernel-space can be exploited
+
+And QUIC involves **a lot of syscalls**. 
+6Mb/s of 1080p video is ~500 packets per second, each one a syscall with a **naive implementation**.
+Throw in 1k viewers and it's ~500k syscalls a second.
+
+The reason why TCP is faster than QUIC is because the application can send a chunk of that video in **one syscall**.
+The kernel and NIC are responsible for breaking it into IP/TCP packets under the hood.
+It's why big cloud providers **use a stock Linux kernel** (+BBR).
+
+However, **stronk** QUIC implementations can already avoid a lot of this overhead.
+sendmmsg ([+GSO](https://blog.cloudflare.com/accelerating-udp-packet-transmission-for-quic/)) and recvmmsg lets you batch `N` packets.
+There are more efficient options too, like io_uring, [AF_XDP](https://docs.kernel.org/networking/af_xdp.html), or [DPDK](https://www.dpdk.org/) to bypass the kernel entirely.
+
+So it's not an automatic performance win just because QUIC be in the kernel.
+
+## Benchmarks
+I told Claude to [run some benchmarks](https://github.com/moq-dev/moq/pull/10356).
+An incomplete QUIC stack versus `kuic`, **who will win**???
+
+(coughing baby vs hydrogen bomb)
+
+| test | kernel | kuic |
+|-|-|-|
+| Bulk throughput, 1500 MTU | 4.1–6.4 Gb/s | 11.7–16.9 Gb/s |
+| CPU per GB sent, 1500 MTU | 1.9–2.2 CPU-s | 1.0–1.3 CPU-s |
+| Bulk throughput, 9000 MTU | 20.4–20.8 Gb/s | 12.1–16.8 Gb/s |
+| Video latency after congestion, p50 | 757 ms | 63 ms (Cubic), 28 ms (BBR3) |
+| Video frames within 150 ms, after congestion | 20% | 64% (Cubic), 88% (BBR3) |
+
+That's an oof.
+
+<Latency client:visible />
+
+{/* NOTE: suggested chart, delete if you don't want it: every frame's latency in the median run of each stack, with the 2 Mbit/s
+    dip shaded and lost frames as ticks under each row. Hover shows all three at one capture time. Data:
+    src/components/kernel-quic/data/latency.json, exported from the 5-run matrix. */}
+
+{/* NOTE: the old numbers were wrong; this table is the rerun. The VM's clocksource had fallen back to acpi_pm, where every clock
+    read traps to the host: ~25% of both stacks' CPU, and kernel QUIC stamps and paces every packet in-kernel, so it took the
+    bigger hit. Pinned to kvm-clock now (the harness fails if it isn't). Each cell is the median of 5 runs; a range is across
+    congestion controllers (kernel Reno/Cubic, kuic Cubic/BBR3). Full results and per-run ranges: moq-dev/moq#10356.
+
+    What changed for the post:
+    - Bulk is no longer coughing baby vs hydrogen bomb: kuic is ~2.6× ahead at 1500 MTU, and the kernel *wins* at 9000 MTU.
+      Why: kuic hands the kernel ~13 KB GSO batches, and a veth never splits them, so on this path kuic skips segmentation
+      entirely; kernel QUIC has no GSO and pays per packet, until 9000-MTU packets (8 KB each) make that cost disappear.
+      So the bulk rows mostly measure "GSO vs no GSO", which supports your Performance section; a real NIC sits in between.
+    - The video rows are where the hydrogen bomb is, and they didn't move with the fix (757 ms vs 63/28 ms before and after).
+      With the same Cubic and equal priorities, kuic is as bad as the kernel (2.3 s vs 2.2 s), so it's prioritization and BBR
+      winning, not kuic being faster. "After congestion" = the 10 s after a 6 → 2 → 6 Mbit/s bottleneck, every sender
+      dropping groups older than 1.5 s.
+    - Kernel QUIC also delivered fewer frames overall (68% vs 78%): a reset stream's queued data is only purged once the
+      peer acks the RESET_STREAM, so bandwidth goes to stale frames.
+    - One of five kernel runs at 1500 MTU collapsed to 0.27 Gb/s with no extra loss. Unexplained so far.
+    Maybe drop the CPU row; it's the least interesting and the kernel's number swings 1.8–16 across runs. */}
+
+
+## Real-Time Checklist
+I'll try to be constructive, here's stuff missing in the kernel that we need/want for MoQ.
+
+**Required for MoQ**:
+
+- Stream prioritization.
+- Delay-based congestion control ([BBR](https://datatracker.ietf.org/doc/draft-ietf-ccwg-bbr/)).
+- [RESET_STREAM_AT](https://datatracker.ietf.org/doc/draft-ietf-quic-reliable-stream-reset/) (technically for WebTransport)
+
+**Wanted for MoQ**:
+
+- Real-time congestion control ([GCC](https://datatracker.ietf.org/doc/html/draft-ietf-rmcat-gcc-02), [SCReAMv2](https://datatracker.ietf.org/doc/draft-ietf-ccwg-rfc8298bis-screamv2/))
+- [Multipath](https://datatracker.ietf.org/doc/draft-ietf-quic-multipath/) extension.
+- [ACK frequency](https://datatracker.ietf.org/doc/draft-ietf-quic-ack-frequency/), so the sender controls how often the receiver acks.
+- [Receive timestamps](https://datatracker.ietf.org/doc/draft-smith-quic-receive-ts/), which delay-based controllers like GCC need.
+- Choosing which stream to read next, instead of one receive queue per socket.
+- GSO/GRO.
+
+    
+## Actual Use-Cases
+Claude is *um actuallling* me so here's a disclaimer.
+
+The main benefit of an in-kernel QUIC library is for SMB and NFS.
+**Windows already did exactly this**: msquic ships in the Windows kernel as `msquic.sys`, while user-mode apps still ship their own `msquic.dll`.
+
+And I guess you could reduce the size of your app by a few KB.
+
+Either way don't get excited.
+**Media over QUIC will not be using Linux QUIC any time soon.**
+
+unless Linus embraces vibe coding.
+
+
+## The Future
+Hopefully, I'm not too negative.
+
+It's amazing to see QUIC in the kernel, but it's hard to get excited by the initial offering.
+I really wish they yoinked one of the many QUIC implementations optimized by huge cloud providers:
+
+- Microsoft's [msquic](https://github.com/microsoft/msquic)
+- Google's [quiche](https://github.com/google/quiche)
+- Cloudflare's [quiche](https://github.com/cloudflare/quiche)
+- AWS's [s2n-quic](https://github.com/aws/s2n-quic)
+- Meta's [mvfst](https://github.com/facebook/mvfst)
+
+But choosers can't be beggars.
+
+
+<Author />
