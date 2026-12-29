@@ -26,27 +26,51 @@ jobs:
       MODE: ${{ github.ref_name == 'release' && 'live' || 'staging' }}
 
     steps:
-      - uses: actions/checkout@v7
+      # A freshly pushed branch can still show the previous tip. Skip only
+      # when the reported tip is a strict descendant of this push.
+      - id: early-tip
+        run: |
+          if tip=$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq .commit.sha) &&
+             [ "$tip" != "$GITHUB_SHA" ] &&
+             status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$tip" --jq .status) &&
+             [ "$status" = ahead ]; then
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping superseded push: $GITHUB_REF_NAME moved to $tip."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - if: steps.early-tip.outputs.superseded != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
-      # bun install builds @moq/libav from the moq submodule's flake. Accepting
-      # its nixConfig pulls the build from the nix.moq.dev cache.
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+          persist-credentials: false
+      - if: steps.early-tip.outputs.superseded != 'true'
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
         with:
-          extra_nix_config: accept-flake-config = true
-      - uses: oven-sh/setup-bun@v2
+          just-version: "1.59.0"
+      - if: steps.early-tip.outputs.superseded != 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
           no-cache: true
-      # just from the flake's locked nixpkgs, the same one the dev shell uses.
-      - run: echo "$(nix build --no-link --print-out-paths --inputs-from . 'nixpkgs#just^out')/bin" >> "$GITHUB_PATH"
-
-      - run: bun install --frozen-lockfile
-      - run: just build "$MODE"
+      - if: steps.early-tip.outputs.superseded != 'true'
+        # Only protected main and release pushes can populate these cache scopes.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0  # zizmor: ignore[cache-poisoning]
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock', 'worker/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+      - if: steps.early-tip.outputs.superseded != 'true'
+        run: bun install --frozen-lockfile
+      - if: steps.early-tip.outputs.superseded != 'true'
+        run: just build "$MODE"
 
       # A newer push's run deploys after this one, so uploading now would only
       # roll the site back until it does.
-      - id: tip
+      - if: steps.early-tip.outputs.superseded != 'true'
+        id: tip
         run: |
           tip=$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq .commit.sha)
           if [ "$tip" = "$GITHUB_SHA" ]; then
@@ -57,7 +81,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - if: steps.tip.outputs.current == 'true'
+      - if: steps.early-tip.outputs.superseded != 'true' && steps.tip.outputs.current == 'true'
         run: just deploy-upload "$MODE"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

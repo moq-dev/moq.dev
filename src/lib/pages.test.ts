@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import { Glob } from "bun";
 import { createServer } from "vite";
 import { jsonLd, type Post } from "./schema";
 
-test("sitemap.xml and llms.txt list every page file once, and no 404", async () => {
+test("sitemap.xml lists every page file once, llms.txt its Markdown, and no 404", async () => {
 	const vite = await createServer({
 		server: { middlewareMode: true, watch: null },
 		appType: "custom",
@@ -13,10 +14,11 @@ test("sitemap.xml and llms.txt list every page file once, and no 404", async () 
 		const sitemap: string = await (await (await vite.ssrLoadModule("/src/pages/sitemap.xml.ts")).GET()).text();
 		const llms: string = await (await (await vite.ssrLoadModule("/src/pages/llms.txt.ts")).GET()).text();
 
-		const root = new URL("../pages/", import.meta.url).pathname;
+		const root = join(import.meta.dirname, "..", "pages");
 		const expected = [...new Glob("**/*.{astro,mdx}").scanSync(root)]
 			.map((file) =>
 				file
+					.replaceAll("\\", "/")
 					.replace(/\.(astro|mdx)$/, "")
 					.replace(/(^|\/)index$/, "")
 					.replace(/\/$/, ""),
@@ -36,9 +38,37 @@ test("sitemap.xml and llms.txt list every page file once, and no 404", async () 
 			else expect(lastmod).toBeUndefined();
 		}
 
-		const links = [...llms.matchAll(/^- \[.+\]\((https:\/\/moq\.dev\/\S*)\)/gm)].map((match) => match[1]).sort();
-		expect(links).toEqual(expected);
-		expect(llms).toContain("- [doc.moq.dev](https://doc.moq.dev/llms.txt)");
+		const links = [...llms.matchAll(/^- \[.+?\]\((https:\/\/moq\.dev\/[^)]+)\)/gm)].map((match) => match[1]);
+		const markdown = expected.map((url) =>
+			url === "https://moq.dev/" ? "https://moq.dev/index.md" : url.replace(/\/$/, ".md"),
+		);
+		expect(links.sort()).toEqual([...markdown, "https://moq.dev/llms-full.txt"].sort());
+
+		const [, docs, overview, cases, demos, optional] = llms.split(/^## /m);
+		expect(docs).toStartWith("Docs\n");
+		expect(docs).toContain("- [doc.moq.dev](https://doc.moq.dev/llms.txt)");
+		expect(docs).toContain("](https://moq.dev/llms-full.txt)");
+		for (const path of [
+			"llms-full.txt",
+			"setup/agent.md",
+			"lib/js.md",
+			"concept/transport.md",
+			"concept/standard.md",
+			"concept/use-case/compare.md",
+			"lib.md",
+			"bin/cli.md",
+		])
+			expect(docs).toContain(`](https://doc.moq.dev/${path}): `);
+		expect(overview).toStartWith("Overview & Explainer\n");
+		expect(overview).toContain("](https://moq.dev/index.md)");
+		expect(overview).toContain("](https://moq.dev/huh.md)");
+		expect(cases).toStartWith("Use Cases\n");
+		expect(cases).toContain("](https://moq.dev/robotics.md)");
+		expect(demos).toStartWith("Live Demos\n");
+		expect(demos).toContain("](https://moq.dev/demo.md)");
+		expect(optional).toMatch(/^Optional\n\n.*current APIs.*https:\/\/doc\.moq\.dev/);
+		const dated = [...optional.matchAll(/\]\((https:\/\/moq\.dev\/blog\/[^)]+)\) \(\d{4}-\d{2}-\d{2}\)/g)];
+		expect(dated.map((m) => m[1]).sort()).toEqual(markdown.filter((link) => link.includes("/blog/")).sort());
 	} finally {
 		await vite.close();
 	}

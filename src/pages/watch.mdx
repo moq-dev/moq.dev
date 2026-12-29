@@ -12,17 +12,39 @@ import WatchEmbed from "@/components/watch-embed.astro";
 
 ## Features
 
-- 🔓 **Open Source**: powered by the [@moq/watch](https://doc.moq.dev/lib/js/@moq/watch) library.
+- 🔓 **Open Source**: powered by the [@moq/watch](https://doc.moq.dev/lib/js/watch) library.
 - 🌐 **100% Web**: WebTransport, WebCodecs, WebAudio, WebWorkers, WebEtc.
 - 🎬 **Modern Codecs**: Supports AV1, H.265, H.264, VP9, Opus, AAC, etc.
-- 💬 **Automatic Captions**: Generated [in-browser](https://huggingface.co/docs/transformers.js/en/index) using WebGPU and [Whisper](https://github.com/openai/whisper).
+- 💬 **Captions**: `@moq/watch` can display text tracks supplied by the publisher (`vtt`, `utf8`, `transcript`, and `cea608`).
 - ⚡ **Real-Time**: Minimal latency by skipping unimportant media during congestion.
 - 🚀 **Massive Scale**: Downloaded from the nearest CDN edge.
 - 💪 **Efficient**: No video is downloaded when minimized, or audio when muted.
-- 🔧 **Compatible**: TCP fallback via [WebSocket](https://doc.moq.dev/concept/layer/web-socket), Safari fallback via [libav.js](https://github.com/Yahweasel/libav.js/).
+- 🔧 **Compatible**: [WebSocket](https://doc.moq.dev/concept/transport) provides a TCP fallback. [@moq/libav](https://doc.moq.dev/lib/js/api/libav) decodes audio when WebCodecs `AudioDecoder` is unavailable. Safari 16.4+ uses WebCodecs `VideoDecoder` for video.
 
 ## Embed it
 
-Drop this in any HTML page.
+### Hosted player
+
+Use `https://moq.watch/<project>/<broadcast>` to watch a stream, for example
+[Big Buck Bunny](https://moq.watch/demo/bbb.hang).
+Add `?relay=<url>` to change the relay base URL or `?jwt=<token>` to pass a viewer token.
+The player appends the project to the relay URL.
+
+To embed the hosted player, [open a broadcast](/watch?project=demo&name=bbb.hang#embed-it) and copy its iframe.
 
 <WatchEmbed />
+
+### Web component
+
+To render the video directly on your page, put the relay URL **including the project**
+in `url` and the broadcast name in `name`. Serve the page over HTTPS or on localhost.
+
+```html
+<script type="module">
+  import "https://esm.sh/@moq/watch/element";
+</script>
+
+<moq-watch url="https://cdn.kixel.ai/demo" name="bbb.hang">
+  <canvas></canvas>
+</moq-watch>
+```

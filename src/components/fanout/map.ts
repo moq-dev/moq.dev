@@ -8,9 +8,10 @@
 // - Click an endpoint to publish a live burst in the selected media kind.
 // - Click empty space to spawn a new viewer that auto-connects to its nearest edge.
 // - Click a relay to toggle it offline/online and watch endpoints fail over.
-// - Drag any relay or endpoint to rewire the mesh in real time.
+// - Drag any relay or endpoint to rewire the mesh in real time (not by touch, which scrolls the page).
+import { createCanvasLoop } from "@/components/home/canvas";
 import { drawIcon, loadIcon } from "@/components/home/icons";
-import { whileLive } from "@/lib/motion";
+import { bridgeRelays } from "@/components/home/relays";
 
 export type Kind = "video" | "audio" | "data";
 
@@ -173,22 +174,18 @@ function curveLength(a: { x: number; y: number }, b: { x: number; y: number }, v
 export function mount(root: HTMLElement) {
 	const foundCanvas = root.querySelector<HTMLCanvasElement>("[data-mesh-canvas]");
 	if (!foundCanvas) throw new Error("fan-out mesh has no canvas");
-	const foundCtx = foundCanvas.getContext("2d");
-	if (!foundCtx) throw new Error("fan-out mesh could not acquire 2d context");
 	const canvas: HTMLCanvasElement = foundCanvas;
-	const ctx: CanvasRenderingContext2D = foundCtx;
 
 	// Interactive surface is the enclosing hero section so clicks in whitespace work while links/text remain usable.
 	const surface = root.closest("section") ?? root;
+	const canvasLoop = createCanvasLoop(surface, canvas, { step, render, resized });
+	const { ctx, toCanvas, isControl, repaint } = canvasLoop;
 	const kindButtons = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-kind]"));
 	const failoverBtn = root.querySelector<HTMLButtonElement>("[data-failover-btn]");
 
 	let w = 0;
 	let h = 0;
-	let dpr = 1;
-	let isLive = false;
-	let frame = 0;
-	let last = 0;
+	let warmingUp = false;
 	let nextEndpointId = 1;
 	let activeKind: Kind = "video";
 
@@ -205,7 +202,7 @@ export function mount(root: HTMLElement) {
 	// Pointer, hover, and drag state
 	const pan = { x: 0, y: 0, tx: 0, ty: 0 };
 	const finePointer = typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches;
-	let pointer: { x: number; y: number; inside: boolean } = { x: 0, y: 0, inside: false };
+	let pointer = { x: 0, y: 0, inside: false, touch: false };
 	let hovered: HitTarget | null = null;
 	let dragging: {
 		target: HitTarget;
@@ -214,13 +211,17 @@ export function mount(root: HTMLElement) {
 		startClientY: number;
 		moved: boolean;
 	} | null = null;
-	let pendingTap: { pointerId: number; clientX: number; clientY: number; moved: boolean } | null = null;
+	let pendingTap: {
+		target: HitTarget | null;
+		pointerId: number;
+		clientX: number;
+		clientY: number;
+		moved: boolean;
+	} | null = null;
 
 	const relayById = (id: number) => relays.find((r) => r.id === id);
 	const endpointById = (id: number) => endpoints.find((e) => e.id === id);
-	const repaint = () => {
-		if (!isLive) render();
-	};
+	const simulating = () => canvasLoop.live || warmingUp;
 
 	function updateFailover() {
 		if (!failoverBtn) return;
@@ -242,7 +243,7 @@ export function mount(root: HTMLElement) {
 			const right = endpoints.filter((e) => e.x > w * 0.42 && e.x < w - 50 && e.y > 40 && e.y < h - 60);
 			const source = right.length ? pick(right) : pick(endpoints);
 			publishFromEndpoint(source, kind, true);
-			if (!isLive) render();
+			repaint();
 		}
 	}
 
@@ -266,7 +267,7 @@ export function mount(root: HTMLElement) {
 			const candidate = relays.find((r) => r.online && r.x > w * 0.48 && r.x < w - 60) ?? relays.find((r) => r.online);
 			if (candidate) toggleRelay(candidate);
 		}
-		if (!isLive) render();
+		repaint();
 	});
 	setActiveKind("video", false);
 
@@ -332,46 +333,7 @@ export function mount(root: HTMLElement) {
 			}
 		}
 
-		// Ensure the online relay backbone is one connected graph by bridging components.
-		if (online.length > 1) {
-			const visited = new Set<number>();
-			const dfs = (start: number) => {
-				const stack = [start];
-				visited.add(start);
-				while (stack.length) {
-					const cur = stack.pop() as number;
-					const node = relayById(cur);
-					if (!node) continue;
-					for (const nxt of node.links) {
-						if (!visited.has(nxt)) {
-							visited.add(nxt);
-							stack.push(nxt);
-						}
-					}
-				}
-			};
-			dfs(online[0].id);
-			while (visited.size < online.length) {
-				let bestA: RelayNode | null = null;
-				let bestB: RelayNode | null = null;
-				let bestD = Number.POSITIVE_INFINITY;
-				for (const a of online) {
-					if (!visited.has(a.id)) continue;
-					for (const b of online) {
-						if (visited.has(b.id)) continue;
-						const d = dist(a, b);
-						if (d < bestD) {
-							bestD = d;
-							bestA = a;
-							bestB = b;
-						}
-					}
-				}
-				if (!bestA || !bestB) break;
-				addEdge(bestA, bestB);
-				dfs(bestB.id);
-			}
-		}
+		bridgeRelays(relays, (a, b) => addEdge(relays[a], relays[b]));
 
 		// Attach every endpoint to its nearest online relay; trigger handoff flash if changed.
 		for (const e of endpoints) {
@@ -475,13 +437,13 @@ export function mount(root: HTMLElement) {
 	}
 
 	function spawnRing(x: number, y: number, rgb: string, maxR = 38, width = 1.8) {
-		if (!isLive) rings = [];
+		if (!simulating()) rings = [];
 		else if (rings.length >= 48) rings.shift();
 		rings.push({ x, y, r: 5, maxR, a: 0.9, rgb, width });
 	}
 
 	function sendPacket(spec: Omit<Packet, "t" | "speed" | "phase"> & { pace: number }) {
-		if (!isLive || packets.length >= MAX_PACKETS) return;
+		if (!simulating() || packets.length >= MAX_PACKETS) return;
 		const len = curveLength(spec.from, spec.to, spec.via);
 		packets.push({
 			kind: spec.kind,
@@ -1232,7 +1194,8 @@ export function mount(root: HTMLElement) {
 			if (isHov) {
 				ctx.font = '500 10px "DM Mono", ui-monospace, monospace';
 				ctx.fillStyle = r.online ? "rgba(251, 113, 133, 0.9)" : "rgba(74, 222, 128, 0.92)";
-				ctx.fillText(r.online ? "click to fail over · drag" : "click to restore", lx, r.y + 15.5);
+				const hint = pointer.touch ? "click to fail over" : "click to fail over · drag";
+				ctx.fillText(r.online ? hint : "click to restore", lx, r.y + 15.5);
 			}
 		}
 
@@ -1246,17 +1209,11 @@ export function mount(root: HTMLElement) {
 		}
 	}
 
-	function resize() {
-		const rect = canvas.getBoundingClientRect();
-		if (rect.width < 1 || rect.height < 1) return;
+	function resized(width: number, height: number) {
 		const prevW = w;
 		const prevH = h;
-		dpr = Math.min(window.devicePixelRatio || 1, 2);
-		w = rect.width;
-		h = rect.height;
-		canvas.width = Math.round(w * dpr);
-		canvas.height = Math.round(h * dpr);
-		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		w = width;
+		h = height;
 
 		if (prevW < 1 || Math.abs(prevW - w) > 140 || Math.abs(prevH - h) > 140) {
 			hovered = null;
@@ -1272,10 +1229,9 @@ export function mount(root: HTMLElement) {
 			}
 			seed();
 			// Warm up the simulation so even a paused/initial frame is mid-fanout.
-			const prevLive = isLive;
-			isLive = true;
+			warmingUp = true;
 			for (let i = 0; i < 90; i++) step(1 / 60);
-			isLive = prevLive;
+			warmingUp = false;
 		} else {
 			const sx = w / prevW;
 			const sy = h / prevH;
@@ -1289,16 +1245,6 @@ export function mount(root: HTMLElement) {
 			}
 			computeTopology();
 		}
-		render();
-	}
-
-	function toCanvasPoint(e: PointerEvent) {
-		const rect = canvas.getBoundingClientRect();
-		return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-	}
-
-	function isInteractiveControl(target: EventTarget | null) {
-		return target instanceof Element && Boolean(target.closest("a, button, input, summary, details, [data-no-canvas]"));
 	}
 
 	function isSelectableText(target: EventTarget | null) {
@@ -1306,10 +1252,10 @@ export function mount(root: HTMLElement) {
 	}
 
 	surface.addEventListener("pointermove", (e) => {
-		const pt = toCanvasPoint(e);
-		pointer = { x: pt.x, y: pt.y, inside: true };
+		const pt = toCanvas(e);
+		pointer = { x: pt.x, y: pt.y, inside: true, touch: e.pointerType === "touch" };
 
-		if (finePointer && isLive && !dragging) {
+		if (finePointer && canvasLoop.live && !dragging) {
 			const srect = surface.getBoundingClientRect();
 			const nx = ((e.clientX - srect.left) / Math.max(1, srect.width)) * 2 - 1;
 			const ny = ((e.clientY - srect.top) / Math.max(1, srect.height)) * 2 - 1;
@@ -1327,12 +1273,12 @@ export function mount(root: HTMLElement) {
 				dragging.target.node.x = Math.min(w - 28, Math.max(28, pt.x));
 				dragging.target.node.y = Math.min(h - 32, Math.max(28, pt.y));
 				computeTopology();
-				if (!isLive) render();
+				repaint();
 			}
 			return;
 		}
 
-		if (isInteractiveControl(e.target) || isSelectableText(e.target)) {
+		if (isControl(e.target) || isSelectableText(e.target)) {
 			hovered = null;
 			surface.style.cursor = "";
 			return;
@@ -1340,7 +1286,7 @@ export function mount(root: HTMLElement) {
 
 		hovered = hitTest(pt.x, pt.y);
 		surface.style.cursor = hovered ? "grab" : "";
-		if (!isLive) render();
+		repaint();
 	});
 
 	surface.addEventListener("pointerleave", () => {
@@ -1350,14 +1296,15 @@ export function mount(root: HTMLElement) {
 		pan.tx = 0;
 		pan.ty = 0;
 		if (!dragging) surface.style.cursor = "";
-		if (!isLive) render();
+		repaint();
 	});
 
 	surface.addEventListener("pointerdown", (e) => {
-		if (e.button !== 0 || isInteractiveControl(e.target) || isSelectableText(e.target)) return;
-		const pt = toCanvasPoint(e);
+		if (e.button !== 0 || isControl(e.target) || isSelectableText(e.target)) return;
+		const pt = toCanvas(e);
 		const hit = hitTest(pt.x, pt.y);
-		if (hit) {
+		// The browser pans the page on a one-finger drag, so touch only ever taps a node.
+		if (hit && e.pointerType !== "touch") {
 			dragging = {
 				target: hit,
 				pointerId: e.pointerId,
@@ -1374,9 +1321,14 @@ export function mount(root: HTMLElement) {
 			}
 			return;
 		}
-		// Defer spawning until a confirmed tap (pointerup without scroll/drag in viewport coordinates).
-		pendingTap = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, moved: false };
+		// Defer acting until a confirmed tap (pointerup without scroll/drag in viewport coordinates).
+		pendingTap = { target: hit, pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, moved: false };
 	});
+
+	function activate(target: HitTarget) {
+		if (target.type === "relay") toggleRelay(target.node);
+		else publishFromEndpoint(target.node, activeKind, true);
+	}
 
 	const finishDrag = (e: PointerEvent) => {
 		if (pendingTap && e.pointerId === pendingTap.pointerId) {
@@ -1384,9 +1336,12 @@ export function mount(root: HTMLElement) {
 			pendingTap = null;
 			const moved = tap.moved || Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) > 6;
 			if (!moved) {
-				const pt = toCanvasPoint(e);
-				spawnUserEndpoint(pt.x, pt.y);
-				if (!isLive) render();
+				if (tap.target) activate(tap.target);
+				else {
+					const pt = toCanvas(e);
+					spawnUserEndpoint(pt.x, pt.y);
+				}
+				repaint();
 			}
 			return;
 		}
@@ -1400,14 +1355,13 @@ export function mount(root: HTMLElement) {
 			// Ignore if not captured.
 		}
 		if (!active.moved) {
-			if (active.target.type === "relay") toggleRelay(active.target.node);
-			else publishFromEndpoint(active.target.node, activeKind, true);
+			activate(active.target);
 		} else if (active.target.type === "relay" && active.target.node.online) {
 			publishFromRelay(active.target.node, activeKind, false);
 		} else if (active.target.type === "endpoint") {
 			publishFromEndpoint(active.target.node, activeKind, false);
 		}
-		if (!isLive) render();
+		repaint();
 	};
 
 	const cancelDrag = (e: PointerEvent) => {
@@ -1420,36 +1374,16 @@ export function mount(root: HTMLElement) {
 		} catch {
 			// Ignore if not captured.
 		}
-		if (!isLive) render();
+		repaint();
 	};
 
 	surface.addEventListener("pointerup", finishDrag);
 	surface.addEventListener("pointercancel", cancelDrag);
-
-	const tick = (now: number) => {
-		const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
-		last = now;
-		step(dt);
-		render();
-		frame = requestAnimationFrame(tick);
-	};
-
-	whileLive(surface, (live) => {
-		isLive = live;
-		cancelAnimationFrame(frame);
-		if (!live) {
-			render();
-			return;
-		}
-		last = performance.now();
-		frame = requestAnimationFrame(tick);
-	});
 
 	// Preload hand-drawn icons immediately so the first frame paints them cleanly.
 	loadIcon(RELAY_ICON, repaint);
 	for (const f of FEATURED_ENDPOINTS) loadIcon(f.icon, repaint);
 	for (const src of PEER_ICONS) loadIcon(src, repaint);
 
-	resize();
-	new ResizeObserver(() => resize()).observe(surface);
+	canvasLoop.start();
 }

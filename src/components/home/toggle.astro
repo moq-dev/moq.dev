@@ -1,0 +1,17 @@
+---
+// The keyboard and touch way to run a background demo's action, styled like the hero's mesh controls.
+interface Props {
+	"aria-label": string;
+}
+---
+
+<div class="pointer-events-none absolute inset-x-0 bottom-4 z-20 mx-auto flex max-w-6xl px-5 md:px-8">
+	<button
+		type="button"
+		aria-pressed="false"
+		class="pointer-events-auto rounded-full border border-line-strong/80 bg-bg/80 px-3 py-1.5 font-mono text-[0.68rem] uppercase tracking-[0.06em] text-ink-3 backdrop-blur-md transition-colors hover:text-ink aria-pressed:bg-surface-2 aria-pressed:text-ink"
+		{...Astro.props}
+	>
+		<slot />
+	</button>
+</div>

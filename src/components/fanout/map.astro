@@ -7,7 +7,7 @@ interface Props {
 const { class: className } = Astro.props;
 ---
 
-<div class:list={["fanout-stage", className]} data-fanout>
+<div class:list={["fanout-stage", className]} data-fanout data-md-ignore>
 	<p class="sr-only">
 		Interactive live mesh: publishers and viewers connect to their nearest edge relay across a global relay mesh. Each
 		video, audio, or data frame goes up once to the publisher's edge and fans out across relays to every subscribed

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DETECT, FLIGHT, GAP, HISTORY, type Order, STREAMS, send } from "./hol";
+import { DETECT, FLIGHT, GAP, HISTORY, type Order, playhead, STREAMS, send } from "./hol";
 
 const LOST = new Set([10]);
 const lostAt = 10 * GAP;
@@ -49,5 +49,28 @@ describe("send", () => {
 				}
 			}
 		}
+	});
+});
+
+describe("playhead", () => {
+	const at = (order: Order, t: number) =>
+		Array.from({ length: STREAMS }, (_, s) => playhead(send(0, t, LOST, order), s, t));
+	const live = (t: number) => Array.from({ length: STREAMS }, () => t - FLIGHT);
+
+	test("runs one flight behind until the lost packet is due, and again once it's repaired", () => {
+		for (const order of ["connection", "stream"] as Order[]) {
+			for (const t of [lostAt + FLIGHT - 0.01, lostAt + DETECT + FLIGHT + 0.01]) {
+				for (const [s, p] of at(order, t).entries()) expect(p).toBeCloseTo(live(t)[s]);
+			}
+		}
+	});
+
+	test("while it's missing, TCP freezes every stream and QUIC only its own", () => {
+		const t = lostAt + FLIGHT + DETECT - 0.05;
+		for (const p of at("connection", t)) expect(p).toBeLessThan(lostAt + STREAMS * GAP);
+		at("stream", t).forEach((p, s) => {
+			if (s === 10 % STREAMS) expect(p).toBeCloseTo(lostAt);
+			else expect(p).toBeCloseTo(t - FLIGHT);
+		});
 	});
 });

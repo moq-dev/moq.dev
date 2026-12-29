@@ -1,10 +1,12 @@
 ---
 // Interactive QUIC multi-track stream lanes behind the Features slice.
+import Toggle from "./toggle.astro";
 ---
 
-<div class="streams-stage" data-streams-bg aria-hidden="true">
-	<canvas class="streams-canvas" data-streams-canvas></canvas>
-	<div class="streams-scrim"></div>
+<div class="streams-stage" data-streams-bg>
+	<canvas class="streams-canvas" data-streams-canvas aria-hidden="true"></canvas>
+	<div class="streams-scrim" aria-hidden="true"></div>
+	<Toggle aria-label="Simulate packet loss">packet loss</Toggle>
 </div>
 
 <script>
@@ -17,11 +19,11 @@
 	@reference "../../layouts/global.css";
 
 	.streams-stage {
-		@apply pointer-events-none absolute inset-0 z-0 overflow-hidden;
+		@apply pointer-events-none absolute inset-0 overflow-hidden;
 	}
 
 	.streams-canvas {
-		@apply absolute inset-0 h-full w-full;
+		@apply absolute inset-0 z-0 h-full w-full;
 	}
 
 	/* Stronger center scrim keeps feature copy razor-sharp while letting lanes glow across the margins. */

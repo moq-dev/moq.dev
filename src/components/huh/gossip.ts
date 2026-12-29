@@ -8,8 +8,11 @@ export interface Client {
 	name: string;
 	relay: number;
 	publishes?: string; // the broadcast path it announces while online
-	watches?: string; // the prefix it asked to hear announcements under, such as "room/"
+	watches?: string; // the prefix it asked to hear announcements under, such as "room"
 }
+
+/** Whether `path` is `prefix` or sits beneath it. Prefixes match whole segments: `room` covers `room/alice`, not `roomy`. */
+export const covers = (prefix: string, path: string) => path === prefix || path.startsWith(`${prefix}/`);
 
 export type Node = { relay: number } | { client: number };
 
@@ -24,7 +27,7 @@ export interface Message {
 
 // Seconds per hop, slowed down so each one can be followed.
 export const LOCAL = 0.35; // client to relay
-export const MESH = 0.7; // relay to relay
+const MESH = 0.7; // relay to relay
 
 export class Mesh {
 	t = 0;
@@ -88,7 +91,7 @@ export class Mesh {
 			}
 		}
 		this.clients.forEach((c, i) => {
-			if (c.relay !== relay || c.watches === undefined || !m.path.startsWith(c.watches)) return;
+			if (c.relay !== relay || c.watches === undefined || !covers(c.watches, m.path)) return;
 			if ("client" in m.from && m.from.client === i) return; // it knows its own broadcast
 			this.send(m.kind, m.path, { relay }, { client: i }, m.arrives);
 		});
@@ -106,5 +109,5 @@ export const SETTLE = 2 * LOCAL + MESH;
 
 // Who should hear `path` once the mesh settles: every other client watching a prefix of it.
 export function watchers(clients: readonly Client[], path: string, except?: number): number[] {
-	return clients.flatMap((c, i) => (i !== except && c.watches !== undefined && path.startsWith(c.watches) ? [i] : []));
+	return clients.flatMap((c, i) => (i !== except && c.watches !== undefined && covers(c.watches, path) ? [i] : []));
 }

@@ -2,106 +2,164 @@
 	<img height="128px" src="https://github.com/moq-dev/moq/blob/main/.github/logo.svg" alt="Media over QUIC">
 </p>
 
-This repository contains the code for three sites:
-
--   [moq.dev](https://moq.dev) — the blog and demos, in `src/`
--   [moq.pub](https://moq.pub) — a bare-bones publisher, in `sites/pub`
--   [moq.watch](https://moq.watch) — a bare-bones player, in `sites/watch`
-
-The player sites require `/<project>/<broadcast>`. A bare moq.pub URL mints a
-private broadcast in `try` using the configured API. Share its watch link,
-which carries no publish token. Anyone with that link can watch; other visitors
-cannot list the broadcasts. Credentials last one hour.
-
-Legacy `?project=&name=` links require both values. The moq.dev watch page also
-requires both, for example `/watch?project=demo&name=bbb.hang`. There is no
-implicit project. Explicit public `demo` streams and the `anon` sandbox remain
-available.
-
-Use `?cloudflare=draft-16` to connect either player to
-`https://draft-16.cloudflare.mediaoverquic.com` without spelling out the full
-`?relay=` value. The first path segment remains the Cloudflare relay token.
-
-Media connects directly to the relay. Private demos also call `/try/token` and
-`/try/watch` on the API configured by `PUBLIC_API_URL`.
-You'll either need to run a local server using [moq](https://github.com/moq-dev/moq) or use a public server such as `cdn.moq.pro`.
+Code for [moq.dev](https://moq.dev) — the Media over QUIC blog, use-case pages,
+`/huh` explainer, and thin demo mounts. Interactive demos (`@moq/demo-boy`,
+`@moq/demo-carla`, `@moq/demo-voice`) and the standalone
+[moq.pub](https://moq.pub) and [moq.watch](https://moq.watch) sites live in
+[moq-dev/demos](https://github.com/moq-dev/demos) (`demos` submodule).
+[moq-dev/moq](https://github.com/moq-dev/moq) hosts the protocol, libraries,
+and reference docs. This site installs the `@moq/*` libraries from npm.
 
 Join the [Discord](https://discord.moq.dev) for updates and discussion.
 
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/` | Astro static site: pages, blog posts (`src/pages/blog/`), `/huh` diagrams, and thin demo mounts. |
+| `worker/` | Cloudflare Worker (`wrangler.jsonc`): `Accept: text/markdown` negotiation, Go vanity imports (`moq.dev/moq`, `moq.dev/moq-ffi`), `POST /voice/token`, 404 fallback, and staging `X-Robots-Tag: noindex`. |
+| `public/` | Static assets, traced SVGs, `_headers`, and `_redirects`. |
+| `scripts/` | Build checks: social-card validation (`check-og.ts`), rendered HTML/canonical checks (`check-pages.ts`), and staging `_headers` generation (`headers.ts`). |
+| `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), [frozen `/blog/rind` snapshot tools](tools/rind/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
+| `demos/` | Git submodule providing the `@moq/demo-*` workspace packages and their shared UI. |
+
+## Broadcast URLs and relays
+
+- **moq.dev `/watch`** embeds the hosted player and requires both `?project=`
+  and `&name=`, for example `/watch?project=demo&name=bbb.hang`. There is no implicit project. The public
+  `demo` streams and `anon` sandbox remain available.
+- **Standalone sites (`moq.pub`, `moq.watch`)** use `/<project>/<broadcast>`,
+  for example `https://moq.pub/anon/YOUR_NAME.hang` and
+  `https://moq.watch/anon/YOUR_NAME.hang`.
+- **Query overrides**: `?relay=<url>` overrides the relay base URL,
+  `?cloudflare=<label>` targets `https://<label>.cloudflare.mediaoverquic.com`
+  (mutually exclusive with `?relay=`), and `?jwt=<token>` is forwarded to the
+  relay. Each site appends `/<project>` to the relay base URL. Never share a
+  publish token with viewers.
+
+Media connects directly to the relay — either a local server from
+[moq-dev/moq](https://github.com/moq-dev/moq) or a public relay such as
+`cdn.kixel.ai`. **moq.dev `/publish`** embeds the hosted publisher. The hosted
+sites mint short-lived credentials for private broadcasts (the `try` project)
+and generate share links without the publish token.
+
 ## Setup
 
-The toolchain (`bun`, `node`, `just`) is pinned in `flake.nix`:
+The toolchain (`bun`, Node.js 24, `just`, Python 3) is pinned in `flake.nix`:
 
 ```bash
+git submodule update --init
 nix develop -c just dev
 ```
 
-The Nix shell supports Linux (x86-64 and ARM64) and Apple Silicon macOS.
-Intel Macs should use the manual setup below; the pinned nixpkgs no longer
-supports Intel macOS.
+The Nix shell supports Linux (x86-64 and ARM64) and Apple Silicon macOS
+(the pinned nixpkgs does not support Intel macOS; Intel Macs should use the
+manual setup below). With
+[direnv](https://direnv.net/), `direnv allow` loads the shell automatically on
+`cd`. Coding agents inherit their launching shell, so start them inside it
+(for example `nix develop -c claude`). Running `just check` or `just ci` also
+requires the host
+[`quest`](https://github.com/kixel-ai/quest/blob/main/SETUP.md) CLI on `PATH`.
 
-With [direnv](https://direnv.net/) installed, `direnv allow` loads that shell
-automatically on every `cd` into the repo.
-Coding agents inherit the shell that launched them, so start one inside that
-shell, such as `nix develop -c claude`.
-
-Don't have Nix? Install `bun`, Node.js 24, and `just` yourself, matching the `bun`
-version in `packageManager`. You still need `nix` on your `PATH`: the `@moq/*`
-packages build from the `moq` submodule, and its `@moq/libav` is built with Nix.
-Either way, fetch the submodule and install with `bun`:
+Without Nix, install `bun` (matching `packageManager` in `package.json`),
+Node.js 24, `just`, and Python 3, then initialize the demos submodule and install:
 
 ```bash
 git submodule update --init
 bun i
 ```
 
+The published `@moq/watch` and `@moq/publish` packages include their audio
+worklets and the `@moq/libav` fallback. Update the `@moq/*` ranges together
+with the `demos` submodule and regenerate `bun.lock`. Install and build need
+no Nix. The flake pin check in `just ci` and the `.#art` shell used by
+`just cards` and `just trace` still use Nix.
+
 ## Development
 
-Run a development web server:
+| Command | What it does |
+| --- | --- |
+| `just dev [args...]` | Forward arguments to Astro dev, e.g. `just dev --port 0 --mode staging`. |
+| `just check` | Run Biome lint/format check, TypeScript typecheck, and `quest check`. |
+| `just test` | Run the Bun test suite (`bun test`). |
+| `just ci` | Install locked dependencies, then run lint, typecheck, quest validation, tests, the live build and page checks, and the Bun-pin check in parallel. Changes to `worker/package.json` or `worker/bun.lock` also run a frozen Worker install and Wrangler dry run. Run locally before pushing (no CI runs on PRs). |
+| `just build [mode]` | Build Astro (`live` by default, or `staging`), generate and verify OG cards, and write `dist/_headers`. |
+| `just prod [mode] [args...]` | Build in `live` mode by default and forward arguments to Astro preview, e.g. `just prod staging --port 0`. |
+| `just fix` | Run `bun i` and `biome check --fix`. |
+| `just cards` | Render announcement cards into `tools/cards/out/` (uses `nix develop .#art`). |
+| `just trace <files...>` | Trace hand-drawn PNG/SVG art into SVGs (uses `nix develop .#art`). |
+| `just agent-traffic [YYYY-MM-DD]` | Print 7-day Cloudflare AI crawler and agent traffic for `moq.dev` (reads tokens via `bws`). |
 
-```bash
-just dev         # moq.dev
-just dev-pub     # moq.pub, on :5174
-just dev-watch   # moq.watch, on :5173
-```
+Both servers install from the frozen lockfile and open a browser only when
+stdout is a terminal and neither `CI` nor `NO_OPEN` is set. Use `NO_OPEN=1` to
+skip the browser and `--port 0` to request a free port.
 
-The repo-root `.env.<mode>` files configure the API, relay, publisher, and player
-URLs together. For a local moq.pro stack, override `PUBLIC_API_URL` and
-`PUBLIC_RELAY_URL` with the ports printed by `just dev` in that repository.
+Astro renders 1200×675 Open Graph PNGs at `/layout/og.png`, `/og/page/<slug>.png`,
+and `/og/blog/<slug>.png` using Takumi and the site's local fonts. Preview them
+at those URLs in `just dev`. Add page titles and artwork to `PAGES` in
+`src/pages/og/[kind]/[slug].png.ts`. Blog cards use each post's `title` and
+`cover` automatically. Set `coverFit: contain` to show the entire illustration
+beside the title. The build shrinks long titles and fails if they still overflow.
 
-### /voice
+The repo-root `.env.<mode>` files (`development`, `staging`, `live`) configure
+the API, relay, publisher, and player URLs together (`development` and `live`
+also configure `/voice`). Development embeds the staging sites by default.
+To run the embeds locally, start `demos/sites` and set `PUBLIC_PUBLISH_URL` to
+`http://localhost:5174` and `PUBLIC_WATCH_URL` to `http://localhost:5173`.
+Configure the relay and API for those sites in `demos`. For `/boy` and `/carla`,
+set `PUBLIC_RELAY_URL` in this repo to your local relay's URL.
 
-A call needs a token from the Worker's `POST /voice/token` (`worker/voice.ts`), which `just dev`
-doesn't serve. To try one locally, run a relay that verifies a test key for the `voice` project
-and lets anyone subscribe to `voice/status`, and a voice worker on it, then serve the built site with
-the Worker:
+### Local `/voice` development
+
+A `/voice` call requests a relay token from the Worker's `POST /voice/token`
+(`@moq/demo-voice/worker`), which `just dev` does not serve. To test it locally,
+run a relay that verifies a test key for the `voice` project and allows
+unauthenticated subscriptions to `voice/status`, run a voice worker against it,
+and serve the built site through Wrangler:
 
 ```bash
 moq auth generate --out voice.jwk
 printf 'VOICE_KEY=%s\nTURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA\n' "$(cat voice.jwk)" > .dev.vars
-bun astro build --mode development && bunx wrangler dev
+bun astro build --mode development && \
+  just install-worker && \
+  worker/node_modules/.bin/wrangler dev
 ```
 
-The Turnstile keys are Cloudflare's always-passing test keys. Deployed sites set `PUBLIC_VOICE_RELAY_URL`,
-`PUBLIC_VOICE_PROJECT` and `PUBLIC_TURNSTILE_SITE_KEY` in `.env.<mode>`, `VOICE_PROJECT` in `wrangler.jsonc`, and the
-`VOICE_KEY` and `TURNSTILE_SECRET_KEY` Worker secrets; without them `/voice` says it isn't set up.
+The Turnstile keys in `.env.development` and above are Cloudflare's
+always-passing test keys. `/voice` is configured only in `development` and
+`live` (not `staging`): those environments set `PUBLIC_VOICE_RELAY_URL`,
+`PUBLIC_VOICE_PROJECT`, and `PUBLIC_TURNSTILE_SITE_KEY` in `.env.<mode>`,
+`VOICE_PROJECT` in `wrangler.jsonc`, and the `VOICE_KEY` and
+`TURNSTILE_SECRET_KEY` Worker secrets. On `staging` (or whenever these are
+unset), `/voice` reports that it is not configured.
 
 ## Deploy
 
-GitHub Actions (`.github/workflows/deploy.yml`) deploys all three sites to
-Cloudflare: every push to `main` deploys staging (new.moq.dev, new.moq.pub,
-new.moq.watch), and every push to the protected `release` branch deploys
-production. To release, open a PR from `main` into `release` and land it as a
-merge commit; backports are PRs onto `release`. Before merging a release PR,
-check that the private `try` project in moq.pro's live environment is deployed
-and seeded for these clients.
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) deploys `moq.dev`
+to Cloudflare:
 
-`just deploy` builds and uploads from a laptop instead, staging by default;
-`just deploy live` goes to production.
+- Pushing to `main` deploys **staging** (`new.moq.dev`, marked `noindex`).
+- Pushing to the protected `release` branch deploys **production** (`moq.dev`).
+- `moq.pub` and `moq.watch` deploy from
+  [moq-dev/demos](https://github.com/moq-dev/demos).
+
+To release, open a PR from `main` into `release` and land it as a merge commit;
+backports are PRs directly onto `release`. Before merging a release PR, verify
+that the hosted sites use `api.kixel.ai` for credentials and `cdn.kixel.ai` for
+media. Start a private broadcast on `moq.pub` and open its tokenless share link
+in a separate browser session. Confirm that `POST /v1/try/token` and
+`POST /v1/try/watch` succeed and that `moq.watch` plays the broadcast.
+
+For manual uploads from a workstation:
+
+```bash
+just deploy       # staging (new.moq.dev)
+just deploy live  # production (moq.dev)
+```
 
 ## License
 
 Licensed under either:
 
--   Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
--   MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or https://www.apache.org/licenses/LICENSE-2.0)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or https://opensource.org/licenses/MIT)

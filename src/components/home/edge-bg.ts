@@ -1,9 +1,10 @@
 // Interactive Global Edge / Anycast Constellation behind the Self-host or Managed slice.
 // Move pointer to snap to the nearest online edge PoP with live simulated RTT and
 // shortest-path cluster routing. Click anywhere to fire a global broadcast wave;
-// click any PoP to simulate a region outage and live failover.
+// click any PoP (or the button, from the keyboard) to simulate a region outage and live failover.
+import { createCanvasLoop } from "@/components/home/canvas";
 import { drawIcon, loadIcon } from "@/components/home/icons";
-import { whileLive } from "@/lib/motion";
+import { bridgeRelays } from "@/components/home/relays";
 
 const RELAY_ICON = "/drawn/icon-globe.svg";
 const CLIENT_ICON = "/blog/open-for-business/viewers-1.svg";
@@ -49,6 +50,9 @@ const POP_SPECS: Array<{ code: string; nx: number; ny: number }> = [
 	{ code: "NRT", nx: 0.86, ny: 0.41 },
 	{ code: "SYD", nx: 0.88, ny: 0.79 },
 ];
+
+// The PoP the failover button takes down: well connected, and clear of the copy on desktop.
+const FAILOVER_POP = POP_SPECS.findIndex((p) => p.code === "GRU");
 
 const BACKBONE_INDICES: Array<[number, number]> = [
 	[0, 1], // SJC - IAD
@@ -154,21 +158,17 @@ function alongQuad(a: { x: number; y: number }, c: { x: number; y: number }, b: 
 }
 
 export function mount(root: HTMLElement) {
-	const foundCanvas = root.querySelector<HTMLCanvasElement>("[data-edge-canvas]");
-	if (!foundCanvas) throw new Error("edge background has no canvas");
-	const foundCtx = foundCanvas.getContext("2d");
-	if (!foundCtx) throw new Error("edge background could not acquire 2d context");
-	const canvas: HTMLCanvasElement = foundCanvas;
-	const ctx: CanvasRenderingContext2D = foundCtx;
-
+	const canvas = root.querySelector<HTMLCanvasElement>("[data-edge-canvas]");
+	if (!canvas) throw new Error("edge background has no canvas");
 	const surface = root.closest("section") ?? root;
+	const canvasLoop = createCanvasLoop(surface, canvas, { step, render, resized });
+	const { ctx, toCanvas, isControl, repaint } = canvasLoop;
+	const foundButton = root.querySelector<HTMLButtonElement>("button");
+	if (!foundButton) throw new Error("edge background has no failover button");
+	const failoverBtn: HTMLButtonElement = foundButton;
 
 	let w = 0;
 	let h = 0;
-	let dpr = 1;
-	let isLive = false;
-	let frame = 0;
-	let last = 0;
 	let autoWaveIn = 1.2;
 
 	const pops: Pop[] = POP_SPECS.map((spec) => ({
@@ -188,9 +188,6 @@ export function mount(root: HTMLElement) {
 	const pointer = { x: 0, y: 0, inside: false };
 	let hoveredPop = -1;
 	let pendingTap: { pointerId: number; x: number; y: number; popIdx: number; moved: boolean } | null = null;
-	const repaint = () => {
-		if (!isLive) render();
-	};
 
 	function isPulseValid(p: Pulse): boolean {
 		if (p.fromPop !== undefined && !pops[p.fromPop]?.online) return false;
@@ -214,45 +211,7 @@ export function mount(root: HTMLElement) {
 		};
 		for (const [a, b] of BACKBONE_INDICES) add(a, b);
 
-		// Bridge disconnected components among online PoPs (e.g. if LHR or FRA goes offline).
-		const online = pops.map((p, i) => (p.online ? i : -1)).filter((i) => i !== -1);
-		if (online.length > 1) {
-			const visited = new Set<number>();
-			const dfs = (start: number) => {
-				const stack = [start];
-				visited.add(start);
-				while (stack.length) {
-					const cur = stack.pop() as number;
-					for (const nxt of pops[cur].links) {
-						if (!visited.has(nxt)) {
-							visited.add(nxt);
-							stack.push(nxt);
-						}
-					}
-				}
-			};
-			dfs(online[0]);
-			while (visited.size < online.length) {
-				let bestA = -1;
-				let bestB = -1;
-				let bestD = Number.POSITIVE_INFINITY;
-				for (const a of online) {
-					if (!visited.has(a)) continue;
-					for (const b of online) {
-						if (visited.has(b)) continue;
-						const d = Math.hypot(pops[a].x - pops[b].x, pops[a].y - pops[b].y);
-						if (d < bestD) {
-							bestD = d;
-							bestA = a;
-							bestB = b;
-						}
-					}
-				}
-				if (bestA === -1 || bestB === -1) break;
-				add(bestA, bestB);
-				dfs(bestB);
-			}
-		}
+		bridgeRelays(pops, add);
 		pulses = pulses.filter(isPulseValid);
 	}
 
@@ -288,7 +247,7 @@ export function mount(root: HTMLElement) {
 	}
 
 	function pushRing(ring: Ring) {
-		if (!isLive) rings = [];
+		if (!canvasLoop.live) rings = [];
 		else if (rings.length >= 48) rings.shift();
 		rings.push(ring);
 	}
@@ -298,7 +257,7 @@ export function mount(root: HTMLElement) {
 		if (!p?.online) return;
 		p.flash = 1;
 		pushRing({ x: p.x, y: p.y, r: 5, maxR: 44, a: 0.9, rgb });
-		if (!isLive) {
+		if (!canvasLoop.live) {
 			pulses = [];
 			return;
 		}
@@ -318,7 +277,7 @@ export function mount(root: HTMLElement) {
 		const target = pops[hit.index];
 		const rgb = "74, 222, 128";
 		pushRing({ x, y, r: 4, maxR: 32, a: 0.85, rgb });
-		if (!isLive) {
+		if (!canvasLoop.live) {
 			pulses = [];
 			target.flash = 1;
 			return;
@@ -542,16 +501,9 @@ export function mount(root: HTMLElement) {
 		}
 	}
 
-	function resize() {
-		const rect = canvas.getBoundingClientRect();
-		if (rect.width < 1 || rect.height < 1) return;
-		dpr = Math.min(window.devicePixelRatio || 1, 2);
-		w = rect.width;
-		h = rect.height;
-		canvas.width = Math.round(w * dpr);
-		canvas.height = Math.round(h * dpr);
-		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
+	function resized(width: number, height: number) {
+		w = width;
+		h = height;
 		const padX = Math.max(24, w * 0.05);
 		const padY = 28;
 		const mapW = w - padX * 2;
@@ -574,17 +526,31 @@ export function mount(root: HTMLElement) {
 				}
 			}
 		}
-
-		render();
 	}
 
-	const toCanvas = (e: PointerEvent) => {
-		const rect = canvas.getBoundingClientRect();
-		return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-	};
+	function togglePop(index: number) {
+		const pop = pops[index];
+		if (pop.online && pops.filter((p) => p.online).length <= 1) {
+			broadcastFromPop(index);
+			return;
+		}
+		pop.online = !pop.online;
+		rebuildLinks();
+		if (pop.online) {
+			broadcastFromPop(index);
+		} else {
+			pushRing({ x: pop.x, y: pop.y, r: 5, maxR: 46, a: 0.9, rgb: "251, 113, 133" });
+			const backup = nearestPop(pop.x, pop.y);
+			if (backup) broadcastFromPop(backup.index);
+		}
+		failoverBtn.setAttribute("aria-pressed", String(pops.some((p) => !p.online)));
+	}
 
-	const isControl = (target: EventTarget | null) =>
-		target instanceof Element && Boolean(target.closest("a, button, input, [data-no-canvas]"));
+	failoverBtn.addEventListener("click", () => {
+		const offline = pops.flatMap((p, i) => (p.online ? [] : [i]));
+		for (const i of offline.length ? offline : [FAILOVER_POP]) togglePop(i);
+		repaint();
+	});
 
 	function popAt(x: number, y: number) {
 		for (let i = 0; i < pops.length; i++) {
@@ -606,7 +572,7 @@ export function mount(root: HTMLElement) {
 		}
 		hoveredPop = isControl(e.target) || isSelectableText(e.target) ? -1 : popAt(pt.x, pt.y);
 		surface.style.cursor = hoveredPop !== -1 ? "pointer" : "";
-		if (!isLive) render();
+		repaint();
 	});
 
 	surface.addEventListener("pointerleave", () => {
@@ -614,7 +580,7 @@ export function mount(root: HTMLElement) {
 		hoveredPop = -1;
 		pendingTap = null;
 		surface.style.cursor = "";
-		if (!isLive) render();
+		repaint();
 	});
 
 	surface.addEventListener("pointerdown", (e) => {
@@ -631,54 +597,19 @@ export function mount(root: HTMLElement) {
 		if (tap.moved) return;
 
 		if (tap.popIdx !== -1) {
-			const pop = pops[tap.popIdx];
-			const onlineCount = pops.filter((p) => p.online).length;
-			if (pop.online && onlineCount <= 1) {
-				broadcastFromPop(tap.popIdx);
-			} else {
-				pop.online = !pop.online;
-				rebuildLinks();
-				if (pop.online) {
-					broadcastFromPop(tap.popIdx);
-				} else {
-					pushRing({ x: pop.x, y: pop.y, r: 5, maxR: 46, a: 0.9, rgb: "251, 113, 133" });
-					const backup = nearestPop(pop.x, pop.y);
-					if (backup) broadcastFromPop(backup.index);
-				}
-			}
-			if (!isLive) render();
+			togglePop(tap.popIdx);
+			repaint();
 			return;
 		}
 		broadcastFromPoint(tap.x, tap.y);
-		if (!isLive) render();
+		repaint();
 	});
 
 	surface.addEventListener("pointercancel", (e) => {
 		if (pendingTap && e.pointerId === pendingTap.pointerId) pendingTap = null;
 	});
 
-	const tick = (now: number) => {
-		const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
-		last = now;
-		step(dt);
-		render();
-		frame = requestAnimationFrame(tick);
-	};
-
-	whileLive(surface, (live) => {
-		isLive = live;
-		cancelAnimationFrame(frame);
-		if (!live) {
-			render();
-			return;
-		}
-		last = performance.now();
-		frame = requestAnimationFrame(tick);
-	});
-
 	loadIcon(RELAY_ICON, repaint);
 	loadIcon(CLIENT_ICON, repaint);
-
-	resize();
-	new ResizeObserver(() => resize()).observe(surface);
+	canvasLoop.start();
 }

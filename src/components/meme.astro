@@ -16,23 +16,29 @@ const { src, label, class: className } = Astro.props;
 </button>
 
 <script>
+	import { isStill, whileLive } from "@/lib/motion";
+
 	for (const button of document.querySelectorAll<HTMLButtonElement>("button.meme")) {
 		const video = button.querySelector("video");
 		const badge = button.querySelector("span");
 		if (!video || !badge) continue;
 
-		// Read on use, so a mid-visit change applies.
-		const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+		let live = false;
 
 		const setMuted = (muted: boolean) => {
 			video.muted = muted;
 			badge.textContent = muted ? "🔇" : "🔊";
 			button.setAttribute("aria-pressed", String(!muted));
-			if (muted && still()) video.pause();
+			if (muted && (!live || isStill())) video.pause();
 		};
 
-		// Chrome rejects this when it pauses muted offscreen video to save power; it resumes on scroll.
-		if (!still()) video.play().catch(() => {});
+		// Muted clips follow the site's motion toggle, visibility, and viewport. Sound keeps playing when motion is off.
+		whileLive(button, (next) => {
+			live = next;
+			if (!video.muted) return;
+			if (next) video.play().catch(() => {});
+			else video.pause();
+		});
 
 		button.addEventListener("click", () => {
 			setMuted(!video.muted);

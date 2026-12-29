@@ -9,7 +9,8 @@
 # bypass the cooldown. It only gates Dependabot-driven updates, not a manual
 # `bun update`.
 #
-# Nix flake inputs are updated weekly by Dependabot.
+# Nix flake inputs are updated weekly by Dependabot, except nixpkgs: it follows
+# quest/nixpkgs (flake.nix), so it moves only when the quest input is bumped.
 
 version: 2
 updates:
@@ -34,14 +35,19 @@ updates:
       bun:
         patterns:
           - "*"
-    # The exact 7.1.0-beta pin would otherwise draw 7.1.0-dev nightlies, which
-    # sort above "beta". Drop this once typescript is on 7.1 stable.
     ignore:
-      - dependency-name: "typescript"
-        versions: [">=7.1.0-dev, <7.1.0"]
+      # Update the media packages together with the demos submodule.
+      - dependency-name: "@moq/*"
       # Solid 2 is a rewrite the @moq/* packages (peer solid-js ^1.9) don't support yet.
       - dependency-name: "solid-js"
         update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "bun"
+    directory: "/worker"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
 
   - package-ecosystem: "nix"
     directory: "/"
@@ -51,3 +57,5 @@ updates:
       nix:
         patterns:
           - "*"
+    ignore:
+      - dependency-name: "nixpkgs"

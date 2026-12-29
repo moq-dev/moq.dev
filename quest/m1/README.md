@@ -1,6 +1,7 @@
-# m1: next
+# m1: docs accuracy and agent readiness
 
 ## Goal
 
-The demos after m0: a Voice AI demo you can talk to, which shows live how MoQ
-moves and buffers the call and why it beats WebRTC for voice agents.
+Core `moq.dev` pages link only live canonical docs, carry accurate 0.22 snippets
+and feature claims, retire stale orphan pages, and serve clean Markdown and
+discovery endpoints to coding agents.

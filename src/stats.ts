@@ -1,7 +1,7 @@
 // Live community numbers for the nav: GitHub stars and Discord members.
 //
-// Fetched in the browser rather than at build time because deploys are manual
-// and infrequent, so a baked-in count would be weeks stale. Both APIs allow
+// Fetched in the browser rather than at build time because live deploys happen
+// only on release merges, so a baked-in count would be weeks stale. Both APIs allow
 // anonymous CORS requests; GitHub's limit is 60/hour per IP, which is why the
 // result is cached in localStorage for an hour instead of refetched per page.
 

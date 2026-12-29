@@ -6,24 +6,84 @@
 default:
   just --list
 
-# Run the CI checks
-check:
+# Install the locked dependencies.
+install:
 	bun install --frozen-lockfile
 
-	# Lint the JS packages
+# Run the checks.
+check: install _lint _types _quests
+
+_lint:
 	bunx biome check
 
-	# Make sure Typescript compiles
-	bun run check
+_types:
+	bunx tsc --noEmit --runExternalCode
 
-	# Validate the quest tree
+_quests:
 	quest check
 
-# Run what CI runs: the checks and tests, a live build with its social cards checked, and the dev shell's pins.
-ci: check test
-	bun astro build --mode live
-	bun scripts/check-og.ts
-	nix eval --raw ".#devShells.$(nix eval --impure --raw --expr builtins.currentSystem).default.drvPath" > /dev/null
+_pages: (build "live")
+	bun scripts/check-pages.ts
+
+	# The queue has the candidate and its parent. Validate unconditionally in
+	# a single-commit checkout, including the first run via queue-build.yml@main.
+	if ! base=$(git rev-parse --verify --quiet origin/main || git rev-parse --verify --quiet HEAD~1) || \
+	   ! git diff --quiet "$base" -- worker/package.json worker/bun.lock; then \
+		just install-worker && \
+		worker/node_modules/.bin/wrangler deploy --env live --dry-run --outdir .tmp/wrangler-check; \
+	fi
+
+_bun-pin:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	# queue-build.yml enters the candidate's exact dev shell.
+	if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+		pin=$(jq -er '.packageManager | sub("[+]sha.*$"; "")' package.json)
+		actual="bun@$(bun --version)"
+		if [[ "$pin" != "$actual" ]]; then
+			echo "package.json pins $pin but the dev shell provides $actual" >&2
+			exit 1
+		fi
+		exit 0
+	fi
+
+	# Local shells may predate this revision. Cache only successful flake checks.
+	stamp=.tmp/bun-version.stamp
+	key=$(sha256sum flake.nix flake.lock package.json | sha256sum | cut -d' ' -f1)
+	if [[ -f $stamp && $(<"$stamp") == "$key" ]]; then
+		echo "Bun pin unchanged"
+		exit 0
+	fi
+	system=$(nix eval --raw --impure --expr builtins.currentSystem)
+	nix build --no-link ".#checks.$system.bun-version"
+	mkdir -p .tmp
+	printf '%s\n' "$key" > "$stamp"
+
+# Run before pushing (Kixel Queue also runs this before landing to main): no CI runs on pull requests.
+ci: install
+	#!/usr/bin/env bash
+	set -eu
+	log_dir=$(mktemp -d)
+	trap 'rm -rf "$log_dir"' EXIT
+	stages=(_lint _types _quests test _pages _bun-pin)
+	pids=()
+	for stage in "${stages[@]}"; do
+		just "$stage" >"$log_dir/$stage.log" 2>&1 &
+		pids+=("$!")
+	done
+
+	# Wait for every stage, even when more than one fails.
+	failed=0
+	for i in "${!pids[@]}"; do
+		status=0
+		wait "${pids[i]}" || status=$?
+		cat "$log_dir/${stages[i]}.log"
+		if (( status != 0 )); then
+			echo "CI stage ${stages[i]#_} failed (exit $status)" >&2
+			failed=1
+		fi
+	done
+	exit "$failed"
 
 # Automatically fix some issues.
 fix:
@@ -33,74 +93,82 @@ fix:
 	# Format and lint
 	bunx biome check --fix
 
-# Run any CI tests
+# Run the tests.
 test:
-	# Run the JS tests via node.
 	bun test
 
-# Render the social announcement cards (tools/cards/cards.ts) to PNG with the
-# devshell's Playwright Chromium: `just cards` for all, `just cards <slug>...`
-# for some, `--html` to keep the page for tweaking. Output lands in
-# tools/cards/out/, which is ignored; the PNGs are posted, not committed.
+# Render announcement cards to tools/cards/out/ with Chromium from the art shell.
+# Pass slugs to select cards and --html to keep the page for tweaking.
+[positional-arguments]
 cards *args:
+	#!/usr/bin/env bash
+	set -e
+	if [[ -z ${PLAYWRIGHT_NODE_PATH:-} || -z ${PLAYWRIGHT_BROWSERS_PATH:-} ]]; then
+		exec nix develop .#art --command just cards "$@"
+	fi
 	bun i
-	bun tools/cards/render.ts {{args}}
-
-# Regenerate every per-page and per-blog-post OG card under public/og/ and public/layout/og.png.
-og *args:
-	bun i
-	bun tools/cards/render.ts --og {{args}}
+	exec bun tools/cards/render.ts "$@"
 
 # Trace hand-drawn PNGs into SVGs beside them (tools/drawn/trace.ts). Then delete
-# each PNG and point its references at the SVG; a cover still gets a PNG og:image.
+# each PNG and point its references at the SVG.
+[positional-arguments]
 trace *args:
-	bun tools/drawn/trace.ts {{args}}
+	#!/usr/bin/env bash
+	for tool in potrace magick rsvg-convert; do
+		if ! command -v "$tool" >/dev/null; then
+			exec nix develop .#art --command bun tools/drawn/trace.ts "$@"
+		fi
+	done
+	exec bun tools/drawn/trace.ts "$@"
 
-# Upgrade any tooling
+# Update root dependencies within their ranges and list outdated packages, including the pinned Worker CLI.
 upgrade:
-	# Update the NPM dependencies
-	bun upgrade
+	bun update
 	bun outdated
+	bun outdated --cwd worker
 
-# Build the packages
+# Build the site, after `just install`.
 build mode="live":
-	bun i
-	bun astro build --mode {{mode}}
+	bun astro build --mode {{quote(mode)}}
 
-	# The moq.pub and moq.watch player sites, which share these .env files.
-	bun vite build sites/pub --mode {{mode}}
-	bun vite build sites/watch --mode {{mode}}
+	# Only the built HTML shows whether each page's social card renders.
+	bun scripts/check-og.ts
 
-# Build and deploy all three sites to Cloudflare.
-deploy env="staging": (build env) (deploy-upload env)
+	# Staging marks every static asset noindex (src/lib/robots.ts).
+	bun scripts/headers.ts {{quote(mode)}} dist
 
-# Upload the already built sites to Cloudflare.
-deploy-upload env="staging":
-	bun wrangler deploy --config sites/pub/wrangler.jsonc --env {{env}}
-	bun wrangler deploy --config sites/watch/wrangler.jsonc --env {{env}}
-	bun wrangler deploy --env {{env}}
+# Build and deploy to Cloudflare.
+deploy env="staging": install (build env) (deploy-upload env)
 
-dev:
-	bun i
+# Bun accepts a missing lockfile even with --frozen-lockfile.
+install-worker:
+	test -s worker/package.json && test -s worker/bun.lock
+	bun install --cwd worker --frozen-lockfile
 
-	# Run the web development server
-	bun astro dev --open
+# Upload the already built site to Cloudflare.
+deploy-upload env="staging": install-worker
+	worker/node_modules/.bin/wrangler deploy --env {{env}}
 
-# Run the moq.pub development server on :5174.
-dev-pub:
-	bun i
-	bun vite sites/pub --open
+[positional-arguments]
+dev *args: install
+	@just _serve dev "$@"
 
-# Run the moq.watch development server on :5173.
-dev-watch:
-	bun i
-	bun vite sites/watch --open
+[positional-arguments]
+prod mode="live" *args: install (build mode)
+	@shift && just _serve preview "$@"
 
-prod: (build "live")
-	bun astro preview --open
+[positional-arguments]
+_serve +args:
+	#!/usr/bin/env bash
+	if [[ -t 1 && -z ${CI+x} && -z ${NO_OPEN+x} ]]; then
+		set -- "$@" --open
+	fi
+	exec bun astro "$@"
 
-# Print AI crawler and agent traffic to the moq.dev zone for the last 7 days (quest/m2/agent-traffic.md).
+# Print AI crawler and agent traffic to the moq.dev zone for the last 7 days.
+[positional-arguments]
 agent-traffic *args:
-	@CLOUDFLARE_OBSERVABILITY_TOKEN="$(bws secret list | jq -r '.[] | select(.key == "cloudflare-observability-token") | .value')" \
-	CLOUDFLARE_ADMIN_TOKEN="$(bws secret list | jq -r '.[] | select(.key == "cloudflare-admin-token") | .value')" \
-	bun tools/agent-traffic/report.ts {{args}}
+	@bws exec \
+		-e CLOUDFLARE_OBSERVABILITY_TOKEN=cloudflare-observability-token \
+		-e CLOUDFLARE_CRAWLER_HINTS_TOKEN=cloudflare-moq-dev-crawler-hints \
+		-- bun tools/agent-traffic/report.ts "$@"
