@@ -25,6 +25,14 @@ _quests:
 _pages: (build "live")
 	bun scripts/check-pages.ts
 
+	# The queue has the candidate and its parent. Validate unconditionally in
+	# a single-commit checkout, including the first run via queue-build.yml@main.
+	if ! base=$(git rev-parse --verify --quiet origin/main || git rev-parse --verify --quiet HEAD~1) || \
+	   ! git diff --quiet "$base" -- worker/package.json worker/bun.lock; then \
+		just install-worker && \
+		worker/node_modules/.bin/wrangler deploy --env live --dry-run --outdir .tmp/wrangler-check; \
+	fi
+
 _bun-pin:
 	#!/usr/bin/env bash
 	set -euo pipefail
@@ -113,10 +121,11 @@ trace *args:
 	done
 	exec bun tools/drawn/trace.ts "$@"
 
-# Update the NPM dependencies within their package.json ranges, then list what is still behind.
+# Update root dependencies within their ranges and list outdated packages, including the pinned Worker CLI.
 upgrade:
 	bun update
 	bun outdated
+	bun outdated --cwd worker
 
 # Build the site, after `just install`.
 build mode="live":
@@ -131,9 +140,14 @@ build mode="live":
 # Build and deploy to Cloudflare.
 deploy env="staging": install (build env) (deploy-upload env)
 
+# Bun accepts a missing lockfile even with --frozen-lockfile.
+install-worker:
+	test -s worker/package.json && test -s worker/bun.lock
+	bun install --cwd worker --frozen-lockfile
+
 # Upload the already built site to Cloudflare.
-deploy-upload env="staging":
-	bun wrangler deploy --env {{env}}
+deploy-upload env="staging": install-worker
+	worker/node_modules/.bin/wrangler deploy --env {{env}}
 
 [positional-arguments]
 dev *args: install

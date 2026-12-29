@@ -83,7 +83,7 @@ by `just cards` / `just trace`).
 | `just dev [args...]` | Forward arguments to Astro dev, e.g. `just dev --port 0 --mode staging`. |
 | `just check` | Run Biome lint/format check, TypeScript typecheck, and `quest check`. |
 | `just test` | Run the Bun test suite (`bun test`). |
-| `just ci` | Install locked dependencies, then run lint, typecheck, quest validation, tests, the live build and page checks, and the Bun-pin check in parallel. Run locally before pushing (no CI runs on PRs). |
+| `just ci` | Install locked dependencies, then run lint, typecheck, quest validation, tests, the live build and page checks, and the Bun-pin check in parallel. Changes to `worker/package.json` or `worker/bun.lock` also run a frozen Worker install and Wrangler dry run. Run locally before pushing (no CI runs on PRs). |
 | `just build [mode]` | Build Astro (`live` by default, or `staging`), generate and verify OG cards, and write `dist/_headers`. |
 | `just prod [mode] [args...]` | Build in `live` mode by default and forward arguments to Astro preview, e.g. `just prod staging --port 0`. |
 | `just fix` | Run `bun i` and `biome check --fix`. |
@@ -121,7 +121,9 @@ and serve the built site through Wrangler:
 ```bash
 moq auth generate --out voice.jwk
 printf 'VOICE_KEY=%s\nTURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA\n' "$(cat voice.jwk)" > .dev.vars
-bun astro build --mode development && bunx wrangler dev
+bun astro build --mode development && \
+  just install-worker && \
+  worker/node_modules/.bin/wrangler dev
 ```
 
 The Turnstile keys in `.env.development` and above are Cloudflare's

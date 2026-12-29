@@ -3,7 +3,7 @@ import { availableParallelism } from "node:os";
 import mdx from "@astrojs/mdx";
 import solidJs from "@astrojs/solid-js";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "astro/config";
+import { defineConfig, passthroughImageService } from "astro/config";
 import { createCssVariablesTheme } from "shiki";
 import { markdown } from "./src/lib/markdown.ts";
 import { media } from "./src/lib/media.ts";
@@ -18,6 +18,8 @@ codeTheme.tokenColors?.push({ scope: "entity.name.tag", settings: { foreground: 
 export default defineConfig({
 	site: SITE,
 	output: "static",
+	// The site has no Astro image pipeline. Keep future images as-is instead of enabling an optimizer.
+	image: { service: passthroughImageService() },
 	// Takumi renders the OG endpoints on libuv's worker pool (four threads by default).
 	build: { concurrency: Math.min(availableParallelism(), 4) },
 	markdown: {

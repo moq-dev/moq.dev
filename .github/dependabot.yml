@@ -40,6 +40,13 @@ updates:
       - dependency-name: "solid-js"
         update-types: ["version-update:semver-major"]
 
+  - package-ecosystem: "bun"
+    directory: "/worker"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: "nix"
     directory: "/"
     schedule:

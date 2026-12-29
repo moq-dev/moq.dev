@@ -1,6 +1,6 @@
 {
 	// Check the configuration file schema, the main reason why we're not using TOML.
-	"$schema": "./node_modules/wrangler/config-schema.json",
+	"$schema": "./worker/node_modules/wrangler/config-schema.json",
 
 	// Default configuration for local development
 	"name": "moq-dev-local",
