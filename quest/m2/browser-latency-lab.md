@@ -31,10 +31,12 @@ Steps:
 
 - Bump the `moq` submodule past the lab element, add its package and any new
   workspace dependencies to `package.json`, and regenerate `bun.lock`.
-- Return a watch URL and the expiry as a `Date` from `publish()` in
-  `src/lib/try.ts` next to the publish URL. `Try.publish` already returns both
-  tokens, but this wrapper drops `watchToken`, and the publish token cannot
-  subscribe.
+- Use a small `POST /v1/try/token` helper against `PUBLIC_API_URL` or a shared
+  import from `moq-dev/demos`. Return the name, separate publish and watch URLs
+  using their respective tokens, and the expiry as a `Date`. The publish token
+  cannot subscribe. If live still uses the legacy API, select its `/try/token`
+  route and numeric expiry at build time for live until the v1 migration lands.
+  Verify both configured shapes before release.
 - Add `src/pages/lab.mdx` and a client-only component like
   `src/components/carla.tsx` (`assets("/assets/")` and the publish and watch
   support elements):
@@ -64,4 +66,4 @@ Steps:
 
 ## Related
 
-- [Point live links and API from moq.pro to kixel.ai](/quest/m2/live-kixel-ai.md) - updates the shared try wrappers `/lab` mints through for the new API
+- [Point live links and API from moq.pro to kixel.ai](/quest/m2/live-kixel-ai.md) - switches the live API used to mint lab tokens

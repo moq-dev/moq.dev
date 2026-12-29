@@ -2,7 +2,7 @@
 
 ## Goal
 
-`moq.dev` consumes `@moq/*` packages from npm—matching `moq-dev/demos`—and removes the `moq` git submodule, the `postinstall` `@moq/libav` Nix build, and Nix installation from `.github/workflows/deploy.yml`. Running `bun install` and `just build live` succeeds without Nix or the `moq` submodule, every demo (`/boy`, `/carla`, `/voice`, `/watch`, `/publish`) still loads its AudioWorklets and `@moq/libav` audio fallback from `/assets/`, and CI verifies a single resolved version of `@moq/watch`, `@moq/publish`, and `@moq/signals` across `moq.dev` and `demos/*`.
+`moq.dev` consumes `@moq/*` packages from npm—matching `moq-dev/demos`—and removes the `moq` git submodule, the `postinstall` `@moq/libav` Nix build, and Nix installation from `.github/workflows/deploy.yml`. Running `bun install` and `just build live` succeeds without Nix or the `moq` submodule, each local demo (`/boy`, `/carla`, `/voice`) still loads its AudioWorklets and `@moq/libav` audio fallback from `/assets/`, and CI verifies a single resolved version of `@moq/watch`, `@moq/publish`, and `@moq/signals` across `moq.dev` and `demos/*`.
 
 Non-goals: dropping the `demos` git submodule, changing `@moq/*` upstream package layouts, or updating `/lab` (tracked separately in `/quest/m2/browser-latency-lab.md`).
 
@@ -23,7 +23,8 @@ Steps:
 - Verify:
   - `bun install --frozen-lockfile` succeeds in a shell without `nix` on `PATH` and the `bun.lock` test confirms a single copy of `@moq/watch`, `@moq/publish`, and `@moq/signals`.
   - `just ci` passes cleanly, and `dist/assets/` contains `render-worklet.js`, `capture-worklet.js`, and the `@moq/libav` worker/wasm files.
-  - Smoke-test `just dev` and `just prod` in a browser on `/boy`, `/carla`, `/voice`, `/watch`, and `/publish`, confirming `/assets/` serves worklets and `@moq/libav` as JavaScript/Wasm (200 OK) with working audio playback and mic capture.
+  - Smoke-test `just dev` and `just prod` in a browser on `/boy`, `/carla`, and `/voice`, confirming `/assets/` serves worklets and `@moq/libav` as JavaScript/Wasm (200 OK) with working audio playback and mic capture.
+  - On `/watch?project=demo&name=bbb.hang` and `/publish`, verify the hosted iframes and local support elements load. The frames fetch worklets from their own origins.
 
 ## Related
 

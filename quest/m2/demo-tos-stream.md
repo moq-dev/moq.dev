@@ -4,7 +4,7 @@
 
 Switch every live demo link, fallback link, `<moq-watch>` snippet, and CLI/GStreamer/README recipe on `moq.dev` from `demo/bbb.hang` to `demo/tos.hang` once `demo/tos.hang` is live on `cdn.moq.dev`, leaving frozen blog posts, test fixtures, decorative fanout/OG art, and historical social cards untouched.
 
-Non-goals: editing published blog posts (`src/pages/blog/update-00.mdx`, `open-for-business.mdx`, `moqbs.mdx`, `first-cdn.mdx` — frozen snapshots per `VISION.md`), unit-test fixtures (`src/lib/try-api.test.ts:88,94`), decorative art or historical release cards (`src/components/fanout/map.ts:49`, `tools/cards/cards.ts:129-133,240,252-254`, `public/demo/bunny.svg`), or upstream/downstream repos (`moq-dev/demos` and `moq-dev/moq`, tracked in their own issues).
+Non-goals: editing published blog posts (`src/pages/blog/update-00.mdx`, `open-for-business.mdx`, `moqbs.mdx`, `first-cdn.mdx` — frozen snapshots per `VISION.md`), unit-test fixtures, decorative art or historical release cards (`src/components/fanout/map.ts:49`, `tools/cards/cards.ts:129-133,240,252-254`, `public/demo/bunny.svg`), or upstream/downstream repos (`moq-dev/demos` and `moq-dev/moq`, tracked in their own issues).
 
 ## Plan
 
@@ -24,9 +24,8 @@ Steps:
   - `src/pages/demo.mdx:213-216` — GStreamer `moqsrc` recipe (`broadcast=tos.hang`).
   - `src/pages/demo.mdx:235` — Next Steps embed link (`/watch?project=demo&name=tos.hang#embed-it`).
   - `src/pages/watch.mdx:29`, `:33`, `:47` — hosted player example (`[Tears of Steel](https://moq.watch/demo/tos.hang)`), embed link (`/watch?project=demo&name=tos.hang#embed-it`), and `<moq-watch>` snippet (`name="tos.hang"`).
-  - `src/components/watch.tsx:18` — `ErrorBoundary` fallback link (`/watch?project=demo&name=tos.hang`, `"Watch Tears of Steel"`), or whatever fallback `/quest/m2/embed-watch-and-publish.md` leaves if it lands first.
+  - `src/components/watch.tsx` — missing-parameter fallback link (`/watch?project=demo&name=tos.hang`, "Watch Tears of Steel").
   - `README.md:28-29` — `/watch` URL example (`/watch?project=demo&name=tos.hang`).
-  - `quest/m2/embed-watch-and-publish.md:29` — verification checklist URL (`/watch?project=demo&name=tos.hang`), if still open when this lands.
 - Verify:
   - `curl -fsS https://cdn.moq.dev/fetch/demo/tos.hang/catalog.json` returns HTTP 200 with video and audio tracks.
   - `just ci` passes (`just check`, `just test`, live `just build`, `scripts/check-pages.ts`, Nix Bun-version check).
@@ -35,10 +34,6 @@ Steps:
 ## Waiting
 
 - moq-dev/moq.pro: `demo/tos.hang` must be live on `cdn.moq.dev` (from `moq-dev/moq.pro`'s `quest/m2/yc-launch-wedges/demo-tos-stream.md`) before cutting over `moq.dev`; verify with `curl -fsS https://cdn.moq.dev/fetch/demo/tos.hang/catalog.json` returning HTTP 200 with video and audio tracks.
-
-## Related
-
-- `/quest/m2/embed-watch-and-publish.md` - rewrites `src/components/watch.tsx` and names `/watch?project=demo&name=bbb.hang` in its verification checklist; whichever lands second updates cleanly
 
 ## Closes
 

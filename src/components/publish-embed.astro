@@ -1,6 +1,5 @@
 ---
-import PublishEmbed from "@/components/publish-embed.tsx";
-// Rendered at build time too, so the page's Markdown version carries the snippet.
+import { publisher, snippet } from "@/lib/embed";
 ---
 
-<PublishEmbed client:load />
+<pre><code class="language-html">{snippet(publisher.src, publisher)}</code></pre>

@@ -17,8 +17,8 @@ posts under `src/pages/blog/`.
 
 Decided (maintainer): keep `cdn.moq.dev` as the live relay, use `api.kixel.ai`
 with the v1 try API (`/v1/try/token`, `/v1/try/watch`, ISO date string
-`expiresAt`). Staging and local development already use v1; `PUBLIC_TRY_API` in
-each `.env.<mode>` selects the shape, and only `.env.live` still sets `legacy`.
+`expiresAt`). Staging and local development already use v1. The hosted
+publisher and player own their API configuration in `moq-dev/demos`.
 
 Steps:
 
@@ -39,14 +39,12 @@ Steps:
     `src/pages/blog/` unchanged as historical record. (`sites/env.d.ts` named
     in the issue no longer exists on `main`; `ImportMetaEnv` lives in root
     `env.d.ts`.)
-- Update `sites/lib/try.ts` and `sites/lib/try.test.ts` (and callers in
-  `src/lib/try.ts`, `sites/pub/src/main.ts`, `sites/watch/src/main.ts` if
-  affected) for `api.kixel.ai`'s `/v1/try/*` routes and ISO date string
-  `expiresAt`: delete the legacy `/try/*` + numeric `expiresAt` shape and the
-  `PUBLIC_TRY_API` selector (`.env.*`, `env.d.ts`, `README.md`) so every
-  environment uses v1 directly.
-- Run `just ci` and `just build live`, confirm the built live output points at
-  `https://kixel.ai`, `https://api.kixel.ai`, and `https://cdn.moq.dev`, and
+- Coordinate the hosted publisher and player migration in `moq-dev/demos`.
+  Update `sites/lib/try.ts`, its tests, and callers there for `api.kixel.ai`'s
+  `/v1/try/*` routes and ISO date string `expiresAt`. Delete the legacy shape
+  and `PUBLIC_TRY_API` selector there once every environment uses v1.
+- Run `just ci` and `just build live`, confirm the live links point at
+  `https://kixel.ai`, the API at `https://api.kixel.ai` and relay at `https://cdn.moq.dev`, and
   verify after the `release` deploy that anonymous publishing
   (`POST /v1/try/token`) and opening the tokenless share link in a separate
   browser session (`POST /v1/try/watch`) both succeed.

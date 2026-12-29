@@ -13,7 +13,6 @@
         "@moq/publish": "workspace:*",
         "@moq/watch": "workspace:*",
         "astro": "^7.5.2",
-        "highlight.js": "^11.13.0",
         "solid-js": "^1.9.21",
       },
       "devDependencies": {
@@ -36,6 +35,7 @@
         "@types/node": "^26.6.12",
         "hast-util-from-html": "^2.1.0",
         "hast-util-to-mdast": "^10.1.4",
+        "highlight.js": "^11.13.0",
         "mdast-util-gfm": "^3.1.0",
         "mdast-util-to-markdown": "^2.2.6",
         "rolldown": "^1.4.0",

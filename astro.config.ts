@@ -9,7 +9,7 @@ import { markdown } from "./src/lib/markdown.ts";
 import { media } from "./src/lib/media.ts";
 import { markdownPath, SITE, workerFirst } from "./src/lib/site.ts";
 
-// Colors come from the --astro-code-* variables in global.css, shared with highlight.js.
+// Colors come from the --astro-code-* variables in global.css.
 const codeTheme = createCssVariablesTheme({ variablePrefix: "--astro-code-" });
 // The stock theme paints HTML tag names like quoted strings, so `<script type="module">` reads as one color.
 codeTheme.tokenColors?.push({ scope: "entity.name.tag", settings: { foreground: "var(--astro-code-token-keyword)" } });

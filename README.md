@@ -25,8 +25,8 @@ Join the [Discord](https://discord.moq.dev) for updates and discussion.
 
 ## Broadcast URLs and relays
 
-- **moq.dev `/watch`** requires both `?project=` and `&name=`, for example
-  `/watch?project=demo&name=bbb.hang`. There is no implicit project. The public
+- **moq.dev `/watch`** embeds the hosted player and requires both `?project=`
+  and `&name=`, for example `/watch?project=demo&name=bbb.hang`. There is no implicit project. The public
   `demo` streams and `anon` sandbox remain available.
 - **Standalone sites (`moq.pub`, `moq.watch`)** use `/<project>/<broadcast>`,
   for example `https://moq.pub/anon/YOUR_NAME.hang` and
@@ -39,9 +39,9 @@ Join the [Discord](https://discord.moq.dev) for updates and discussion.
 
 Media connects directly to the relay — either a local server from
 [moq-dev/moq](https://github.com/moq-dev/moq) or a public relay such as
-`cdn.moq.dev`. Private broadcasts (the `try` project) also mint short-lived
-credentials on `PUBLIC_API_URL`: `PUBLIC_TRY_API="v1"` calls `/v1/try/token` and
-`/v1/try/watch`, while `"legacy"` calls `/try/token` and `/try/watch`.
+`cdn.moq.dev`. **moq.dev `/publish`** embeds the hosted publisher. The hosted
+sites mint short-lived credentials for private broadcasts (the `try` project)
+and generate share links without the publish token.
 
 ## Setup
 
@@ -104,9 +104,11 @@ beside the title. The build shrinks long titles and fails if they still overflow
 
 The repo-root `.env.<mode>` files (`development`, `staging`, `live`) configure
 the API, relay, publisher, and player URLs together (`development` and `live`
-also configure `/voice`). For a local `moq.pro` stack, override
-`PUBLIC_API_URL` and `PUBLIC_RELAY_URL` with the ports printed by `just dev` in
-that repository.
+also configure `/voice`). Development embeds the staging sites by default.
+To run the embeds locally, start `demos/sites` and set `PUBLIC_PUBLISH_URL` to
+`http://localhost:5174` and `PUBLIC_WATCH_URL` to `http://localhost:5173`.
+Configure the relay and API for those sites in `demos`. For `/boy` and `/carla`,
+set `PUBLIC_RELAY_URL` in this repo to your local relay's URL.
 
 ### Local `/voice` development
 

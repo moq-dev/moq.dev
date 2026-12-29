@@ -1,9 +1,9 @@
 ---
 import WatchEmbed from "@/components/watch-embed.tsx";
+import { player, watchUrl } from "@/lib/embed";
 
-// The snippet needs the broadcast from the URL, so the build renders a generic one in its place,
-// which the page's Markdown version carries. A build without a mode has no .env file and gets live's URL.
-const example = `<iframe src="${(import.meta.env.PUBLIC_WATCH_URL ?? "https://moq.watch").replace(/\/$/, "")}/<project>/<broadcast>" allow="autoplay; fullscreen" style="border:0;width:100%;aspect-ratio:16/9"></iframe>`;
+// Keep a generic example in the page's Markdown when there is no browser URL.
+const example = `<iframe src="${watchUrl.replace(/\/$/, "")}/<project>/<broadcast>" allow="${player.allow}" style="${player.style}"></iframe>`;
 ---
 
 <WatchEmbed client:only="solid-js">

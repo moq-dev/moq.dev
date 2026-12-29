@@ -200,9 +200,7 @@ table td:first-child {
 	text-align: right;
 }
 
-/* One syntax palette for both highlighters: Shiki's MDX blocks reference these
-   variables (see astro.config.ts), and the .hljs-* rules below map highlight.js's
-   client-side embeds onto the same colors. */
+/* Syntax palette for Shiki MDX blocks (see astro.config.ts). */
 :root {
 	--astro-code-foreground: #e2e8f0;
 	--astro-code-background: #020617;
@@ -215,34 +213,6 @@ table td:first-child {
 	--astro-code-token-punctuation: #94a3b8;
 	--astro-code-token-comment: #64748b;
 	--astro-code-token-link: #4ade80;
-}
-
-/* Unlayered so they beat the typography plugin's `pre code { color: inherit }`. */
-.hljs {
-	color: var(--astro-code-foreground);
-}
-.hljs-keyword,
-.hljs-built_in,
-.hljs-name {
-	color: var(--astro-code-token-keyword);
-}
-.hljs-string {
-	color: var(--astro-code-token-string);
-}
-.hljs-number,
-.hljs-literal {
-	color: var(--astro-code-token-constant);
-}
-.hljs-title,
-.hljs-attr {
-	color: var(--astro-code-token-function);
-}
-.hljs-tag,
-.hljs-punctuation {
-	color: var(--astro-code-token-punctuation);
-}
-.hljs-comment {
-	color: var(--astro-code-token-comment);
 }
 
 /* Subtle notebook grid wash for accent sections (hero, framed cards), kept off dense text. */
