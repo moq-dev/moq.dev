@@ -166,7 +166,9 @@ _serve +args:
 	exec bun astro "$@"
 
 # Print AI crawler and agent traffic to the moq.dev zone for the last 7 days.
+[positional-arguments]
 agent-traffic *args:
-	@CLOUDFLARE_OBSERVABILITY_TOKEN="$(bws secret list | jq -r '.[] | select(.key == "cloudflare-observability-token") | .value')" \
-	CLOUDFLARE_CRAWLER_HINTS_TOKEN="$(bws secret list | jq -r '.[] | select(.key == "cloudflare-moq-dev-crawler-hints") | .value')" \
-	bun tools/agent-traffic/report.ts {{args}}
+	@bws exec \
+		-e CLOUDFLARE_OBSERVABILITY_TOKEN=cloudflare-observability-token \
+		-e CLOUDFLARE_CRAWLER_HINTS_TOKEN=cloudflare-moq-dev-crawler-hints \
+		-- bun tools/agent-traffic/report.ts "$@"
