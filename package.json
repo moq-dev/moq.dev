@@ -22,11 +22,11 @@
 		"@moq/json": "workspace:*",
 		"@moq/publish": "workspace:*",
 		"@moq/watch": "workspace:*",
-		"astro": "^7.5.2",
+		"astro": "^7.5.3",
 		"solid-js": "^1.9.21"
 	},
 	"devDependencies": {
-		"@astrojs/mdx": "8.2.0",
+		"@astrojs/mdx": "8.2.1",
 		"@astrojs/rss": "^4.0.20",
 		"@astrojs/solid-js": "7.1.6",
 		"@astrojs/ts-content-mapper": "^0.2.1",
@@ -35,7 +35,7 @@
 		"@moq/common": "workspace:*",
 		"@moq/hang": "workspace:*",
 		"@moq/libav": "workspace:*",
-		"@microsoft/api-extractor": "7.61.1",
+		"@microsoft/api-extractor": "7.61.2",
 		"@tailwindcss/forms": "^0.5.11",
 		"@tailwindcss/typography": "^0.5.20",
 		"@tailwindcss/vite": "^4.3.5",
@@ -50,7 +50,7 @@
 		"mdast-util-to-markdown": "^2.2.6",
 		"rolldown": "^1.4.0",
 		"sharp": "^0.35.6",
-		"shiki": "^4.6.1",
+		"shiki": "^4.7.0",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^7.1.0",
 		"vite": "^8.4.1"
