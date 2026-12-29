@@ -2,7 +2,7 @@
 
 ## Goal
 
-Switch every live demo link, fallback link, `<moq-watch>` snippet, and CLI/GStreamer/README recipe on `moq.dev` from `demo/bbb.hang` to `demo/tos.hang` once `demo/tos.hang` is live on `cdn.moq.dev`, leaving frozen blog posts, test fixtures, decorative fanout/OG art, and historical social cards untouched.
+Switch every live demo link, fallback link, `<moq-watch>` snippet, and CLI/GStreamer/README recipe on `moq.dev` from `demo/bbb.hang` to `demo/tos.hang` once `demo/tos.hang` is live on `cdn.kixel.ai`, leaving frozen blog posts, test fixtures, decorative fanout/OG art, and historical social cards untouched.
 
 Non-goals: editing published blog posts (`src/pages/blog/update-00.mdx`, `open-for-business.mdx`, `moqbs.mdx`, `first-cdn.mdx` — frozen snapshots per `VISION.md`), unit-test fixtures, decorative art or historical release cards (`src/components/fanout/map.ts:49`, `src/pages/og/[kind]/[slug].png.ts:17`, `public/demo/bunny.svg`), or upstream/downstream repos (`moq-dev/demos` and `moq-dev/moq`, tracked in their own issues).
 
@@ -27,13 +27,13 @@ Steps:
   - `src/components/watch.tsx` — missing-parameter fallback link (`/watch?project=demo&name=tos.hang`, "Watch Tears of Steel").
   - `README.md:28-29` — `/watch` URL example (`/watch?project=demo&name=tos.hang`).
 - Verify:
-  - `curl -fsS https://cdn.moq.dev/fetch/demo/tos.hang/catalog.json` returns HTTP 200 with video and audio tracks.
+  - `curl -fsS https://cdn.kixel.ai/fetch/demo/tos.hang/catalog.json` returns HTTP 200 with video and audio tracks.
   - `just ci` passes (`just check`, `just test`, live `just build`, `scripts/check-pages.ts`, Nix Bun-version check).
   - In `just dev`, confirm `/`, `/demo`, `/watch` (missing params fallback), and `/watch?project=demo&name=tos.hang` render cleanly and play live video + audio.
 
 ## Waiting
 
-- moq-dev/moq.pro: `demo/tos.hang` must be live on `cdn.moq.dev` (from `moq-dev/moq.pro`'s `quest/m2/yc-launch-wedges/demo-tos-stream.md`) before cutting over `moq.dev`; verify with `curl -fsS https://cdn.moq.dev/fetch/demo/tos.hang/catalog.json` returning HTTP 200 with video and audio tracks.
+- kixel.ai: `demo/tos.hang` must be live on `cdn.kixel.ai` before cutting over `moq.dev`. Verify with `curl -fsS https://cdn.kixel.ai/fetch/demo/tos.hang/catalog.json` returning HTTP 200 with video and audio tracks.
 
 ## Closes
 

@@ -34,9 +34,8 @@ Steps:
 - Use a small `POST /v1/try/token` helper against `PUBLIC_API_URL` or a shared
   import from `moq-dev/demos`. Return the name, separate publish and watch URLs
   using their respective tokens, and the expiry as a `Date`. The publish token
-  cannot subscribe. If live still uses the legacy API, select its `/try/token`
-  route and numeric expiry at build time for live until the v1 migration lands.
-  Verify both configured shapes before release.
+  cannot subscribe. All environments use the v1 API with an ISO date string
+  for `expiresAt`.
 - Add `src/pages/lab.mdx` and a client-only component like
   `src/components/carla.tsx` (`assets("/assets/")` and the publish and watch
   support elements):
@@ -63,7 +62,3 @@ Steps:
 ## Closes
 
 - [#384](https://github.com/moq-dev/moq.dev/issues/384)
-
-## Related
-
-- [Point live links and API from moq.pro to kixel.ai](/quest/m2/live-kixel-ai.md) - switches the live API used to mint lab tokens

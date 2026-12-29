@@ -6,7 +6,7 @@
 //   just cards e2ee       # one or more slugs
 //   just cards --html     # also keep the HTML, to tweak in a browser
 //
-// The look is moq.pro's splash page, shared with moq.pro's copy of this tool:
+// The look follows kixel.ai's splash page:
 // slate grid wash, bold system-font headline, JetBrains Mono for code.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

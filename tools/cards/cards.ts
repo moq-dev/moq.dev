@@ -1,7 +1,7 @@
 // The announcement cards for the open-source stack (crates + npm packages), one
 // entry per post. `just cards` turns each into a 2400x1350 PNG for
 // X/Bluesky/Discord (the format Bun uses for its "in the next version" posts).
-// CDN announcements live in moq.pro's copy of this tool. Copy conventions:
+// Copy conventions:
 //
 // - `title` is the headline. `**word**` gets moq.dev's hand-drawn green stroke, so
 //   save it for the one phrase the post is about.
@@ -140,7 +140,7 @@ export const CARDS: Card[] = [
 		eyebrow: "moq-cli 0.12",
 		title: "Watch without **a browser**.",
 		sub: "`moq play` decodes H.264, H.265, AV1, Opus, and AAC with the platform's hardware decoder, into a native window synced to the speaker.",
-		code: "$ moq --connect https://cdn.moq.dev/demo --broadcast bbb.hang play",
+		code: "$ moq --connect https://cdn.kixel.ai/demo --broadcast bbb.hang play",
 		image: "bbb.jpg",
 		note: "watch the bunny boye",
 	},
@@ -150,9 +150,9 @@ export const CARDS: Card[] = [
 		title: "Mesh the LAN with **zero config**.",
 		sub: "`--cluster-lan` meshes every MoQ process on the network over mDNS. Add `--connect` and each viewer takes the shortest path: peer-to-peer on the LAN, the CDN otherwise.",
 		code: [
-			"$ moq --cluster-lan --connect cdn.moq.dev --broadcast cam.hang import capture  # camera",
+			"$ moq --cluster-lan --connect cdn.kixel.ai/anon --broadcast cam.hang import capture  # camera",
 			"$ moq --cluster-lan --broadcast cam.hang play                                  # LAN: peer-to-peer",
-			"$ moq --connect cdn.moq.dev --broadcast cam.hang play                          # elsewhere: CDN",
+			"$ moq --connect cdn.kixel.ai/anon --broadcast cam.hang play                          # elsewhere: CDN",
 		].join("\n"),
 		note: "there's no place like home",
 	},

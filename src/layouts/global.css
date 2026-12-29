@@ -4,7 +4,7 @@
 @plugin "@tailwindcss/forms";
 
 /*
- * Semantic tokens matching moq.pro's @moq/brand: dark slate hierarchy with
+ * Semantic tokens matching kixel.ai's @moq/brand: dark slate hierarchy with
  * Signal Green (#22c55e) for primary action/live state and hand-drawn art.
  */
 @theme {

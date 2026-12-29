@@ -19,7 +19,7 @@ const [leadPost, ...recentPosts] = posts;
 const formatDate = (date: string) =>
 	new Date(date).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 
-const proUrl = import.meta.env.MODE === "staging" ? "https://kixel.wtf" : "https://moq.pro";
+const proUrl = import.meta.env.MODE === "staging" ? "https://kixel.wtf" : "https://kixel.ai";
 
 const demos = [
 	{
@@ -185,7 +185,7 @@ const useCases = [
 				>
 					<code class="min-w-0 font-code wrap-anywhere text-ink-2">
 						<span class="text-slate-500">&lt;</span><span class="text-accent-ink">moq-watch</span>{" "}
-						<span class="text-[#c4b5fd]">url</span>=<span class="text-[#fde68a]">"https://cdn.moq.dev/demo"</span>{" "}
+						<span class="text-[#c4b5fd]">url</span>=<span class="text-[#fde68a]">"https://cdn.kixel.ai/demo"</span>{" "}
 						<span class="text-[#c4b5fd]">name</span>=<span class="text-[#fde68a]">"bbb.hang"</span><span class="text-slate-500">&gt;</span>
 						<span class="block pl-[2ch] text-accent-ink">&lt;canvas&gt;&lt;/canvas&gt;</span>
 						<span class="text-accent-ink">&lt;/moq-watch&gt;</span>
@@ -494,7 +494,7 @@ const useCases = [
 				<div class="flex flex-col border-t border-line pt-10 md:border-l md:border-t-0 md:pl-10 md:pt-0">
 					<span class="label text-accent-ink!">Managed CDN</span>
 					<h3 class="display mt-2 flex items-center gap-2.5 text-[1.45rem]">
-						moq.pro
+						kixel.ai
 						<img src="/layout/pro-icon.svg" class="h-6 w-auto" alt="" />
 					</h3>
 					<p class="mt-3 text-[0.95rem] leading-relaxed text-ink-3">

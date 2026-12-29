@@ -118,7 +118,7 @@ With FFmpeg installed, pipe the live Big Buck Bunny broadcast to `ffplay`.
 `--max-delay 500ms` tells `moq` when to skip a stalled group of frames.
 
 ```bash
-moq --connect https://cdn.moq.dev/demo \
+moq --connect https://cdn.kixel.ai/demo \
   --broadcast bbb.hang export fmp4 --max-delay 500ms \
   | ffplay -
 ```
@@ -136,7 +136,7 @@ cargo install moq-cli --version '~0.22' --features play,capture,openh264
 Make sure the Cargo binary comes first on your `PATH`, then play Big Buck Bunny.
 
 ```bash
-moq --connect https://cdn.moq.dev/demo \
+moq --connect https://cdn.kixel.ai/demo \
   --broadcast bbb.hang play
 ```
 
@@ -144,7 +144,7 @@ To publish your default camera and microphone, replace `YOUR_NAME` with a unique
 Anyone can watch broadcasts in the public `anon` project.
 
 ```bash
-moq --connect https://cdn.moq.dev/anon \
+moq --connect https://cdn.kixel.ai/anon \
   --broadcast YOUR_NAME.hang import capture
 ```
 
@@ -160,7 +160,7 @@ ffmpeg -re \
   -c:a aac \
   -f mp4 \
   -movflags cmaf+separate_moof+delay_moov+skip_trailer -frag_duration 1000 - \
-  | moq --connect https://cdn.moq.dev/anon \
+  | moq --connect https://cdn.kixel.ai/anon \
       --broadcast YOUR_NAME.hang import fmp4
 ```
 
@@ -169,7 +169,7 @@ While publishing, open `https://moq.watch/anon/YOUR_NAME.hang` or
 You can also play the broadcast in another terminal.
 
 ```bash
-moq --connect https://cdn.moq.dev/anon \
+moq --connect https://cdn.kixel.ai/anon \
   --broadcast YOUR_NAME.hang export fmp4 --max-delay 500ms \
   | ffplay -
 ```
@@ -178,7 +178,7 @@ To publish an existing H.264/AAC file without re-encoding it, remux it to MPEG-T
 
 ```bash
 ffmpeg -re -i input.mp4 -c copy -f mpegts -pes_payload_size 0 -muxdelay 0 - \
-  | moq --connect https://cdn.moq.dev/anon \
+  | moq --connect https://cdn.kixel.ai/anon \
       --broadcast YOUR_NAME.hang import ts
 ```
 
@@ -211,7 +211,7 @@ Watch the public demo by connecting both the video and audio pads.
 
 ```bash
 nix shell github:moq-dev/moq/release#moq-gst --command gst-launch-1.0 -e \
-  moqsrc name=src url=https://cdn.moq.dev/demo broadcast=bbb.hang \
+  moqsrc name=src url=https://cdn.kixel.ai/demo broadcast=bbb.hang \
   src.video_0 ! queue ! decodebin3 ! videoconvert ! autovideosink \
   src.audio_0 ! queue ! decodebin3 ! audioconvert ! autoaudiosink
 ```
@@ -225,7 +225,7 @@ nix shell github:moq-dev/moq/release#moq-gst --command gst-launch-1.0 -e \
     ! video/x-h264,stream-format=byte-stream,alignment=au ! mux.sink_0 \
   audiotestsrc is-live=true ! audioconvert \
     ! avenc_aac ! aacparse ! mux.sink_1 \
-  moqsink name=mux url=https://cdn.moq.dev/anon broadcast=YOUR_NAME.hang
+  moqsink name=mux url=https://cdn.kixel.ai/anon broadcast=YOUR_NAME.hang
 ```
 
 Open `https://moq.watch/anon/YOUR_NAME.hang` while the pipeline is running. For a webcam or screen share, swap `videotestsrc is-live=true` for your platform's source element such as `avfvideosrc`, `v4l2src`, `ximagesrc`, or `d3d11screencapturesrc`.

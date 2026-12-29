@@ -9,9 +9,8 @@ so it cannot split-version against `@moq/watch` and `@moq/publish`,
 and OG card tests cover `mesh: true`.
 
 Non-goals: removing `PUBLIC_API_URL` (kept for
-[/quest/m2/browser-latency-lab.md](/quest/m2/browser-latency-lab.md) and
-[/quest/m2/live-kixel-ai.md](/quest/m2/live-kixel-ai.md) to avoid churn and
-conflicts with open PR `#423`), removing `pkgs.python3` from `flake.nix`
+[/quest/m2/browser-latency-lab.md](/quest/m2/browser-latency-lab.md)),
+removing `pkgs.python3` from `flake.nix`
 (keeps `tools/rind/refresh.ts` runnable at near-zero cost), replacing
 `src/lib/media.ts` (deleted in
 [/quest/m2/bump-demos-submodule.md](/quest/m2/bump-demos-submodule.md) in favor

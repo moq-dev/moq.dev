@@ -39,7 +39,7 @@ Join the [Discord](https://discord.moq.dev) for updates and discussion.
 
 Media connects directly to the relay — either a local server from
 [moq-dev/moq](https://github.com/moq-dev/moq) or a public relay such as
-`cdn.moq.dev`. **moq.dev `/publish`** embeds the hosted publisher. The hosted
+`cdn.kixel.ai`. **moq.dev `/publish`** embeds the hosted publisher. The hosted
 sites mint short-lived credentials for private broadcasts (the `try` project)
 and generate share links without the publish token.
 
@@ -145,8 +145,10 @@ to Cloudflare:
 
 To release, open a PR from `main` into `release` and land it as a merge commit;
 backports are PRs directly onto `release`. Before merging a release PR, verify
-that the private `try` project in `moq.pro`'s live environment is deployed and
-seeded for these clients.
+that the hosted sites use `api.kixel.ai` for credentials and `cdn.kixel.ai` for
+media. Start a private broadcast on `moq.pub` and open its tokenless share link
+in a separate browser session. Confirm that `POST /v1/try/token` and
+`POST /v1/try/watch` succeed and that `moq.watch` plays the broadcast.
 
 For manual uploads from a workstation:
 
