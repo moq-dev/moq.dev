@@ -1,43 +1,36 @@
-# rind post data
+# `/blog/rind` snapshot data
 
-> Note: `src/components/rind/data/*.json` is a frozen Nov 2026 `/blog/rind` launch snapshot, and `tools/rind/refresh.ts` is historical (not maintained for newer `kixel-ai/rind` schemas).
+> Frozen snapshot: `src/components/rind/data/*.json` is the November 2026 `/blog/rind` launch snapshot. Published blog posts stay frozen, and `tools/rind/refresh.ts` is kept for provenance rather than maintained for newer `kixel-ai/rind` report schemas.
 
-The charts in `src/pages/blog/rind.mdx` read `src/components/rind/data/*.json`.
-Each file records its source: the rind commit, host, CPU, and date.
-Refresh them all just before posting, from rind main after its latest report collection, then run `just fix`.
+The interactive charts in `src/pages/blog/rind.mdx` read four JSON files in `src/components/rind/data/`. Each file records its source commit, host, CPU, and date.
 
-## Build cost and libraries
+## Build cost and libraries (`build.json`, `libraries.json`)
 
-Both come from a rind checkout at the commit being announced, after its nightly
-`bench` run and `admin/bench-report` collection:
+Generated from a `rind` checkout after its nightly `bench` run and `admin/bench-report` collection:
 
 ```bash
-bun tools/rind/refresh.ts build <rind>       # build.json: benchmarks/data/<host>.json's build_cost
-bun tools/rind/refresh.ts libraries <rind>   # libraries.json: every library's times and proofs, labeled by admin/bench-report (needs python3)
+bun tools/rind/refresh.ts build <rind>       # build.json from benchmarks/data/<host>.json build_cost
+bun tools/rind/refresh.ts libraries <rind>   # libraries.json from timings, benchmarks/verified.toml, and admin/bench-report (needs python3)
 ```
 
-`build` leaves out a host whose report skipped its build cost (a busy host does) and says so; rerun that host's report to bring it back.
-`libraries` charts the four hosts in `refresh.ts`'s `HOSTS`, Apple M4 included, timing rind on Mac with DIT held across each batch.
-`libraries` reads end-to-end proofs from `verified.toml`. Partial proofs, where a proven routine does the core math under unproven glue, live in `refresh.ts`'s `PARTIAL`, by architecture; recheck them against each library's source for each architecture when a locked version changes.
+- `build` omits any host whose report skipped build cost (for example when the host was busy) and warns about it.
+- `libraries` covers the four hosts in `refresh.ts`'s `HOSTS` (including Apple M4, where `rind` is timed with DIT held across each batch).
+- End-to-end proofs come from `benchmarks/verified.toml`; partial proofs (a verified core routine under unproven glue) are recorded per architecture in `refresh.ts`'s `PARTIAL`.
 
-## Runtimes
+## Runtimes (`runtimes.json`)
 
-Release-build Bun twice from the same commit, without and with rind (the prototype branch), on an idle host.
-Bun's flake ships a rustc whose LLVM trails its clang, and no `nasm`; inside `nix develop`, set `BUN_TOOLCHAIN_RUST` to the nightly in Bun's `rust-toolchain.toml` (rust-overlay has it) and put `nasm` on `PATH` before `bun run build:release`.
-Then, there, from this repository:
+Measured by release-building Bun twice from the same commit — stock and with the `rind` prototype branch — on a Linux host (the published snapshot ran on a shared host; see `source.load` and `source.note` in `src/components/rind/data/runtimes.json`). Inside Bun's `nix develop` shell, `BUN_TOOLCHAIN_RUST` was set to the nightly in Bun's `rust-toolchain.toml` (via `rust-overlay`) with `nasm` on `PATH` before `bun run build:release`, then timed on one pinned core across five alternating rounds:
 
 ```bash
 tools/rind/runtimes.sh <core> <bun-base>/build/release/bun <bun-rind>/build/release/bun <out>
 ```
 
-Copy `<out>` back, add the two Bun commits and the rind release the prototype builds on (0.2.1 or later) to its `source.json` under `bun`, then:
+After adding the two Bun commits and the `rind` release (0.2.1+) under `bun` in `<out>/source.json`, the medians were compiled with:
 
 ```bash
 bun tools/rind/refresh.ts runtimes <out> <out>/*.tsv
 ```
 
-## AI tally
+## AI tally (`tally.json`)
 
-`tally.json` contains the Opus-only subset of the final tally in [moq-dev/rind#499](https://github.com/moq-dev/rind/pull/499), with a `source` naming where it came from.
-The maintainer fixed November 7, 2026, at 14:32:11 PT as the stopping point. Keep that cutoff when refreshing the other charts.
-The receipt's usage, tokens, and list-price total cover only Claude Opus 5.5. Agent hours cover Claude Code sessions; human hours retain the tally's maintainer estimate.
+Contains the Claude Opus 5.5 subset of the final tally in [kixel-ai/rind#499](https://github.com/kixel-ai/rind/pull/499) (recorded in `tally.json` under its former `moq-dev/rind` URL), fixed at the November 7, 2026 14:32:11 PT cutoff. Agent hours count Claude Code sessions; human hours retain the tally's maintainer estimate.

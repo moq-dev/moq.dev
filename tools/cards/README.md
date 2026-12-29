@@ -1,44 +1,34 @@
-# Announcement cards
+# Cards and OG images
 
-Social cards for new open-source features, in the style Bun uses for its "in
-the next version" posts: one headline, optionally a grid of facts or a code
-block, 1200x675, posted as an image with a one-line caption. CDN announcements live in moq.pro's copy of this
-tool, which shares the look.
+Renders two kinds of 1200×675 PNG cards with Playwright Chromium:
 
-| file | what it is |
+- **Announcement cards** (`just cards`): 2x social images (2400×1350) for open-source feature posts — one headline, optional subtitle, and optionally a fact grid or syntax-highlighted code block. Written to `tools/cards/out/<slug>.png` (git-ignored). CDN announcements live in `moq.pro`'s copy of this tool.
+- **OG cards** (`just og`): 1x ImageMagick-optimized `og:image` PNGs (1200×675) committed to `public/layout/og.png`, `public/og/page/<page>.png`, and `public/og/blog/<slug>.png`.
+
+## Files
+
+| File | Role |
 | --- | --- |
-| `cards.ts` | The cards. Add one entry per post; the comment at the top documents the fields and the inline markup. |
-| `og.ts` | The committed OG cards and the fingerprint that flags a stale one. |
-| `render.ts` | Renders each card to `out/<slug>.png` with Playwright Chromium. Fails on a card whose content overflows rather than cropping it. |
-| `public/icons/cards/` | Traced tile icons. A hand-drawn `public/drawn/icon-<name>.svg` takes precedence when present. |
-| `jetbrains-mono-latin.woff2` | The code font, from moq.pro's splash page. The wordmark (`public/home/logo.svg`), underline stroke, and drawn icons come from the site. |
+| `cards.ts` | `OG_CARDS` (site/page OG cards) and `CARDS` (announcement cards + `OG_CARDS`). The header comment documents the fields and inline markup. |
+| `og.ts` | Builds per-blog-post cards from `src/pages/blog/*.mdx` frontmatter and fingerprints each card together with shared renderer assets (`RENDERER_FILES`). |
+| `og.lock.json` | Records the input fingerprint and PNG SHA-256 of every committed OG card. |
+| `render.ts` | Self-contained HTML/CSS renderer and Playwright screenshot runner. Fails if any card overflows rather than cropping it. |
+| `jetbrains-mono-latin.woff2` | Code font for announcement cards. Other fonts (`src/assets/fonts/`), wordmark (`public/home/logo.svg`), mark (`public/layout/favicon.svg`), and icons (`public/drawn/icon-*.svg`, `public/icons/cards/*.svg`) come from the site. |
 
-`just cards` and `just og` enter the art shell automatically when needed.
-Use `nix develop .#art` to run the renderer directly.
+## Usage
 
-```sh
-just cards            # every card
-just cards e2ee       # one or more slugs
-just cards --html     # also write out/<slug>.html, to tweak the layout in a browser
-```
-
-Change the look in `render.ts`, not per card.
-
-`out/` is ignored. A card is retired from `cards.ts` once posted; the git
-history keeps it.
-
-## OG cards
-
-The site's `og:image` cards are committed: `OG_CARDS` in `cards.ts` (the
-default `public/layout/og.png` and one `public/og/page/<page>.png` per page),
-plus one `public/og/blog/<slug>.png` per blog post, built from its frontmatter
-by `og.ts`.
+`just cards` and `just og` enter `nix develop .#art` automatically when Playwright or Chromium is not on the environment.
 
 ```sh
-just og               # render every OG card at 1x into public/
-just og og-blog-rind  # one or more slugs
+just cards               # render every card in CARDS at 2x to tools/cards/out/
+just cards e2ee          # render specific slug(s)
+just cards --html        # also write tools/cards/out/<slug>.html for browser tweaking
+
+just og                  # render and optimize every OG card at 1x into public/ and update og.lock.json
+just og og-blog-rind     # render specific OG card slug(s)
 ```
 
-`og.lock.json` records the inputs each card was rendered from. `bun test` fails
-when a card is missing, orphaned, or stale (say, after a post's title changes),
-so rerun `just og` and commit the PNGs with the lock.
+- Change card styling in `render.ts`, not per card.
+- For tile icons, `public/drawn/icon-<name>.svg` takes precedence over `public/icons/cards/<name>.svg`.
+- Retire announcement cards from `cards.ts` once posted (git history is the archive).
+- `bun test` (`scripts/check-og.test.ts`) fails when any committed OG card is missing, orphaned, wrong-sized, or stale (for example after editing a post title, redrawing a cover, or updating `render.ts` or any file in `RENDERER_FILES`). Rerun `just og` and commit the updated PNGs with `og.lock.json`.

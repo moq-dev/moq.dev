@@ -2,76 +2,108 @@
 	<img height="128px" src="https://github.com/moq-dev/moq/blob/main/.github/logo.svg" alt="Media over QUIC">
 </p>
 
-This repository contains the code for [moq.dev](https://moq.dev) — the blog and
-thin demo mounts, in `src/`. The interactive demos (`@moq/demo-boy`,
+Code for [moq.dev](https://moq.dev) — the Media over QUIC blog, use-case pages,
+`/huh` explainer, and thin demo mounts. Interactive demos (`@moq/demo-boy`,
 `@moq/demo-carla`, `@moq/demo-voice`) and the standalone
-[moq.pub](https://moq.pub) and [moq.watch](https://moq.watch) player sites live
-in [moq-dev/demos](https://github.com/moq-dev/demos) (mounted here via the
-`demos` submodule).
-
-The moq.dev watch page requires both `?project=` and `&name=`, for example
-`/watch?project=demo&name=bbb.hang`. There is no implicit project. Explicit
-public `demo` streams and the `anon` sandbox remain available.
-
-For a named broadcast on the standalone player sites, use `/<project>/<broadcast>`,
-for example `https://moq.pub/anon/YOUR_NAME.hang` and
-`https://moq.watch/anon/YOUR_NAME.hang`. Use `?relay=<url>` to override the
-relay base URL. Each site appends the project and forwards `?jwt=<token>` to the
-relay. Never share a publish token with viewers.
-
-Media connects directly to the relay. Private demos also mint credentials on the
-API configured by `PUBLIC_API_URL`: `PUBLIC_TRY_API="v1"` calls `/v1/try/token`
-and `/v1/try/watch`, and `"legacy"` calls `/try/token` and `/try/watch`.
-You'll either need to run a local server using [moq](https://github.com/moq-dev/moq) or use a public server such as `cdn.moq.dev`.
+[moq.pub](https://moq.pub) and [moq.watch](https://moq.watch) sites live in
+[moq-dev/demos](https://github.com/moq-dev/demos) (`demos` submodule); the core
+protocol, libraries, and reference docs live in
+[moq-dev/moq](https://github.com/moq-dev/moq) (`moq` submodule).
 
 Join the [Discord](https://discord.moq.dev) for updates and discussion.
 
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/` | Astro static site: pages, blog posts (`src/pages/blog/`), `/huh` diagrams, and thin demo mounts. |
+| `worker/` | Cloudflare Worker (`wrangler.jsonc`): `Accept: text/markdown` negotiation, Go vanity imports (`moq.dev/moq`, `moq.dev/moq-ffi`), `POST /voice/token`, 404 fallback, and staging `X-Robots-Tag: noindex`. |
+| `public/` | Static assets, traced SVGs, generated OG cards (`public/og/`), `_headers`, and `_redirects`. |
+| `scripts/` | Build checks: social-card validation (`check-og.ts`), rendered HTML/canonical checks (`check-pages.ts`), and staging `_headers` generation (`headers.ts`). |
+| `tools/` | Maintainer scripts: [cards & OG images](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), [frozen `/blog/rind` snapshot tools](tools/rind/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
+| `moq/`, `demos/` | Git submodules providing `@moq/*` and `@moq/demo-*` workspace packages. |
+
+## Broadcast URLs and relays
+
+- **moq.dev `/watch`** requires both `?project=` and `&name=`, for example
+  `/watch?project=demo&name=bbb.hang`. There is no implicit project. The public
+  `demo` streams and `anon` sandbox remain available.
+- **Standalone sites (`moq.pub`, `moq.watch`)** use `/<project>/<broadcast>`,
+  for example `https://moq.pub/anon/YOUR_NAME.hang` and
+  `https://moq.watch/anon/YOUR_NAME.hang`.
+- **Query overrides**: `?relay=<url>` overrides the relay base URL,
+  `?cloudflare=<label>` targets `https://<label>.cloudflare.mediaoverquic.com`
+  (mutually exclusive with `?relay=`), and `?jwt=<token>` is forwarded to the
+  relay. Each site appends `/<project>` to the relay base URL. Never share a
+  publish token with viewers.
+
+Media connects directly to the relay — either a local server from
+[moq-dev/moq](https://github.com/moq-dev/moq) or a public relay such as
+`cdn.moq.dev`. Private broadcasts (the `try` project) also mint short-lived
+credentials on `PUBLIC_API_URL`: `PUBLIC_TRY_API="v1"` calls `/v1/try/token` and
+`/v1/try/watch`, while `"legacy"` calls `/try/token` and `/try/watch`.
+
 ## Setup
 
-The toolchain (`bun`, `node`, `just`) is pinned in `flake.nix`:
+The toolchain (`bun`, Node.js 24, `just`, Python 3) is pinned in `flake.nix`:
 
 ```bash
+git submodule update --init
 nix develop -c just dev
 ```
 
-The Nix shell supports Linux (x86-64 and ARM64) and Apple Silicon macOS.
-Intel Macs should use the manual setup below; the pinned nixpkgs no longer
-supports Intel macOS.
+The Nix shell supports Linux (x86-64 and ARM64) and Apple Silicon macOS
+(the pinned nixpkgs does not support Intel macOS; Intel Macs should use the
+manual setup below without `nix` on `PATH`). With
+[direnv](https://direnv.net/), `direnv allow` loads the shell automatically on
+`cd`. Coding agents inherit their launching shell, so start them inside it
+(for example `nix develop -c claude`). Running `just check` or `just ci` also
+requires the host
+[`quest`](https://github.com/kixel-ai/quest/blob/main/SETUP.md) CLI on `PATH`.
 
-With [direnv](https://direnv.net/) installed, `direnv allow` loads that shell
-automatically on every `cd` into the repo.
-Coding agents inherit the shell that launched them, so start one inside that
-shell, such as `nix develop -c claude`.
-Running `just check` or `just ci` also uses the host [`quest`](https://github.com/kixel-ai/quest/blob/main/SETUP.md) CLI on `PATH`.
-
-Don't have Nix? Install `bun`, Node.js 24, `just`, and Python 3 yourself, matching the `bun`
-version in `packageManager`. You still need `nix` on your `PATH`: the `@moq/*`
-packages build from the `moq` submodule, and its `@moq/libav` is built with Nix.
-Either way, fetch the `moq` and `demos` submodules and install with `bun`:
+Without Nix, install `bun` (matching `packageManager` in `package.json`),
+Node.js 24, `just`, and Python 3, then initialize submodules and install:
 
 ```bash
 git submodule update --init
 bun i
 ```
 
+When `nix` is on `PATH`, `bun i` builds `@moq/libav` from the `moq` submodule
+(so on Intel Macs, keep `nix` off `PATH` or the Nix build will fail on
+`x86_64-darwin`); without `nix`, it downloads the matching published
+`@moq/libav` tarball from npm (Nix is still required for unreleased
+`@moq/libav` versions, `just ci`'s flake pin check, and the `.#art` shell used
+by `just cards` / `just og` / `just trace`).
+
 ## Development
 
-Run a development web server:
+| Command | What it does |
+| --- | --- |
+| `just dev` | Start the Astro dev server (`bun astro dev --open`). |
+| `just check` | Run Biome lint/format check, TypeScript typecheck, and `quest check`. |
+| `just test` | Run the Bun test suite (`bun test`). |
+| `just ci` | Run `check`, `test`, live `build`, `scripts/check-pages.ts`, and the Nix Bun-version check. Run locally before pushing (no CI runs on PRs). |
+| `just build [mode]` | Build Astro (`live` by default, or `staging`), verify OG cards, and write `dist/_headers`. |
+| `just prod` | Build in `live` mode and run `astro preview`. |
+| `just fix` | Run `bun i` and `biome check --fix`. |
+| `just og` / `just cards` | Render OG cards into `public/` or social cards into `tools/cards/out/` (uses `nix develop .#art`). |
+| `just trace <files...>` | Trace hand-drawn PNG/SVG art into SVGs (uses `nix develop .#art`). |
+| `just agent-traffic [YYYY-MM-DD]` | Print 7-day Cloudflare AI crawler and agent traffic for `moq.dev` (reads tokens via `bws`). |
 
-```bash
-just dev         # moq.dev
-```
+The repo-root `.env.<mode>` files (`development`, `staging`, `live`) configure
+the API, relay, publisher, and player URLs together (`development` and `live`
+also configure `/voice`). For a local `moq.pro` stack, override
+`PUBLIC_API_URL` and `PUBLIC_RELAY_URL` with the ports printed by `just dev` in
+that repository.
 
-The repo-root `.env.<mode>` files configure the API, relay, publisher, and player
-URLs together. For a local moq.pro stack, override `PUBLIC_API_URL` and
-`PUBLIC_RELAY_URL` with the ports printed by `just dev` in that repository.
+### Local `/voice` development
 
-### /voice
-
-A call needs a token from the Worker's `POST /voice/token` (`@moq/demo-voice/worker`), which `just dev`
-doesn't serve. To try one locally, run a relay that verifies a test key for the `voice` project
-and lets anyone subscribe to `voice/status`, and a voice worker on it, then serve the built site with
-the Worker:
+A `/voice` call requests a relay token from the Worker's `POST /voice/token`
+(`@moq/demo-voice/worker`), which `just dev` does not serve. To test it locally,
+run a relay that verifies a test key for the `voice` project and allows
+unauthenticated subscriptions to `voice/status`, run a voice worker against it,
+and serve the built site through Wrangler:
 
 ```bash
 moq auth generate --out voice.jwk
@@ -79,27 +111,39 @@ printf 'VOICE_KEY=%s\nTURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA\n
 bun astro build --mode development && bunx wrangler dev
 ```
 
-The Turnstile keys are Cloudflare's always-passing test keys. Deployed sites set `PUBLIC_VOICE_RELAY_URL`,
-`PUBLIC_VOICE_PROJECT` and `PUBLIC_TURNSTILE_SITE_KEY` in `.env.<mode>`, `VOICE_PROJECT` in `wrangler.jsonc`, and the
-`VOICE_KEY` and `TURNSTILE_SECRET_KEY` Worker secrets; without them `/voice` says it isn't set up.
+The Turnstile keys in `.env.development` and above are Cloudflare's
+always-passing test keys. `/voice` is configured only in `development` and
+`live` (not `staging`): those environments set `PUBLIC_VOICE_RELAY_URL`,
+`PUBLIC_VOICE_PROJECT`, and `PUBLIC_TURNSTILE_SITE_KEY` in `.env.<mode>`,
+`VOICE_PROJECT` in `wrangler.jsonc`, and the `VOICE_KEY` and
+`TURNSTILE_SECRET_KEY` Worker secrets. On `staging` (or whenever these are
+unset), `/voice` reports that it is not configured.
 
 ## Deploy
 
-GitHub Actions (`.github/workflows/deploy.yml`) deploys `moq.dev` to Cloudflare:
-every push to `main` deploys staging (`new.moq.dev`), and every push to the
-protected `release` branch deploys production (`moq.dev`). (`moq.pub` and
-`moq.watch` deploy from [moq-dev/demos](https://github.com/moq-dev/demos).) To
-release, open a PR from `main` into `release` and land it as a merge commit;
-backports are PRs onto `release`. Before merging a release PR, check that the
-private `try` project in moq.pro's live environment is deployed and seeded for
-these clients.
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) deploys `moq.dev`
+to Cloudflare:
 
-`just deploy` builds and uploads from a laptop instead, staging by default;
-`just deploy live` goes to production.
+- Pushing to `main` deploys **staging** (`new.moq.dev`, marked `noindex`).
+- Pushing to the protected `release` branch deploys **production** (`moq.dev`).
+- `moq.pub` and `moq.watch` deploy from
+  [moq-dev/demos](https://github.com/moq-dev/demos).
+
+To release, open a PR from `main` into `release` and land it as a merge commit;
+backports are PRs directly onto `release`. Before merging a release PR, verify
+that the private `try` project in `moq.pro`'s live environment is deployed and
+seeded for these clients.
+
+For manual uploads from a workstation:
+
+```bash
+just deploy       # staging (new.moq.dev)
+just deploy live  # production (moq.dev)
+```
 
 ## License
 
 Licensed under either:
 
--   Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
--   MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or https://www.apache.org/licenses/LICENSE-2.0)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or https://opensource.org/licenses/MIT)
