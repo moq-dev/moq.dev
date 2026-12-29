@@ -1,5 +1,4 @@
 /// <reference types="astro/client" />
-/// <reference path="./moq/js/common/worklet.d.ts" />
 
 // The repo-root .env.<mode> files, read by the Astro site.
 interface ImportMetaEnv {

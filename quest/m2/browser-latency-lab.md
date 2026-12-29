@@ -29,8 +29,8 @@ keeping both).
 
 Steps:
 
-- Bump the `moq` submodule past the lab element, add its package and any new
-  workspace dependencies to `package.json`, and regenerate `bun.lock`.
+- Add the published lab package from npm to `package.json` and regenerate
+  `bun.lock`.
 - Use a small `POST /v1/try/token` helper against `PUBLIC_API_URL` or a shared
   import from `moq-dev/demos`. Return the name, separate publish and watch URLs
   using their respective tokens, and the expiry as a `Date`. The publish token
@@ -58,7 +58,7 @@ Steps:
 
 ## Waiting
 
-- moq-dev/moq: the lab must land as an importable element that takes separate publish and watch URLs ([moq-dev/moq#14113](https://github.com/moq-dev/moq/issues/14113), planned in [web-latency-lab-and-compose](https://github.com/moq-dev/moq/blob/main/quest/0.24/web-latency-lab-and-compose.md)). Cleared once a package on `moq-dev/moq` `main` lists the lab element in its `package.json` `exports` and the element accepts both URLs and a broadcast name.
+- moq-dev/moq: the lab must be published to npm as an importable element that takes separate publish and watch URLs ([moq-dev/moq#14113](https://github.com/moq-dev/moq/issues/14113), planned in [web-latency-lab-and-compose](https://github.com/moq-dev/moq/blob/main/quest/0.24/web-latency-lab-and-compose.md)). Cleared once the published npm package lists the lab element in its `package.json` `exports` and the element accepts both URLs and a broadcast name.
 
 ## Closes
 

@@ -31,7 +31,7 @@
           # Astro and Vite rely on Node even when launched with Bun.
           shell.packages = [
             pkgs.nodejs_24
-            # moq/js/libav/stage.ts uses python3 as the cross-process build lock holder.
+            # tools/rind/refresh.ts reads the benchmark report with python3.
             pkgs.python3
           ];
 
@@ -41,8 +41,6 @@
                 bun
                 nodejs_24
                 just
-                # moq/js/libav/stage.ts uses python3 as the cross-process build lock holder.
-                python3
                 imagemagick
                 librsvg
                 potrace

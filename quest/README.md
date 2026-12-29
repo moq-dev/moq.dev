@@ -12,7 +12,7 @@ thin demo mounts.
 
 - Protocol, player, publisher, and new interactive lab work belongs in
   [moq-dev/moq](https://github.com/moq-dev/moq/tree/main/quest) and arrives here
-  only as a `moq` submodule bump.
+  through published `@moq/*` packages from npm.
 - Interactive demos (`boy`, `carla`, `world`, `voice`) and the standalone
   `moq.pub`/`moq.watch` sites belong in
   [moq-dev/demos](https://github.com/moq-dev/demos) and arrive here as a `demos`

@@ -15,7 +15,7 @@
 
 ## Anti-Goals
 
-- **No scope creep into the thin shell.** Reference docs and the agent skill live at `doc.moq.dev`, benchmarks at `bench.moq.dev` / upstream `bench/`, protocol/player/lab code in `moq-dev/moq`, interactive demos and `moq.pub`/`moq.watch` in `moq-dev/demos`, and package/release-distribution Workers in a dedicated infra repo. Link, redirect, or mount via submodules—never add new synthetic network simulators, mirrored docs, duplicate benchmark pipelines, or release-distribution Workers here.
+- **No scope creep into the thin shell.** Reference docs and the agent skill live at `doc.moq.dev`, benchmarks at `bench.moq.dev` / upstream `bench/`, protocol/player/lab code in `moq-dev/moq`, interactive demos and `moq.pub`/`moq.watch` in `moq-dev/demos`, and package/release-distribution Workers in a dedicated infra repo. Link, redirect, or mount via npm packages and the `demos` submodule—never add new synthetic network simulators, mirrored docs, duplicate benchmark pipelines, or release-distribution Workers here.
 - **No over-hardening.** Reject cross-repo doc scrapers, recurring audit quests, and retroactive blog errata.
 - **No fake numbers or stolen bandwidth.** Never publish CI-runner benchmarks; never auto-connect streams on `/` or explainer pages (dedicated players like `/watch`, `/boy`, and `/carla` connect on load), and never prompt for camera/mic before a user action.
 - **No corporate smoothing.** Never invent marketing taglines or sanitize the site's weirdness.

@@ -7,21 +7,14 @@
 		"demos/shared/ui",
 		"demos/boy/web",
 		"demos/carla/web",
-		"demos/world/web",
-		"demos/voice",
-		"moq/js/*"
+		"demos/voice"
 	],
-	"scripts": {
-		"postinstall": "bun run --cwd moq/js/libav build"
-	},
 	"dependencies": {
-		"@moq/auth": "workspace:*",
 		"@moq/demo-boy": "workspace:*",
 		"@moq/demo-carla": "workspace:*",
 		"@moq/demo-voice": "workspace:*",
-		"@moq/json": "workspace:*",
-		"@moq/publish": "workspace:*",
-		"@moq/watch": "workspace:*",
+		"@moq/publish": "^0.22.1",
+		"@moq/watch": "^0.22.1",
 		"astro": "^7.5.2",
 		"solid-js": "^1.9.21"
 	},
@@ -31,11 +24,8 @@
 		"@astrojs/solid-js": "7.1.6",
 		"@astrojs/ts-content-mapper": "^0.2.1",
 		"@biomejs/biome": "^2.6.11",
-		"@moq/clock": "workspace:*",
-		"@moq/common": "workspace:*",
-		"@moq/hang": "workspace:*",
-		"@moq/libav": "workspace:*",
-		"@microsoft/api-extractor": "7.61.1",
+		"@moq/hang": "^0.22.2",
+		"@moq/libav": "^0.22.0",
 		"@tailwindcss/forms": "^0.5.11",
 		"@tailwindcss/typography": "^0.5.20",
 		"@tailwindcss/vite": "^4.3.5",
@@ -48,8 +38,6 @@
 		"highlight.js": "^11.13.0",
 		"mdast-util-gfm": "^3.1.0",
 		"mdast-util-to-markdown": "^2.2.6",
-		"rolldown": "^1.4.0",
-		"sharp": "^0.35.6",
 		"shiki": "^4.6.1",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^7.1.0",

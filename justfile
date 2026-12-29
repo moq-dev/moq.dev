@@ -6,7 +6,7 @@
 default:
   just --list
 
-# Install the locked dependencies, which also builds @moq/libav.
+# Install the locked dependencies.
 install:
 	bun install --frozen-lockfile
 

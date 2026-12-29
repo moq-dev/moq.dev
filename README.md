@@ -6,9 +6,9 @@ Code for [moq.dev](https://moq.dev) — the Media over QUIC blog, use-case pages
 `/huh` explainer, and thin demo mounts. Interactive demos (`@moq/demo-boy`,
 `@moq/demo-carla`, `@moq/demo-voice`) and the standalone
 [moq.pub](https://moq.pub) and [moq.watch](https://moq.watch) sites live in
-[moq-dev/demos](https://github.com/moq-dev/demos) (`demos` submodule); the core
-protocol, libraries, and reference docs live in
-[moq-dev/moq](https://github.com/moq-dev/moq) (`moq` submodule).
+[moq-dev/demos](https://github.com/moq-dev/demos) (`demos` submodule).
+[moq-dev/moq](https://github.com/moq-dev/moq) hosts the protocol, libraries,
+and reference docs. This site installs the `@moq/*` libraries from npm.
 
 Join the [Discord](https://discord.moq.dev) for updates and discussion.
 
@@ -21,7 +21,7 @@ Join the [Discord](https://discord.moq.dev) for updates and discussion.
 | `public/` | Static assets, traced SVGs, `_headers`, and `_redirects`. |
 | `scripts/` | Build checks: social-card validation (`check-og.ts`), rendered HTML/canonical checks (`check-pages.ts`), and staging `_headers` generation (`headers.ts`). |
 | `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), [frozen `/blog/rind` snapshot tools](tools/rind/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
-| `moq/`, `demos/` | Git submodules providing `@moq/*` and `@moq/demo-*` workspace packages. |
+| `demos/` | Git submodule providing the `@moq/demo-*` workspace packages and their shared UI. |
 
 ## Broadcast URLs and relays
 
@@ -54,7 +54,7 @@ nix develop -c just dev
 
 The Nix shell supports Linux (x86-64 and ARM64) and Apple Silicon macOS
 (the pinned nixpkgs does not support Intel macOS; Intel Macs should use the
-manual setup below without `nix` on `PATH`). With
+manual setup below). With
 [direnv](https://direnv.net/), `direnv allow` loads the shell automatically on
 `cd`. Coding agents inherit their launching shell, so start them inside it
 (for example `nix develop -c claude`). Running `just check` or `just ci` also
@@ -62,19 +62,18 @@ requires the host
 [`quest`](https://github.com/kixel-ai/quest/blob/main/SETUP.md) CLI on `PATH`.
 
 Without Nix, install `bun` (matching `packageManager` in `package.json`),
-Node.js 24, `just`, and Python 3, then initialize submodules and install:
+Node.js 24, `just`, and Python 3, then initialize the demos submodule and install:
 
 ```bash
 git submodule update --init
 bun i
 ```
 
-When `nix` is on `PATH`, `bun i` builds `@moq/libav` from the `moq` submodule
-(so on Intel Macs, keep `nix` off `PATH` or the Nix build will fail on
-`x86_64-darwin`); without `nix`, it downloads the matching published
-`@moq/libav` tarball from npm (Nix is still required for unreleased
-`@moq/libav` versions, `just ci`'s flake pin check, and the `.#art` shell used
-by `just cards` / `just trace`).
+The published `@moq/watch` and `@moq/publish` packages include their audio
+worklets and the `@moq/libav` fallback. Update the `@moq/*` ranges together
+with the `demos` submodule and regenerate `bun.lock`. Install and build need
+no Nix. The flake pin check in `just ci` and the `.#art` shell used by
+`just cards` and `just trace` still use Nix.
 
 ## Development
 
