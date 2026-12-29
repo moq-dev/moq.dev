@@ -48,8 +48,8 @@ Steps:
 - Link `/lab` from `src/pages/demo.mdx`, and add its OG card with existing
   art to `PAGES` in `src/pages/og/[kind]/[slug].png.ts`. Keep the copy factual,
   with no taglines or latency numbers.
-- Verify in a real browser with `bun astro dev --mode staging` (`just dev` expects
-  a local API and relay): nothing connects before **Start**,
+- Verify in a real browser with `just dev --mode staging` (default dev mode
+  expects a local API and relay): nothing connects before **Start**,
   both viewers show a measured latency, raising one viewer's delay raises only
   its latency, pausing both drops upload to zero and resuming recovers, and
   **Stop** closes every connection. Then run `just ci`.

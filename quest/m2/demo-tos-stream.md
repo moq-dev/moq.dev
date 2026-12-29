@@ -4,14 +4,14 @@
 
 Switch every live demo link, fallback link, `<moq-watch>` snippet, and CLI/GStreamer/README recipe on `moq.dev` from `demo/bbb.hang` to `demo/tos.hang` once `demo/tos.hang` is live on `cdn.moq.dev`, leaving frozen blog posts, test fixtures, decorative fanout/OG art, and historical social cards untouched.
 
-Non-goals: editing published blog posts (`src/pages/blog/update-00.mdx`, `open-for-business.mdx`, `moqbs.mdx`, `first-cdn.mdx` — frozen snapshots per `VISION.md`), unit-test fixtures, decorative art or historical release cards (`src/components/fanout/map.ts:49`, `tools/cards/cards.ts:129-133,240,252-254`, `public/demo/bunny.svg`), or upstream/downstream repos (`moq-dev/demos` and `moq-dev/moq`, tracked in their own issues).
+Non-goals: editing published blog posts (`src/pages/blog/update-00.mdx`, `open-for-business.mdx`, `moqbs.mdx`, `first-cdn.mdx` — frozen snapshots per `VISION.md`), unit-test fixtures, decorative art or historical release cards (`src/components/fanout/map.ts:49`, `src/pages/og/[kind]/[slug].png.ts:17`, `public/demo/bunny.svg`), or upstream/downstream repos (`moq-dev/demos` and `moq-dev/moq`, tracked in their own issues).
 
 ## Plan
 
 Copy and icon choices (settled):
 - Use plain `"Tears of Steel"` headings on the homepage card (`src/pages/index.astro:43-48`) and `/demo` card (`src/pages/demo.mdx:33-40`) with no invented marketing taglines.
 - Keep `src/pages/index.astro`'s body copy (`"Watch a live broadcast via the <moq-watch> web component or tree-shakable JS library."`) and update `src/pages/demo.mdx`'s description to `"Watch a live broadcast of Tears of Steel. The video player is available as a (tree-shakable) Javascript library or <moq-watch> web component."` (with `alt="Tears of Steel"`).
-- Use the existing hand-drawn SVG icon `/icons/use-case/distribution.svg` on both cards (matching the adjacent Publish card's `/icons/use-case/contribution.svg`), keeping `public/demo/bunny.svg` intact for decorative `src/components/fanout/map.ts:49` (`bunny-live`) and `tools/cards/cards.ts:129-133` (`og-watch`).
+- Use the existing hand-drawn SVG icon `/icons/use-case/distribution.svg` on both cards (matching the adjacent Publish card's `/icons/use-case/contribution.svg`), keeping `public/demo/bunny.svg` intact for decorative `src/components/fanout/map.ts:49` (`bunny-live`) and `src/pages/og/[kind]/[slug].png.ts:17` (`watch` page OG card).
 
 Steps:
 

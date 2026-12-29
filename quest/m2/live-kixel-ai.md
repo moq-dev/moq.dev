@@ -30,9 +30,6 @@ Steps:
     heading.
   - `src/layouts/global.astro`: `proUrl` live fallback, its comment, header
     button label, and footer link label.
-  - `src/pages/demo.mdx`: `https://moq.pro/icons/box.svg`, `rocket.svg`, and
-    `puzzle.svg`—verify they are served on `https://kixel.ai/icons/` or copy
-    them into `public/` before switching.
   - Prose mentions in `src/pages/distribution.astro`, `src/pages/robotics.astro`,
     and operational docs in `README.md` (including updating `/try/*` references
     once both environments use `/v1/try/*`). Leave blog posts under
