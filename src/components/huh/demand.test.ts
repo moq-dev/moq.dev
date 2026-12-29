@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { RootSchema } from "@moq/hang/catalog";
-import { CATALOG, copies, downlink, opaque, pull, uplink } from "./demand";
+import { CATALOG, copies, downlink, pull, uplink } from "./demand";
 import { rate, TRACKS } from "./feeds";
 
 const VIEWERS = ["pilot", "agent"];
@@ -30,11 +30,4 @@ test("the catalog is one the real hang reader accepts, listing every track", () 
 	const root = RootSchema.parse(structuredClone(CATALOG));
 	const listed = [root.video?.renditions, root.binary?.tracks, root.json?.tracks].flatMap((s) => Object.keys(s ?? {}));
 	expect(listed.sort()).toEqual(TRACKS.map((t) => t.name).sort());
-});
-
-test("opaque names are stable, distinct, and hide the original", () => {
-	const names = TRACKS.map((t) => opaque(t.name));
-	expect(new Set(names).size).toBe(TRACKS.length);
-	expect(TRACKS.map((t) => opaque(t.name))).toEqual(names);
-	for (const [i, t] of TRACKS.entries()) expect(names[i]).not.toContain(t.name);
 });

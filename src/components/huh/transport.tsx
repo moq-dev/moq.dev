@@ -5,7 +5,7 @@ import { advance, animate } from "./clock";
 import { Feed } from "./feed";
 import { track } from "./feeds";
 import { DETECT, FLIGHT, GAP, HISTORY, type Order, playhead, STREAMS, send } from "./hol";
-import { Button, Choice, COLOR, Figure, MONO, Swatch } from "./ui";
+import { Button, COLOR, Figure, MONO } from "./ui";
 
 const KRAKEN = ["/voice/kraken-1.svg", "/voice/kraken-2.svg"];
 const KRAKEN_FPS = 4;
@@ -26,20 +26,16 @@ const H = 84;
 const LANE = 21;
 const DOT = 4.5;
 
-type Transport = "webtransport" | "quic" | "websocket";
 interface Row {
 	title: string;
 	subtitle: string;
 	order: Order;
 }
 
-const HTTP2: Row = { title: "HTTP/2", subtitle: "over TCP", order: "connection" };
-// The transports MoQ runs on, each drawn as the second row when picked.
-const TRANSPORTS: Record<Transport, Row> = {
-	webtransport: { title: "WebTransport", subtitle: "HTTP/3 over QUIC, in browsers", order: "stream" },
-	quic: { title: "Raw QUIC", subtitle: "native apps, no HTTP/3", order: "stream" },
-	websocket: { title: "WebSocket", subtitle: "qmux over TCP, the fallback", order: "connection" },
-};
+const ROWS: Row[] = [
+	{ title: "HTTP/2", subtitle: "over TCP", order: "connection" },
+	{ title: "WebTransport", subtitle: "over QUIC", order: "stream" },
+];
 
 interface Dot {
 	x: number;
@@ -50,7 +46,6 @@ interface Dot {
 
 export default function TransportDiagram() {
 	const [t, setT] = createSignal(START);
-	const [transport, setTransport] = createSignal<Transport>("webtransport");
 	const [manual, setManual] = createSignal<readonly number[]>([]);
 	let auto = Number.POSITIVE_INFINITY; // sequence numbers from here on are only lost by a click
 
@@ -86,43 +81,21 @@ export default function TransportDiagram() {
 		const last = manual().at(-1);
 		if (last === undefined) return "Both connections lose the same packets.";
 		const stream = STREAM_TRACKS[last % STREAMS].name;
-		const row = TRANSPORTS[transport()];
-		const other =
-			row.order === "stream"
-				? `${row.title} only holds back ${stream}.`
-				: `${row.title} also runs on TCP, so it does too.`;
-		return `Dropped a ${stream} packet. HTTP/2 holds back every stream until the retransmit; ${other}`;
+		return `Dropped a ${stream} packet. HTTP/2 holds back every stream until the retransmit; WebTransport only holds back ${stream}.`;
 	};
-
-	const rows = (): Row[] => [HTTP2, TRANSPORTS[transport()]];
 
 	return (
 		<Figure
 			label="Two connections carry the drone's camera, lidar, and telemetry, and the network loses the same packet on both. Over HTTP/2 on TCP, all three pictures freeze until the retransmit. Over QUIC, only the stream that lost the packet freezes."
 			news={news()}
 			controls={
-				<>
-					<Button primary onClick={drop}>
-						Drop a packet
-					</Button>
-					<Choice
-						label="compare"
-						value={transport()}
-						onChange={setTransport}
-						options={[
-							{ value: "webtransport", name: "WebTransport" },
-							{ value: "quic", name: "Raw QUIC" },
-							{ value: "websocket", name: "WebSocket fallback" },
-						]}
-					/>
-					<span class="flex flex-wrap items-center gap-x-3 gap-y-1 lg:ml-auto">
-						<Swatch color={COLOR.amber}>waiting on a lost packet</Swatch>
-					</span>
-				</>
+				<Button primary onClick={drop}>
+					Drop a packet
+				</Button>
 			}
 		>
 			<div ref={root} class="flex flex-col gap-4">
-				<Index each={rows()}>{(row) => <RowView row={row()} t={t()} from={from()} lost={losses()} />}</Index>
+				<For each={ROWS}>{(row) => <RowView row={row} t={t()} from={from()} lost={losses()} />}</For>
 			</div>
 		</Figure>
 	);
@@ -166,22 +139,12 @@ function RowView(props: { row: Row; t: number; from: number; lost: ReadonlySet<n
 
 	const heads = createMemo(() => STREAM_TRACKS.map((_, s) => playhead(packets(), s, props.t)));
 	const frozen = (s: number) => heads()[s] < props.t - FLIGHT - 0.05;
-	const status = () => {
-		const n = STREAM_TRACKS.filter((_, s) => frozen(s)).length;
-		return n ? `${n} of ${STREAMS} frozen` : "all live";
-	};
 
 	return (
 		<div class="grid items-center gap-x-6 gap-y-3 rounded-xl bg-bg p-3 sm:p-4 lg:grid-cols-[9rem_minmax(0,1fr)_25rem]">
 			<div class="flex items-baseline justify-between gap-3 lg:block">
 				<h3 class="font-semibold text-ink">{props.row.title}</h3>
-				<p class="hidden text-xs text-ink-3 sm:block">{props.row.subtitle}</p>
-				<p
-					class="font-mono text-xs lg:mt-2"
-					classList={{ "text-amber-400": status() !== "all live", "text-accent-ink": status() === "all live" }}
-				>
-					{status()}
-				</p>
+				<p class="text-xs text-ink-3">{props.row.subtitle}</p>
 			</div>
 
 			<svg viewBox={`0 0 ${W} ${H}`} class="block w-full" aria-hidden="true">

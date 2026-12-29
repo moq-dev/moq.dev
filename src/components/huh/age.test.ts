@@ -287,16 +287,4 @@ describe("overdue", () => {
 		expect(overdue(5, 6.25)).toBe(false);
 		expect(overdue(5, 6.3)).toBe(true);
 	});
-
-	test("congestion leaves overdue groups still pending, which the summary must not call on time", () => {
-		const sim = new Sim(
-			VIEWERS.map((v) => ({ ...v })),
-			30,
-		);
-		run(sim, 5);
-		sim.congest();
-		run(sim, 1.5);
-		const waiting = sim.groups.filter((g) => g.fates[1].state === "pending" && overdue(g.sequence, sim.t));
-		expect(waiting.length).toBeGreaterThan(0);
-	});
 });

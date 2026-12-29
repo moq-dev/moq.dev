@@ -28,16 +28,3 @@ export const CATALOG = {
 	binary: { tracks: { lidar: { mode: "snapshot" } } },
 	json: { tracks: { scout: { mode: "stream" }, telemetry: { mode: "snapshot" } } },
 };
-
-/** A stable stand-in for the opaque name an application can derive from a real one. */
-export function opaque(name: string): string {
-	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-	let h = 0x811c9dc5; // FNV-1a
-	for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
-	let out = "";
-	for (let i = 0; i < 9; i++) {
-		h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
-		out += alphabet[h % 64];
-	}
-	return out;
-}

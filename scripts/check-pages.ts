@@ -78,13 +78,13 @@ async function main(): Promise<number> {
 	}
 	for (const drawn of [
 		"one ordered byte stream",
-		"Drag a playhead to add delay",
+		"Arrows change the priority",
 		"oldest frame first",
 		"Unsubscribe everyone",
 		"take it online or offline",
 		"long-haul links",
 		"start = ",
-		"publisher max age",
+		"the widest budget",
 	]) {
 		if (!huh.includes(drawn)) errors.push(`/huh: missing diagram text "${drawn}"`);
 	}

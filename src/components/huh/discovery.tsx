@@ -3,7 +3,7 @@
 import { createMemo, createSignal, For, Index, onCleanup, onMount, Show } from "solid-js";
 import { advance, animate } from "./clock";
 import { type Client, Mesh, type Node, SETTLE, watchers } from "./gossip";
-import { COLOR, Figure, Hotspot, MONO, Swatch } from "./ui";
+import { COLOR, Figure, Hotspot, MONO } from "./ui";
 
 const RELAYS = [
 	{ name: "sfo", x: 185, y: 140 },
@@ -77,15 +77,7 @@ export default function DiscoveryDiagram() {
 		<Figure
 			label="Five sessions connect to three meshed relays. Alice, Bob, and Carol each publish a path under room and watch the room prefix; a camera publishes under boat, and a harbor screen watches boat. Taking a publisher online or offline sends an announcement or withdrawal through the relays to every matching watcher, whose roster updates without polling."
 			news={news()}
-			controls={
-				<>
-					<span class="text-ink">Click a publisher to take it online or offline.</span>
-					<span class="flex items-center gap-3">
-						<Swatch color={COLOR.green}>announce</Swatch>
-						<Swatch color={COLOR.red}>withdraw</Swatch>
-					</span>
-				</>
-			}
+			controls={<span class="text-ink">Click a publisher to take it online or offline.</span>}
 		>
 			<div ref={root} class="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
 				{/* biome-ignore lint/a11y/useSemanticElements: a fieldset can't hold SVG shapes. */}

@@ -74,11 +74,8 @@ export function Choice<T extends string>(props: {
 	onChange: (value: T) => void;
 }) {
 	return (
-		<fieldset class="flex flex-wrap items-center gap-2">
+		<fieldset>
 			<legend class="sr-only">{props.label}</legend>
-			<span class="label" aria-hidden="true">
-				{props.label}
-			</span>
 			<span class="flex flex-wrap gap-1 rounded-lg border border-line-strong bg-bg p-1">
 				<For each={props.options}>
 					{(o) => (

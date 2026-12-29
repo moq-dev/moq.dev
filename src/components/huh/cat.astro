@@ -1,55 +1,72 @@
 ---
-// The huh? cat, perched on each figure: confused until you poke the diagram under it, then enlightened. Click it to
-// cycle its poses.
+// The huh? cat, mouth open. Click it and the clip it was traced from plays in its place, sound and all.
 interface Props {
-	n: number; // the section's number, so neighbours aren't confused the same way
+	class: string; // its position and width
 }
-const { n } = Astro.props;
-const [pose, says] = [
-	["turn", "huh?"],
-	["huh", "huh?"],
-	["lean", "HUH?!"],
-][n % 3];
+const { class: className } = Astro.props;
 ---
 
-<button type="button" class="huh-cat" aria-label="The huh? cat. Click to change its pose." data-huh-cat data-loop>
-	<span class="bubble" aria-hidden="true">{says}</span>
-	<img src={`/huh/cat-${pose}.svg`} alt="" width="896" height="784" class="boil-always h-auto w-full" style={`--i: ${n}`} loading="lazy" />
+<button type="button" class:list={["huh-cat", className]} aria-label="huh? (play sound)" aria-pressed="false" data-huh-cat data-loop>
+	<img src="/huh/cat-huh.svg" alt="" width="896" height="784" class="boil-always h-auto w-full" />
 </button>
 
 <script>
-	const SAYS = { away: "zzz", turn: "huh?", huh: "huh?", lean: "HUH?!", oh: "oh!" };
-	type Pose = keyof typeof SAYS;
-	const CYCLE = Object.keys(SAYS) as Pose[];
+	// Every cat shares one clip, so only one talks at a time.
+	const clip = document.createElement("video");
+	clip.src = "/blog/webrtc-is-still-the-problem/huh.webm";
+	clip.playsInline = true;
+
+	let talking: HTMLButtonElement | undefined;
+	const stop = () => {
+		talking?.setAttribute("aria-pressed", "false");
+		talking = undefined;
+		clip.pause();
+		clip.remove();
+	};
 
 	for (const cat of document.querySelectorAll<HTMLButtonElement>("[data-huh-cat]")) {
-		const img = cat.querySelector("img") as HTMLImageElement;
-		const bubble = cat.querySelector(".bubble") as HTMLElement;
-		let pose = CYCLE.find((p) => img.src.endsWith(`/cat-${p}.svg`));
-		const show = (next: Pose) => {
-			if (next === pose) return;
-			pose = next;
-			img.src = `/huh/cat-${next}.svg`;
-			bubble.textContent = SAYS[next];
-		};
-		cat.addEventListener("click", () => show(CYCLE[(CYCLE.indexOf(pose ?? "oh") + 1) % CYCLE.length]));
-
-		// Any click, drag, or key press that works the diagram counts as poking it.
-		const poke = (e: Event) => {
-			if ((e.target as Element).closest("figure")) show("oh");
-		};
-		for (const type of ["click", "input"]) cat.parentElement?.addEventListener(type, poke);
+		cat.addEventListener("click", async () => {
+			const again = talking === cat;
+			stop();
+			if (again) return;
+			talking = cat;
+			cat.append(clip);
+			clip.currentTime = 0;
+			try {
+				await clip.play();
+				// Only now is there a picture to swap the drawing for.
+				cat.setAttribute("aria-pressed", "true");
+			} catch (e) {
+				// Stopping it before it started is no failure.
+				if ((e as DOMException).name === "AbortError") return;
+				stop();
+				throw e;
+			}
+		});
 	}
+
+	clip.addEventListener("ended", stop);
+	// Go quiet once it scrolls off screen.
+	new IntersectionObserver((entries) => entries.at(-1)?.isIntersecting || stop()).observe(clip);
 </script>
 
 <style>
 	@reference "../../layouts/global.css";
 
 	.huh-cat {
-		/* Overlaps the figure's top edge a little, so it sits on it rather than floating above. */
-		@apply absolute right-6 bottom-full z-10 -mb-1.5 w-22 cursor-pointer lg:right-auto lg:left-[27%] lg:w-28;
+		@apply cursor-pointer transition-transform hover:scale-105 still:transition-none;
 	}
-	.bubble {
-		@apply absolute top-1 right-full mr-1 rounded-full border border-line-strong bg-surface px-2.5 py-0.5 font-mono text-xs font-semibold whitespace-nowrap text-ink;
+	/* The clip has a dark background baked in, which `lighten` drops in favor of the page's. It has to be on the button,
+	   since a positioned button is its own stacking context. */
+	.huh-cat[aria-pressed="true"] {
+		mix-blend-mode: lighten;
+
+		& img {
+			visibility: hidden;
+		}
+	}
+	/* The drawing is a frame of the clip at 4x, so the two line up exactly. */
+	.huh-cat :global(video) {
+		@apply absolute inset-0 size-full;
 	}
 </style>

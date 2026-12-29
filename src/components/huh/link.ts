@@ -21,7 +21,7 @@ export interface Link {
 	cuts: number[]; // when each active slowdown ends
 }
 
-/** How much media a viewer keeps, and the timeline shows. */
+/** How much media a viewer keeps. */
 export const HISTORY = 12_000;
 /** One delivery step, which divides every group and slowdown. */
 export const STEP = 25;

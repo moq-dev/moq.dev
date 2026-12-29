@@ -1,7 +1,7 @@
 // Section 8: one broadcast, one relay, three viewers with their own max age. Congest the uplink and each handles the
 // backlog its own way, while the publisher still uploads every group once.
 import { createMemo, createSignal, For, onCleanup, onMount } from "solid-js";
-import { type Fate, GROUP, overdue, Sim, type Viewer } from "./age";
+import { type Fate, GROUP, Sim, type Viewer } from "./age";
 import { Canvas, hatch } from "./canvas";
 import { advance, animate } from "./clock";
 import { Feed } from "./feed";
@@ -15,7 +15,7 @@ const VIEWERS: Viewer[] = [
 	{ name: "recorder", maxAge: Number.POSITIVE_INFINITY },
 ];
 const AGES = [0, 0.25, 0.5, 1, 2, 4, 8, Number.POSITIVE_INFINITY];
-const RETENTION = [2, 3, 5, 8, 15, 30];
+const RETENTION = 5; // the publisher's own max age
 const DELAY = 0.15; // what a viewer plays behind live even with no max age
 const WINDOW = 16; // seconds across the timeline
 const PRESEED = WINDOW + 2;
@@ -28,7 +28,7 @@ const secs = (s: number) =>
 export default function MaxAgeDiagram() {
 	const sim = new Sim(
 		VIEWERS.map((v) => ({ ...v })),
-		5,
+		RETENTION,
 	);
 	const [frame, redraw] = createSignal(undefined, { equals: false });
 	const [news, setNews] = createSignal("The uplink keeps up, so every viewer has every group.");
@@ -59,11 +59,9 @@ export default function MaxAgeDiagram() {
 		return {
 			t: sim.t,
 			congested: sim.congested(),
-			retention: sim.retention,
 			upstream: sim.upstream(),
 			budgets: sim.viewers.map((v) => v.maxAge),
 			shown: sim.viewers.map((v, i) => shown(sim, i, v.maxAge)),
-			counts: sim.viewers.map((_, i) => tally(sim, i)),
 		};
 	});
 
@@ -86,20 +84,6 @@ export default function MaxAgeDiagram() {
 					>
 						{view().congested ? "Congested…" : "Congest"}
 					</Button>
-					<Slider
-						class="w-full sm:w-96"
-						label="publisher max age"
-						min={0}
-						max={RETENTION.length - 1}
-						step={1}
-						value={RETENTION.indexOf(view().retention)}
-						text={secs(view().retention)}
-						onInput={(i) => {
-							sim.retention = RETENTION[i];
-							setNews(`The publisher now keeps old groups for ${secs(RETENTION[i])}.`);
-							settle();
-						}}
-					/>
 					<span class="flex flex-wrap items-center gap-x-3 gap-y-1 lg:ml-auto">
 						<Swatch color={COLOR.green}>on time</Swatch>
 						<Swatch color={COLOR.sky}>late</Swatch>
@@ -117,7 +101,7 @@ export default function MaxAgeDiagram() {
 				<div class="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[13rem_minmax(0,1fr)]">
 					<p class="text-sm">
 						<span class="font-semibold text-ink">publisher</span>
-						<span class="ml-2 font-mono text-xs text-ink-3 sm:ml-0 sm:block">keeps {secs(view().retention)}</span>
+						<span class="ml-2 font-mono text-xs text-ink-3 sm:ml-0 sm:block">keeps {secs(RETENTION)}</span>
 					</p>
 					<Canvas
 						class="h-9"
@@ -178,7 +162,6 @@ export default function MaxAgeDiagram() {
 										/>
 									</div>
 									<Canvas class="h-9" draw={(c, w, h) => received(c, w, h, sim, i(), view().shown[i()])} />
-									<p class="mt-1 font-mono text-xs text-ink-3">{view().counts[i()]}</p>
 								</div>
 							</li>
 						)}
@@ -202,25 +185,6 @@ function shown(sim: Sim, i: number, maxAge: number): number {
 		if (got > 0) best = Math.min(want, start + got);
 	}
 	return best;
-}
-
-function tally(sim: Sim, i: number): string {
-	const n = { skipped: 0, late: 0, lost: 0, waiting: 0 };
-	for (const g of sim.groups) {
-		if (g.sequence * GROUP < sim.t - WINDOW) continue;
-		const f = g.fates[i];
-		if (f.state === "skipped") n.skipped++;
-		else if (f.state === "lost") n.lost++;
-		else if (f.state === "done" && f.late) n.late++;
-		else if (f.state === "pending" && overdue(g.sequence, sim.t)) n.waiting++;
-	}
-	const parts = [
-		n.skipped && `${n.skipped} skipped`,
-		n.late && `${n.late} late`,
-		n.waiting && `${n.waiting} waiting`,
-		n.lost && `${n.lost} dropped by the publisher`,
-	].filter(Boolean);
-	return parts.length ? parts.join(" · ") : "every group on time";
 }
 
 function cells(w: number, sim: Sim) {

@@ -1,13 +1,12 @@
-// Section 2: the drone's five tracks sharing one link, ranked. Congest it and the lowest rank freezes first; rerank
-// them, or drag a playhead back to where the missing media has been refilled.
+// Section 2: the drone's five tracks sharing one link, ranked. Congest it and the lowest rank freezes first, or rerank
+// them to choose which one.
 import { createMemo, createSignal, For, onCleanup, onMount } from "solid-js";
 import { Canvas, hatch } from "./canvas";
 import { advance as advanceClock, animate } from "./clock";
 import { Feed } from "./feed";
 import { rate, TRACKS } from "./feeds";
-import { groupsBetween } from "./flight";
-import { advance, congest, type Flow, HISTORY, move, open, STEP, sample, schedule } from "./link";
-import { Button, COLOR, Figure, Swatch } from "./ui";
+import { advance, congest, type Flow, move, open, STEP, sample, schedule } from "./link";
+import { Button, COLOR, Figure } from "./ui";
 
 const DEMAND = TRACKS.reduce((sum, t) => sum + t.kbps, 0);
 const seconds = (ms: number | undefined) => (ms === undefined ? undefined : ms / 1000);
@@ -67,12 +66,7 @@ export default function CongestionDiagram() {
 					>
 						Congest
 					</Button>
-					<span class="flex flex-wrap items-center gap-x-4 gap-y-1">
-						<span class="text-xs text-ink-3">Arrows change the priority. Drag a playhead to add delay.</span>{" "}
-						<Swatch color={COLOR.red} hatch>
-							not delivered yet
-						</Swatch>
-					</span>
+					<span class="text-xs text-ink-3">Arrows change the priority.</span>
 				</>
 			}
 		>
@@ -125,8 +119,7 @@ export default function CongestionDiagram() {
 										</div>
 										<Feed track={flow.track} at={seconds(at())} class={late() ? "opacity-60" : ""} />
 									</div>
-									<Buffer flow={flow} now={now().t} onDelay={() => redraw()} />
-									<p class="mt-1.5 flex justify-between font-mono text-[0.7rem]">
+									<p class="mt-2 flex justify-between font-mono text-[0.7rem]">
 										<span classList={{ "text-red-400": late(), "text-ink-3": !late() }}>
 											{late() ? "frozen" : "live"}
 										</span>{" "}
@@ -149,52 +142,6 @@ export default function CongestionDiagram() {
 				</ol>
 			</div>
 		</Figure>
-	);
-}
-
-// The last HISTORY of one track: its groups, the media still missing, and a playhead to drag.
-function Buffer(props: { flow: Flow; now: number; onDelay: () => void }) {
-	const at = () => {
-		props.now; // the flow mutates in place, so read it again every frame
-		return (HISTORY - props.flow.wait) / HISTORY;
-	};
-	return (
-		<div class="relative mx-1 mt-3 rounded has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-green-500">
-			<Canvas
-				class="h-2.5"
-				draw={(c, w, h) => {
-					const { flow, now } = props;
-					const x = (ms: number) => ((ms - (now - HISTORY)) / HISTORY) * w;
-					c.fillStyle = `${flow.track.color}cc`;
-					for (const g of groupsBetween(flow.track.groups, now - HISTORY, now)) {
-						const from = Math.max(0, x(g.start));
-						c.fillRect(from, 0, Math.max(0, Math.min(w, x(g.end)) - from - 1), h);
-					}
-					for (const g of flow.gaps) {
-						c.clearRect(x(g.from), 0, x(g.to) - x(g.from), h);
-						hatch(c, x(g.from), 0, x(g.to) - x(g.from), h, COLOR.red);
-					}
-				}}
-			/>
-			<span
-				class="pointer-events-none absolute -inset-y-1.5 w-1 -translate-x-1/2 rounded-full bg-ink shadow-[0_0_0_2px_var(--color-surface)]"
-				style={{ left: `${at() * 100}%` }}
-			/>
-			<input
-				type="range"
-				class="absolute -inset-x-2 -inset-y-3 h-[calc(100%+1.5rem)] w-[calc(100%+1rem)] cursor-ew-resize opacity-0"
-				aria-label={`${props.flow.track.name} playback delay`}
-				aria-valuetext={`${props.flow.wait} ms behind live`}
-				min={-HISTORY + 100}
-				max={0}
-				step={50}
-				value={-props.flow.wait}
-				onInput={(e) => {
-					props.flow.wait = -e.currentTarget.valueAsNumber;
-					props.onDelay();
-				}}
-			/>
-		</div>
 	);
 }
 

@@ -2,7 +2,7 @@
 // encoding, and two viewers still cost the drone one upload.
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { animate } from "./clock";
-import { copies, downlink, opaque, pull, uplink } from "./demand";
+import { copies, downlink, pull, uplink } from "./demand";
 import { Feed } from "./feed";
 import { rate, TRACKS } from "./feeds";
 import { Button, COLOR, Figure } from "./ui";
@@ -20,7 +20,6 @@ const START = [
 
 export default function TracksDiagram() {
 	const [pulls, setPulls] = createSignal<ReadonlySet<string>>(new Set(START));
-	const [e2ee, setE2ee] = createSignal(false);
 	const [t, setT] = createSignal(8);
 	const [news, setNews] = createSignal("Click a tile to subscribe or unsubscribe.");
 
@@ -57,29 +56,14 @@ export default function TracksDiagram() {
 			label="A drone offers five tracks through a relay to three viewers: a pilot, a dashboard, and an agent. Each viewer subscribes to the tracks it wants. A track with no subscribers is never encoded or sent, and one with several crosses the drone's uplink once."
 			news={news()}
 			controls={
-				<>
-					<Button
-						onClick={() => {
-							setPulls(new Set<string>());
-							setNews("Nobody is watching, so every encoder is idle and nothing crosses the uplink.");
-						}}
-					>
-						Unsubscribe everyone
-					</Button>
-					<Button
-						pressed={e2ee()}
-						onClick={() => {
-							setE2ee(!e2ee());
-							setNews(
-								e2ee()
-									? "Encrypted end to end: the relay routes opaque names and ciphertext. The viewers hold the key."
-									: "Not end-to-end encrypted: the relay sees track names, though it still never parses a payload.",
-							);
-						}}
-					>
-						End-to-end encryption
-					</Button>
-				</>
+				<Button
+					onClick={() => {
+						setPulls(new Set<string>());
+						setNews("Nobody is watching, so every encoder is idle and nothing crosses the uplink.");
+					}}
+				>
+					Unsubscribe everyone
+				</Button>
 			}
 		>
 			<div ref={root}>
@@ -130,12 +114,7 @@ export default function TracksDiagram() {
 									</div>
 									<div class="hidden items-center gap-3 lg:flex" aria-hidden="true">
 										<span class="h-1 flex-1 rounded-full" style={wire()} />
-										<span
-											class="w-28 rounded-md border border-line-strong bg-bg px-2 py-1.5 text-center font-mono text-xs"
-											style={{ color: n() ? (e2ee() ? COLOR.violet : COLOR.text) : COLOR.dim }}
-										>
-											{n() ? (e2ee() ? opaque(track.name) : track.name) : "·"}
-										</span>
+										<span class="size-3 rounded-full border-2" style={{ "border-color": color() }} />
 										<span class="flex flex-1 flex-col gap-1.5">
 											<For each={VIEWERS}>
 												{(v) => (

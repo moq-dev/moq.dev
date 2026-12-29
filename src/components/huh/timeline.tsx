@@ -1,6 +1,6 @@
 // Section 3: one camera, two ways to send it over a link that can't keep up. The same bytes arrive either way; only the
 // order, and what gets reset, differs.
-import { createMemo, createSignal, For, onCleanup, onMount } from "solid-js";
+import { createMemo, createSignal, For, type JSX, onCleanup, onMount } from "solid-js";
 import { Canvas, hatch } from "./canvas";
 import { advance, animate } from "./clock";
 import { Feed } from "./feed";
@@ -14,9 +14,9 @@ const SETTLE = 4; // seconds to jump ahead after a control while motion is pause
 const WINDOW = 9; // seconds across the timeline
 const FOOTAGE = 2;
 
-const VIEWERS: { policy: Policy; name: string; detail: string }[] = [
-	{ policy: "newest", name: "newest group first", detail: "resets the old group's tail" },
-	{ policy: "oldest", name: "oldest frame first", detail: "sends everything, however late" },
+const VIEWERS: { policy: Policy; name: string }[] = [
+	{ policy: "newest", name: "newest group first" },
+	{ policy: "oldest", name: "oldest frame first" },
 ];
 
 export default function GroupsDiagram() {
@@ -29,7 +29,7 @@ export default function GroupsDiagram() {
 	};
 	advance(PRESEED, tick);
 
-	let root!: HTMLDivElement;
+	let root!: HTMLUListElement;
 	let clock: ReturnType<typeof animate> | undefined;
 	onMount(() => {
 		clock = animate(root, tick);
@@ -77,70 +77,56 @@ export default function GroupsDiagram() {
 				</>
 			}
 		>
-			<div ref={root}>
-				<div class="grid grid-cols-3 gap-2 sm:gap-4">
-					<Picture name="encoder" at={live()} status="live" color={COLOR.neutral} />
-					<For each={viewers}>
-						{(v, i) => (
-							<Picture
-								name={v.name}
-								at={live() - behind[i()]()}
-								status={`${behind[i()]().toFixed(1)} s behind live`}
-								color={color(behind[i()]())}
-							/>
-						)}
-					</For>
-				</div>
-
-				<div class="mt-6 grid gap-x-4 gap-y-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-center">
-					<Label name="encoder" detail="one keyframe, then deltas" />
+			<ul ref={root} class="flex flex-col gap-3">
+				<Row name="encoder" at={live()} status="live" color={COLOR.neutral}>
 					<Canvas
-						class="h-14"
+						class="h-12 sm:h-14"
 						draw={(c, w, h) => {
 							frame();
 							encoder(c, w, h, viewers[0].sim);
 						}}
 					/>
-					<For each={viewers}>
-						{(v) => (
-							<>
-								<Label name={v.name} detail={v.detail} />
-								<Canvas
-									class="h-9"
-									draw={(c, w, h) => {
-										frame();
-										received(c, w, h, v.sim);
-									}}
-								/>
-							</>
-						)}
-					</For>
-				</div>
-			</div>
+				</Row>
+				<For each={viewers}>
+					{(v, i) => (
+						<Row
+							name={v.name}
+							at={live() - behind[i()]()}
+							status={`${behind[i()]().toFixed(1)} s behind live`}
+							color={color(behind[i()]())}
+						>
+							<Canvas
+								class="h-8 sm:h-9"
+								draw={(c, w, h) => {
+									frame();
+									received(c, w, h, v.sim);
+								}}
+							/>
+						</Row>
+					)}
+				</For>
+			</ul>
 		</Figure>
 	);
 }
 
-function Picture(props: { name: string; at: number; status: string; color: string }) {
+// What one end shows, beside the frames it has.
+function Row(props: { name: string; at: number; status: string; color: string; children: JSX.Element }) {
 	return (
-		<div class="min-w-0">
-			<div class="overflow-hidden rounded-lg border-2 sm:rounded-xl" style={{ "border-color": props.color }}>
+		<li class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-4">
+			<div class="overflow-hidden rounded-lg border-2" style={{ "border-color": props.color }}>
 				<Feed track={CAMERA} at={FOOTAGE + props.at} />
 			</div>
-			<p class="mt-2 text-xs font-medium text-ink sm:text-sm">{props.name}</p>
-			<p class="font-mono text-[0.7rem] sm:text-xs" style={{ color: props.color }}>
-				{props.status}
-			</p>
-		</div>
-	);
-}
-
-function Label(props: { name: string; detail: string }) {
-	return (
-		<p class="text-xs">
-			<span class="font-medium text-ink">{props.name}</span>
-			<span class="ml-2 text-ink-3 sm:ml-0 sm:block">{props.detail}</span>
-		</p>
+			<div class="min-w-0">
+				<p class="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 text-xs sm:text-sm">
+					<span class="font-medium text-ink">{props.name}</span>{" "}
+					<span class="font-mono text-[0.7rem] sm:text-xs" style={{ color: props.color }}>
+						{props.status}
+					</span>
+				</p>
+				{props.children}
+			</div>
+		</li>
 	);
 }
 
