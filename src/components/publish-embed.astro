@@ -1,5 +1,5 @@
 ---
-import PublishEmbed from "@/components/publish-embed.tsx";
+import { publisher, snippet } from "@/lib/embed";
 ---
 
-<PublishEmbed client:only="solid-js" />
+<pre><code class="language-html">{snippet(publisher.src, publisher)}</code></pre>

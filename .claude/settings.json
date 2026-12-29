@@ -11,6 +11,14 @@
 			"WebFetch(domain:docs.astro.build)",
 			"WebFetch(domain:developers.cloudflare.com)"
 		],
-		"ask": ["Bash(just deploy*)", "Bash(bun wrangler deploy*)", "Bash(bunx wrangler deploy*)"]
+		"ask": [
+			"Bash(just deploy*)",
+			"Bash(bun wrangler deploy*)",
+			"Bash(bunx wrangler deploy*)",
+			"Bash(worker/node_modules/.bin/wrangler deploy*)",
+			"Bash(*wrangler deploy*)",
+			"Bash(bun --cwd worker *deploy*)",
+			"Bash(bunx --cwd worker *deploy*)"
+		]
 	}
 }

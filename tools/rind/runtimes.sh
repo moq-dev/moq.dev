@@ -13,14 +13,14 @@ deno="$(nix build --no-link --print-out-paths nixpkgs#deno)/bin/deno"
 
 load_before="$(cut -d' ' -f1 /proc/loadavg)"
 for round in 1 2 3 4 5; do
-	taskset -c "$core" "$node" runtimes.mjs Node > "$out/$round-node.tsv"
-	taskset -c "$core" "$deno" run runtimes.mjs Deno > "$out/$round-deno.tsv"
-	taskset -c "$core" "$bun" runtimes.mjs Bun > "$out/$round-bun.tsv"
-	taskset -c "$core" "$rind" runtimes.mjs "Bun on rind" > "$out/$round-rind.tsv"
+	taskset -c "$core" "$node" runtimes.mjs Node >"$out/$round-node.tsv"
+	taskset -c "$core" "$deno" run runtimes.mjs Deno >"$out/$round-deno.tsv"
+	taskset -c "$core" "$bun" runtimes.mjs Bun >"$out/$round-bun.tsv"
+	taskset -c "$core" "$rind" runtimes.mjs "Bun on rind" >"$out/$round-rind.tsv"
 done
 rm -r "$work"
 
-cat > "$out/source.json" <<JSON
+cat >"$out/source.json" <<JSON
 {
 	"cpu": "$(sed -n 's/^model name\t*: //p' /proc/cpuinfo | head -1)",
 	"core": $core,

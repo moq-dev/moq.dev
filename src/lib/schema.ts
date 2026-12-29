@@ -3,8 +3,8 @@
 import { homepage } from "../socials";
 import { SITE, SITE_DESCRIPTION } from "./site";
 
-/** Post authors by their frontmatter handle, each linked to the same page as their byline. */
-const AUTHORS = new Map([["kixelated", { name: "kixelated", url: homepage }]]);
+/** Post authors by their frontmatter handle, each linked to the page their byline links. */
+export const AUTHORS = new Map([["kixelated", { name: "kixelated", url: homepage }]]);
 
 export interface Post {
 	url: string;

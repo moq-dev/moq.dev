@@ -1,5 +1,10 @@
 ---
-import Publish from "@/components/publish.tsx";
+import { publisher } from "@/lib/embed";
 ---
 
-<Publish client:only="solid-js" />
+<iframe title="MoQ publisher" {...publisher} class="rounded-2xl"></iframe>
+<moq-publish-support show="error"></moq-publish-support>
+
+<script>
+	import "@moq/publish/support/element";
+</script>

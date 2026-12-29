@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { type Client, LOCAL, Mesh, SETTLE, watchers } from "./gossip";
 
 const CLIENTS: Client[] = [
-	{ name: "alice", relay: 0, publishes: "room/alice", watches: "room/" },
-	{ name: "harbor", relay: 0, watches: "boat/" },
-	{ name: "bob", relay: 1, publishes: "room/bob", watches: "room/" },
+	{ name: "alice", relay: 0, publishes: "room/alice", watches: "room" },
+	{ name: "harbor", relay: 0, watches: "boat" },
+	{ name: "bob", relay: 1, publishes: "room/bob", watches: "room" },
 	{ name: "cam", relay: 1, publishes: "boat/cam-1" },
-	{ name: "carol", relay: 2, publishes: "room/carol", watches: "room/" },
+	{ name: "carol", relay: 2, publishes: "room/carol", watches: "room" },
 ];
 const [ALICE, HARBOR, BOB, CAM, CAROL] = [0, 1, 2, 3, 4];
 
@@ -95,5 +95,6 @@ describe("watchers", () => {
 		expect(watchers(CLIENTS, "room/alice", ALICE)).toEqual([BOB, CAROL]);
 		expect(watchers(CLIENTS, "boat/cam-1", CAM)).toEqual([HARBOR]);
 		expect(watchers(CLIENTS, "zoo/lion")).toEqual([]);
+		expect(watchers(CLIENTS, "roomy/dave")).toEqual([]);
 	});
 });

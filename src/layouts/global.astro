@@ -1,8 +1,7 @@
 ---
 import MotionToggle from "@/components/motion-toggle.astro";
-import { day, jsonLd } from "@/lib/schema";
-import { SITE_DESCRIPTION } from "@/lib/site";
-import { homepage } from "@/socials";
+import { AUTHORS, day, jsonLd } from "@/lib/schema";
+import { markdownPath, SITE, SITE_DESCRIPTION, USE_CASE_PATHS } from "@/lib/site";
 import "./global.css";
 
 // NOTE: This is magically used as the type for Astro.props
@@ -29,8 +28,14 @@ let { title, frontmatter, description, cover: coverProp, bare } = Astro.props;
 if (frontmatter?.title) title = frontmatter.title;
 if (frontmatter?.description) description = frontmatter.description;
 
-const siteUrl = Astro.site?.toString().replace(/\/$/, "") ?? "https://moq.dev";
-const pageUrl = new URL(Astro.url.pathname, siteUrl).toString();
+const pageUrl = new URL(Astro.url.pathname, SITE).toString();
+// Every page but the 404 has a Markdown version, written after the build (see astro.config.ts). The link
+// is relative so it stays on the host serving the page, which has the Markdown for its own build.
+const missing = /^\/404\/?$/.test(Astro.url.pathname);
+const markdownUrl = missing ? undefined : markdownPath(Astro.url.pathname);
+// Points search engines at moq.dev for every real page. Staging omits it: its X-Robots-Tag: noindex
+// (src/lib/robots.ts) is the signal there, and Google advises against mixing the two.
+const canonicalUrl = missing || import.meta.env.MODE === "staging" ? undefined : pageUrl;
 const fullTitle = title ? `${title} - Media over QUIC` : "Media over QUIC";
 const fullDescription = description || SITE_DESCRIPTION;
 // Blog posts use their generated 1200x675 OG card (`/og/blog/<slug>.png`) while
@@ -38,21 +43,21 @@ const fullDescription = description || SITE_DESCRIPTION;
 const blogSlug = frontmatter?.date ? Astro.url.pathname.match(/^\/blog\/([^/]+)\/?$/)?.[1] : undefined;
 // Scrapers won't render an SVG, so a page's own cover must be a raster card.
 const cover = blogSlug ? `/og/blog/${blogSlug}.png` : (coverProp ?? frontmatter?.cover);
-const ogImage = new URL(cover ?? "/layout/og.png", siteUrl).toString();
+const ogImage = new URL(cover ?? "/layout/og.png", SITE).toString();
 
-// moq.wtf for staging builds, moq.pro for live (and local dev).
-const proUrl = import.meta.env.MODE === "staging" ? "https://moq.wtf" : "https://moq.pro";
+// kixel.wtf for staging builds, kixel.ai for live (and local dev).
+const proUrl = import.meta.env.MODE === "staging" ? "https://kixel.wtf" : "https://kixel.ai";
 
 const path = Astro.url.pathname;
-const useCasePaths = ["/robotics", "/distribution", "/contribution", "/ai", "/interactive", "/conferencing"];
 const nav = [
 	{ href: "/demo", word: "Demos" },
 	{ href: "/blog", word: "Blog" },
 	{ href: "/#applications", word: "Apps" },
+	{ href: "/huh", word: "Huh?" },
 	{ href: "https://doc.moq.dev", word: "Docs" },
 ];
 const isActive = (href: string) =>
-	href === "/#applications" ? useCasePaths.some((p) => path.startsWith(p)) : path.startsWith(href);
+	href === "/#applications" ? USE_CASE_PATHS.some((p) => path.startsWith(p)) : path.startsWith(href);
 const longDate = (value: Date | string) =>
 	new Date(value).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 const date = frontmatter?.date ? longDate(frontmatter.date) : undefined;
@@ -75,14 +80,16 @@ const schema = jsonLd(
 ---
 
 <!doctype html>
-<html lang="en" class="sl-theme-dark">
+<html lang="en">
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="description" content={fullDescription} />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/layout/favicon.svg" />
 		<link rel="icon" type="image/png" href="/layout/favicon.png" />
-		<link rel="alternate" type="application/rss+xml" title="moq.dev RSS Feed" href={new URL("rss.xml", Astro.site)} />
+		<link rel="alternate" type="application/rss+xml" title="moq.dev RSS Feed" href={`${SITE}/rss.xml`} />
+		{canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+		{markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
 		<meta name="generator" content={Astro.generator} />
 		<title>{fullTitle}</title>
 
@@ -131,7 +138,7 @@ const schema = jsonLd(
 					<img src="/home/logo.svg" class="-mb-0.5 h-8 w-auto sm:h-9" alt="Media over QUIC" />
 				</a>
 
-				<nav class="hidden items-center gap-1 text-[0.92rem] font-medium text-ink-2 sm:gap-2 md:flex" aria-label="Main">
+				<nav class="hidden items-center gap-1 text-[0.92rem] font-medium text-ink-2 sm:gap-2 lg:flex" aria-label="Main">
 					{
 						nav.map(({ href, word }) => (
 							<a
@@ -151,24 +158,24 @@ const schema = jsonLd(
 				<div class="flex items-center gap-2.5 sm:gap-4">
 					<a
 						href="https://github.com/moq-dev/moq"
-						class="hidden items-center gap-1.5 opacity-90 transition hover:-translate-y-px hover:opacity-100 md:flex"
+						class="hidden items-center gap-1.5 opacity-90 transition hover:-translate-y-px hover:opacity-100 lg:flex"
 					>
 						<img src="/layout/github-icon.svg" class="h-7 w-auto" alt="GitHub" />
 						<span data-stat="stars" data-short class="font-mono text-[0.75rem] font-medium text-accent"></span>
 					</a>
 					<a
 						href="https://discord.moq.dev"
-						class="hidden items-center gap-1.5 opacity-90 transition hover:-translate-y-px hover:opacity-100 md:flex"
+						class="hidden items-center gap-1.5 opacity-90 transition hover:-translate-y-px hover:opacity-100 lg:flex"
 					>
 						<img src="/layout/discord-icon.svg" class="h-7 w-auto" alt="Discord" />
 						<span data-stat="chatters" data-short class="font-mono text-[0.75rem] font-medium text-accent"></span>
 					</a>
 					<a href={proUrl} class="btn-line whitespace-nowrap px-3.5! py-2! text-[0.875rem]!">
-						<img src="/layout/pro-icon.svg" class="-my-1 -ml-1 h-5 w-auto" alt="" />
-						moq.pro <span class="hidden sm:inline" aria-hidden="true">→</span>
+						<img src="/layout/kixel-icon.svg" class="-my-1 -ml-1 h-5 w-auto" alt="" />
+						kixel.ai <span class="hidden sm:inline" aria-hidden="true">→</span>
 					</a>
 					<!-- Smaller screens get every nav and community link in a drop-down. -->
-					<details class="menu md:hidden" data-menu>
+					<details class="menu lg:hidden" data-menu>
 						<summary aria-label="Menu">
 							<span class="menu-bars" aria-hidden="true"><i /><i /><i /></span>
 						</summary>
@@ -235,8 +242,8 @@ const schema = jsonLd(
 								{frontmatter?.author && (
 									<>
 										<span aria-hidden="true" class="text-line-strong">/</span>
-										{frontmatter.author === "kixelated" ? (
-											<a href={homepage} class="text-ink-2 no-underline transition-colors hover:text-accent-ink">
+										{AUTHORS.has(frontmatter.author) ? (
+											<a href={AUTHORS.get(frontmatter.author)?.url} class="text-ink-2 no-underline transition-colors hover:text-accent-ink">
 												{frontmatter.author}
 											</a>
 										) : (
@@ -271,7 +278,8 @@ const schema = jsonLd(
 						<a href="/demo" class="transition-colors hover:text-ink">Demos</a>
 						<a href="/blog" class="transition-colors hover:text-ink">Blog</a>
 						<a href="https://doc.moq.dev" class="transition-colors hover:text-ink">Docs</a>
-						<a href={proUrl} class="transition-colors hover:text-ink">moq.pro</a>
+						<a href="/huh" class="transition-colors hover:text-ink">Huh?</a>
+						<a href={proUrl} class="transition-colors hover:text-ink">kixel.ai</a>
 						<a href="https://datatracker.ietf.org/wg/moq/about/" class="transition-colors hover:text-ink">IETF</a>
 					</div>
 					<div class="flex flex-col gap-2 text-[0.9rem] text-ink-2">

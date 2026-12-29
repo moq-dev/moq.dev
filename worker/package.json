@@ -1,0 +1,7 @@
+{
+	"name": "moq.dev-worker",
+	"private": true,
+	"devDependencies": {
+		"wrangler": "4.176.2"
+	}
+}

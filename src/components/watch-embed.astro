@@ -1,5 +1,11 @@
 ---
 import WatchEmbed from "@/components/watch-embed.tsx";
+import { player, watchUrl } from "@/lib/embed";
+
+// Keep a generic example in the page's Markdown when there is no browser URL.
+const example = `<iframe src="${watchUrl.replace(/\/$/, "")}/<project>/<broadcast>" allow="${player.allow}" style="${player.style}"></iframe>`;
 ---
 
-<WatchEmbed client:only="solid-js" />
+<WatchEmbed client:only="solid-js">
+	<pre slot="fallback"><code class="language-html">{example}</code></pre>
+</WatchEmbed>

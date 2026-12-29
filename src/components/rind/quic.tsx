@@ -131,7 +131,7 @@ export default function Quic() {
 			table={table}
 			source={source}
 		>
-			<div class="lanes">
+			<div class="lanes" data-md-ignore>
 				<For each={lanes}>
 					{([lib, ns], i) => (
 						<div class={`lane${lib === "rind" ? " me" : ""}`}>

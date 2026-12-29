@@ -3,16 +3,20 @@
 // so paused/static canvases repaint as soon as icons arrive.
 
 const cache = new Map<string, HTMLImageElement>();
+// `complete` is also true for a broken image, which drawImage() throws on.
+const loaded = new WeakSet<HTMLImageElement>();
 
 export function loadIcon(src: string, onLoad?: () => void): HTMLImageElement {
 	let img = cache.get(src);
 	if (!img) {
-		img = new Image();
-		img.decoding = "async";
-		img.src = src;
-		cache.set(src, img);
+		const created = new Image();
+		created.addEventListener("load", () => loaded.add(created), { once: true });
+		created.decoding = "async";
+		created.src = src;
+		cache.set(src, created);
+		img = created;
 	}
-	if (onLoad && !img.complete) {
+	if (onLoad && !loaded.has(img)) {
 		img.addEventListener("load", onLoad, { once: true });
 	}
 	return img;
@@ -29,8 +33,10 @@ export function drawIcon(
 	onLoad?: () => void,
 ): boolean {
 	const img = loadIcon(src, onLoad);
-	if (!img.complete || img.naturalWidth < 1 || img.naturalHeight < 1) return false;
-	const ratio = img.naturalWidth / img.naturalHeight;
+	if (!loaded.has(img)) return false;
+	// Older Firefox (128 ESR) reports no natural size for an SVG with only a viewBox, and fits
+	// the viewBox inside whatever box it draws into, so the square box keeps the ratio.
+	const ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
 	const w = ratio >= 1 ? maxSize : maxSize * ratio;
 	const h = ratio >= 1 ? maxSize / ratio : maxSize;
 	ctx.drawImage(img, x - w / 2, y - h / 2, w, h);

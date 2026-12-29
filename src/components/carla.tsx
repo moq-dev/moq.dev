@@ -10,7 +10,7 @@ export default function Carla() {
 	return (
 		<>
 			<moq-carla prop:url={url} />
-			<moq-watch-support prop:show="always" />
+			<moq-watch-support prop:show="error" />
 		</>
 	);
 }

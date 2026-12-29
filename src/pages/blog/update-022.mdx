@@ -14,7 +14,7 @@ import Author from "@/components/author.astro";
 sup nerds.
 I've been vibe slopping and it's time to make a stable release.
 
-**This is huge turning point for this project.** (*foreshadowing*)
+**This is a huge turning point for this project.** (*foreshadowing*)
 
 ## Timestamps
 [`moq-lite-07`](https://datatracker.ietf.org/doc/draft-lcurley-moq-lite/07/) is out and has many changes.
@@ -154,7 +154,7 @@ Expect a future blog post.
 And can play it back, so you watch content *after* it happens.
 **A novel concept.**
 
-And this **supports generic broadcasts**, so you can create arbitrary tracks and they be stored.
+And this **supports generic broadcasts**, so you can create arbitrary tracks and they will be stored.
 This actually required a new `moq-lite-07` message (`TRACKS`) otherwise a generic relay doesn't know which tracks exist.
 
 Again I found a `moq-transport` hack (`SUBSCRIBE_TRACKS paused=1`) so this **should** work with *official* CDNs but good luck mates.
@@ -197,7 +197,7 @@ I ran some tests using DEFLATE and/or JSON Merge Patch to see what saves the byt
 - **DEFLATE per frame**: is gzip for each frame.
 - **DEFLATE per group**: is using `Z_SYNC_FLUSH` to reuse dictionaries.
 
-So [**DEFLATE per group**](https://datatracker.ietf.org/doc/draft-lcurley-moq-flate/01/) is built into `moq-lite-07` natively; just set `compressed: true`.
+So [**DEFLATE per group**](https://datatracker.ietf.org/doc/draft-lcurley-moq-flate/01/) is built into `moq-lite-07` natively; just set `compression: "deflate"`.
 **Any delta compressed format can benefit.**
 even protobuf btw.
 
@@ -206,7 +206,7 @@ But you can use it via [`moq-json`](https://github.com/moq-dev/moq/tree/main/rs/
 
 
 ## Upgrade
-Everything MoQ related is 0.22.x now.
+Every core MoQ package is 0.22.x now.
 Should be easier to keep track of, instead of the spaghetti it was before.
 
 Anyway, **tell your agent to upgrade**:
@@ -327,7 +327,7 @@ Published 2026-12-08 alongside the release.
 - Signed track priorities (-128 to 127, 0 unset) with a publisher tiebreak [#6142](https://github.com/moq-dev/moq/pull/6142)
 - Track demand reports the wanted group and refreshes on join or interval; on-demand publishers end idle tracks with `abort_unwanted` [#5930](https://github.com/moq-dev/moq/pull/5930), [#9054](https://github.com/moq-dev/moq/pull/9054), [#6030](https://github.com/moq-dev/moq/pull/6030), [#8815](https://github.com/moq-dev/moq/pull/8815), [#8906](https://github.com/moq-dev/moq/pull/8906), [#8897](https://github.com/moq-dev/moq/pull/8897)
 - Permanent skip and retryable abort replace per-group error codes; a failed group is a gap readers read past [#10112](https://github.com/moq-dev/moq/pull/10112), [#9847](https://github.com/moq-dev/moq/pull/9847)
-- Datagram tracks are a separate kind from stream tracks, bounded by the group range and unfetchable [#7752](https://github.com/moq-dev/moq/pull/7752), [#7846](https://github.com/moq-dev/moq/pull/7846), [#4982](https://github.com/moq-dev/moq/pull/4982), [#7847](https://github.com/moq-dev/moq/pull/7847)
+- Datagram tracks are a separate kind from stream tracks, unbounded by the group range and unfetchable [#7752](https://github.com/moq-dev/moq/pull/7752), [#7846](https://github.com/moq-dev/moq/pull/7846), [#4982](https://github.com/moq-dev/moq/pull/4982), [#7847](https://github.com/moq-dev/moq/pull/7847)
 
 ### Routing & clustering
 
@@ -533,13 +533,14 @@ Published 2026-12-08 alongside the release.
 
 Pointers only; the [upgrade guide](https://doc.moq.dev/setup/upgrade) has rollout order and each package's `MIGRATE.md` has the details.
 
-- Grants are prefixes: rewrite `foo/**` as `foo` in config and flags [#9251](https://github.com/moq-dev/moq/pull/9251)
+- Grants are prefixes: rewrite `foo/**` as `foo` in config and flags, and audit bare exact-only grants first, since an upgraded verifier widens them to their subtree [#9251](https://github.com/moq-dev/moq/pull/9251)
 - Rename `moq-lite-07-wip` to `moq-lite-07` in version lists [#10595](https://github.com/moq-dev/moq/pull/10595)
 - Peers pinned to a dropped moq-transport draft fail the handshake [#6753](https://github.com/moq-dev/moq/pull/6753), [#6754](https://github.com/moq-dev/moq/pull/6754)
 - Group IDs are group starts and sparse; moq-transport timed tracks use moq-timestamp Object IDs [#8638](https://github.com/moq-dev/moq/pull/8638), [#9848](https://github.com/moq-dev/moq/pull/9848), [#10632](https://github.com/moq-dev/moq/pull/10632)
 - moq-lite 05/06 FETCH refused, so upgrade fetching clients before relays [#10590](https://github.com/moq-dev/moq/pull/10590)
 - WebSocket upgrades need a `qmux-NN` subprotocol; stricter paths and bounds close with `PROTOCOL_VIOLATION` [#6231](https://github.com/moq-dev/moq/pull/6231), [#7037](https://github.com/moq-dev/moq/pull/7037), [#6648](https://github.com/moq-dev/moq/pull/6648), [#4820](https://github.com/moq-dev/moq/pull/4820)
-- hang-04 catalogs (`sync.clock`, `enabled`, no `catalog.json.z`) and archive format 2 need publishers and readers upgraded together [#8977](https://github.com/moq-dev/moq/pull/8977), [#4915](https://github.com/moq-dev/moq/pull/4915), [#8932](https://github.com/moq-dev/moq/pull/8932)
+- hang-04 catalogs (`sync.clock`, `enabled`, no `catalog.json.z`) need publishers and readers upgraded together [#8977](https://github.com/moq-dev/moq/pull/8977), [#4915](https://github.com/moq-dev/moq/pull/4915)
+- moq-archive writes format 2, the only one a 0.22 reader accepts: keep a released reader for version 1 recordings and point the new writer at a fresh prefix [#8932](https://github.com/moq-dev/moq/pull/8932)
 - Crate renames: moq-rtc to moq-webrtc, moq-sock to kuic-sock, moq-quic to kuic, moq-congestion to kongest, moq-opus, moq-nvenc, moq-v4l, and moq-vaapi to kodecs crates, moq-clock into `kio::clock` [#8122](https://github.com/moq-dev/moq/pull/8122), [#10066](https://github.com/moq-dev/moq/pull/10066), [#9996](https://github.com/moq-dev/moq/pull/9996), [#10050](https://github.com/moq-dev/moq/pull/10050), [#10055](https://github.com/moq-dev/moq/pull/10055), [#10052](https://github.com/moq-dev/moq/pull/10052), [#10406](https://github.com/moq-dev/moq/pull/10406), [#7027](https://github.com/moq-dev/moq/pull/7027)
 - API cleanups across moq-net and `@moq/net`, media crates, native media and gateways, and bindings [#10682](https://github.com/moq-dev/moq/pull/10682), [#10686](https://github.com/moq-dev/moq/pull/10686), [#10687](https://github.com/moq-dev/moq/pull/10687), [#10689](https://github.com/moq-dev/moq/pull/10689), [#10688](https://github.com/moq-dev/moq/pull/10688)
 - Migration guides: [moq-net](https://github.com/moq-dev/moq/blob/main/rs/moq-net/MIGRATE.md), [moq-relay](https://github.com/moq-dev/moq/blob/main/rs/moq-relay/MIGRATE.md), [moq-cli](https://github.com/moq-dev/moq/blob/main/rs/moq-cli/MIGRATE.md), [moq-auth](https://github.com/moq-dev/moq/blob/main/rs/moq-auth/MIGRATE.md), [hang](https://github.com/moq-dev/moq/blob/main/rs/hang/MIGRATE.md), [moq-mux](https://github.com/moq-dev/moq/blob/main/rs/moq-mux/MIGRATE.md), [moq-tokio](https://github.com/moq-dev/moq/blob/main/rs/moq-tokio/MIGRATE.md), [moq-ffi](https://github.com/moq-dev/moq/blob/main/rs/moq-ffi/MIGRATE.md), [libmoq](https://github.com/moq-dev/moq/blob/main/rs/libmoq/MIGRATE.md), [`@moq/net`](https://github.com/moq-dev/moq/blob/main/js/net/MIGRATE.md), [`@moq/hang`](https://github.com/moq-dev/moq/blob/main/js/hang/MIGRATE.md), [`@moq/watch`](https://github.com/moq-dev/moq/blob/main/js/watch/MIGRATE.md), [`@moq/publish`](https://github.com/moq-dev/moq/blob/main/js/publish/MIGRATE.md); the upgrade guide indexes the rest
