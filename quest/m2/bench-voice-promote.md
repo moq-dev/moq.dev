@@ -10,9 +10,7 @@ it where wanted.
 
 `https://bench.moq.dev/voice/` is already live from
 [moq-dev/bench#242](https://github.com/moq-dev/bench/pull/242) (ten stacks,
-three seeds, playable recordings per cell, monthly runs). On-site links from
-`/ai` and `/voice` are tracked separately in
-[/quest/m2/bench-voice-link.md](/quest/m2/bench-voice-link.md).
+three seeds, playable recordings per cell, monthly runs).
 
 Announcement copy is the maintainer's to write; keep framing neutral
 (trade-offs without a winner, noting the MoQ project runs it, without freezing
@@ -32,5 +30,4 @@ monthly numbers).
 
 ## Related
 
-- [Link Voice AI benchmark from /ai and /voice](/quest/m2/bench-voice-link.md) - links bench.moq.dev/voice/ from /ai and /voice
 - [moq-dev/bench#242](https://github.com/moq-dev/bench/pull/242) - upstream Voice AI benchmark publication
