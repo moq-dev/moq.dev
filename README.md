@@ -85,7 +85,7 @@ by `just cards` / `just og` / `just trace`).
 | `just test` | Run the Bun test suite (`bun test`). |
 | `just ci` | Install locked dependencies, then run lint, typecheck, quest validation, tests, the live build and page checks, and the Bun-pin check in parallel. Run locally before pushing (no CI runs on PRs). |
 | `just build [mode]` | Build Astro (`live` by default, or `staging`), verify OG cards, and write `dist/_headers`. |
-| `just prod [mode] [args...]` | Build in `live` mode by default and forward arguments to Astro preview, e.g. `just prod staging --port 0`. |
+| `just prod [mode] [args...]` | Build in `live` mode by default and forward arguments to Astro preview, e.g. `just prod staging --port 0` (put the mode before preview flags). |
 | `just fix` | Run `bun i` and `biome check --fix`. |
 | `just og` / `just cards` | Render OG cards into `public/` or social cards into `tools/cards/out/` (uses `nix develop .#art`). |
 | `just trace <files...>` | Trace hand-drawn PNG/SVG art into SVGs (uses `nix develop .#art`). |
@@ -93,7 +93,8 @@ by `just cards` / `just og` / `just trace`).
 
 Both servers install from the frozen lockfile and open a browser only when
 stdout is a terminal and neither `CI` nor `NO_OPEN` is set. Use `NO_OPEN=1` to
-skip the browser and `--port 0` to request a free port.
+skip the browser. Astro agents run servers in the background and
+choose the next available port when the default is occupied.
 
 The repo-root `.env.<mode>` files (`development`, `staging`, `live`) configure
 the API, relay, publisher, and player URLs together (`development` and `live`

@@ -66,15 +66,19 @@ ci: install
 
 	# Wait for every stage, even when more than one fails.
 	failed=0
+	failed_stages=()
 	for i in "${!pids[@]}"; do
 		status=0
 		wait "${pids[i]}" || status=$?
 		cat "$log_dir/${stages[i]}.log"
 		if (( status != 0 )); then
-			echo "CI stage ${stages[i]#_} failed (exit $status)" >&2
+			failed_stages+=("${stages[i]#_} (exit $status)")
 			failed=1
 		fi
 	done
+	if (( failed )); then
+		echo "CI failed stages: ${failed_stages[*]}" >&2
+	fi
 	exit "$failed"
 
 # Automatically fix some issues.
