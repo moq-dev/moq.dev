@@ -43,9 +43,9 @@ Steps:
     and name.
   - **Stop**, leaving the page, or token expiry (one hour) removes
     the element and returns to **Start**. A refused mint shows its error.
-- Link `/lab` from `src/pages/demo.mdx`, and add its OG card to
-  `tools/cards/cards.ts` with existing art, generated via `just og`. Keep the
-  copy factual, with no taglines or latency numbers.
+- Link `/lab` from `src/pages/demo.mdx`, and add its OG card with existing
+  art to `PAGES` in `src/pages/og/[kind]/[slug].png.ts`. Keep the copy factual,
+  with no taglines or latency numbers.
 - Verify in a real browser with `bun astro dev --mode staging` (`just dev` expects
   a local API and relay): nothing connects before **Start**,
   both viewers show a measured latency, raising one viewer's delay raises only

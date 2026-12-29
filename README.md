@@ -18,9 +18,9 @@ Join the [Discord](https://discord.moq.dev) for updates and discussion.
 | --- | --- |
 | `src/` | Astro static site: pages, blog posts (`src/pages/blog/`), `/huh` diagrams, and thin demo mounts. |
 | `worker/` | Cloudflare Worker (`wrangler.jsonc`): `Accept: text/markdown` negotiation, Go vanity imports (`moq.dev/moq`, `moq.dev/moq-ffi`), `POST /voice/token`, 404 fallback, and staging `X-Robots-Tag: noindex`. |
-| `public/` | Static assets, traced SVGs, generated OG cards (`public/og/`), `_headers`, and `_redirects`. |
+| `public/` | Static assets, traced SVGs, `_headers`, and `_redirects`. |
 | `scripts/` | Build checks: social-card validation (`check-og.ts`), rendered HTML/canonical checks (`check-pages.ts`), and staging `_headers` generation (`headers.ts`). |
-| `tools/` | Maintainer scripts: [cards & OG images](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), [frozen `/blog/rind` snapshot tools](tools/rind/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
+| `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), [frozen `/blog/rind` snapshot tools](tools/rind/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
 | `moq/`, `demos/` | Git submodules providing `@moq/*` and `@moq/demo-*` workspace packages. |
 
 ## Broadcast URLs and relays
@@ -74,7 +74,7 @@ When `nix` is on `PATH`, `bun i` builds `@moq/libav` from the `moq` submodule
 `x86_64-darwin`); without `nix`, it downloads the matching published
 `@moq/libav` tarball from npm (Nix is still required for unreleased
 `@moq/libav` versions, `just ci`'s flake pin check, and the `.#art` shell used
-by `just cards` / `just og` / `just trace`).
+by `just cards` / `just trace`).
 
 ## Development
 
@@ -84,16 +84,23 @@ by `just cards` / `just og` / `just trace`).
 | `just check` | Run Biome lint/format check, TypeScript typecheck, and `quest check`. |
 | `just test` | Run the Bun test suite (`bun test`). |
 | `just ci` | Install locked dependencies, then run lint, typecheck, quest validation, tests, the live build and page checks, and the Bun-pin check in parallel. Run locally before pushing (no CI runs on PRs). |
-| `just build [mode]` | Build Astro (`live` by default, or `staging`), verify OG cards, and write `dist/_headers`. |
+| `just build [mode]` | Build Astro (`live` by default, or `staging`), generate and verify OG cards, and write `dist/_headers`. |
 | `just prod [mode] [args...]` | Build in `live` mode by default and forward arguments to Astro preview, e.g. `just prod staging --port 0`. |
 | `just fix` | Run `bun i` and `biome check --fix`. |
-| `just og` / `just cards` | Render OG cards into `public/` or social cards into `tools/cards/out/` (uses `nix develop .#art`). |
+| `just cards` | Render announcement cards into `tools/cards/out/` (uses `nix develop .#art`). |
 | `just trace <files...>` | Trace hand-drawn PNG/SVG art into SVGs (uses `nix develop .#art`). |
 | `just agent-traffic [YYYY-MM-DD]` | Print 7-day Cloudflare AI crawler and agent traffic for `moq.dev` (reads tokens via `bws`). |
 
 Both servers install from the frozen lockfile and open a browser only when
 stdout is a terminal and neither `CI` nor `NO_OPEN` is set. Use `NO_OPEN=1` to
 skip the browser and `--port 0` to request a free port.
+
+Astro renders 1200×675 Open Graph PNGs at `/layout/og.png`, `/og/page/<slug>.png`,
+and `/og/blog/<slug>.png` using Takumi and the site's local fonts. Preview them
+at those URLs in `just dev`. Add page titles and artwork to `PAGES` in
+`src/pages/og/[kind]/[slug].png.ts`. Blog cards use each post's `title` and
+`cover` automatically. Set `coverFit: contain` to show the entire illustration
+beside the title. The build shrinks long titles and fails if they still overflow.
 
 The repo-root `.env.<mode>` files (`development`, `staging`, `live`) configure
 the API, relay, publisher, and player URLs together (`development` and `live`

@@ -16,7 +16,7 @@ SIGMA=12 just trace --crop public/drawn/icon-*.svg # smooths and crops SVGs in p
 - **`SIGMA`**: Gaussian blur radius in input pixels before thresholding (default `0.75`). Use `SIGMA=12` for ~1600px icon canvases to remove nicks and bumps; much higher starts merging nearby shapes.
 - **Palette snapping**: Close colors snap to the site palette (`#fafafa`, `#00be2d`, `#a3a5a8`, `#000000`) within Euclidean RGB distance 30; other inks (including icon green `#4dc515`) keep their flat color, while `#fcfcfc` accents snap to `#fafafa` when run through `trace.ts`.
 
-After tracing a drawn PNG, visually compare the PNG and SVG, then delete the PNG and point references at the SVG (blog covers still get a PNG `og:image` via `just og`).
+After tracing a drawn PNG, visually compare the PNG and SVG, then delete the PNG and point references at the SVG. Blog OG cards are rendered from their cover during `astro build`.
 
 ## Icon directories and palette
 

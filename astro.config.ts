@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import mdx from "@astrojs/mdx";
 import solidJs from "@astrojs/solid-js";
 import tailwindcss from "@tailwindcss/vite";
@@ -17,6 +18,8 @@ codeTheme.tokenColors?.push({ scope: "entity.name.tag", settings: { foreground: 
 export default defineConfig({
 	site: SITE,
 	output: "static",
+	// Takumi renders the OG endpoints on libuv's worker pool (four threads by default).
+	build: { concurrency: Math.min(availableParallelism(), 4) },
 	markdown: {
 		shikiConfig: { theme: codeTheme },
 	},

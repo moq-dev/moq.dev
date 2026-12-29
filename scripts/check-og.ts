@@ -15,7 +15,7 @@
 // Discord, iMessage) agree on, so they're deliberately loose: a page fails only
 // when a card is genuinely broken, never on style.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const DIST = "dist";
@@ -32,15 +32,6 @@ const RASTER = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 // Anything smaller silently downgrades to a thumbnail.
 const MIN_WIDTH = 300;
 const MIN_HEIGHT = 157;
-
-/** Every .html file under dist, recursively. */
-function pages(dir: string): string[] {
-	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-		const path = join(dir, entry.name);
-		if (entry.isDirectory()) return pages(path);
-		return entry.name.endsWith(".html") ? [path] : [];
-	});
-}
 
 /** The content of <meta property|name="..."> tags, keyed by property. */
 function metas(html: string): Map<string, string> {
@@ -159,8 +150,7 @@ function checkImage(key: string, value: string): { errors: string[]; warnings: s
 	// fetching instead, and none exists yet.
 	const path = join(DIST, url.pathname);
 	if (!existsSync(path) || !statSync(path).isFile()) {
-		const hint = url.pathname.startsWith("/og/") ? " (run `just og` to generate)" : "";
-		return { ...none, errors: [`${key} has no file at ${path}: ${value}${hint}`] };
+		return { ...none, errors: [`${key} has no file at ${path}: ${value}`] };
 	}
 
 	const size = dimensions(path, ext);
@@ -180,15 +170,26 @@ function checkImage(key: string, value: string): { errors: string[]; warnings: s
 	return none;
 }
 
+/** Every generated OG card must retain the fixed social-card dimensions. */
+export function generatedCardErrors(dir = DIST): string[] {
+	const cards = new Bun.Glob("og/**/*").scanSync({ cwd: dir, dot: true });
+	const files = [join(dir, "layout/og.png"), ...Array.from(cards, (path) => join(dir, path))];
+	return files.flatMap((file) => {
+		if (!existsSync(file) || !statSync(file).isFile()) return [`missing generated OG card ${file}`];
+		const size = file.endsWith(".png") && dimensions(file, ".png");
+		return size && size.width === 1200 && size.height === 675 ? [] : [`${file} is not exactly 1200x675`];
+	});
+}
+
 function main(): number {
 	if (!existsSync(DIST)) {
 		console.error(`no ${DIST}/ -- run \`astro build\` first`);
 		return 1;
 	}
 
-	const broken: string[] = [];
+	const broken = generatedCardErrors();
 	const degraded: string[] = [];
-	const files = pages(DIST);
+	const files = Array.from(new Bun.Glob("**/*.html").scanSync({ cwd: DIST, dot: true }), (path) => join(DIST, path));
 
 	for (const file of files) {
 		const found = metas(readFileSync(file, "utf8"));
@@ -221,7 +222,7 @@ function main(): number {
 	}
 
 	if (broken.length) {
-		console.error(`Broken social cards in ${broken.length} of ${files.length} pages:\n`);
+		console.error("Broken social cards:\n");
 		console.error(`${broken.join("\n\n")}\n`);
 		return 1;
 	}

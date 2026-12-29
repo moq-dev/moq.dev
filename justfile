@@ -101,14 +101,8 @@ cards *args:
 	bun i
 	exec bun tools/cards/render.ts "$@"
 
-# Regenerate every per-page and per-blog-post OG card under public/og/ and public/layout/og.png.
-[positional-arguments]
-og *args:
-	#!/usr/bin/env bash
-	exec just cards --og "$@"
-
 # Trace hand-drawn PNGs into SVGs beside them (tools/drawn/trace.ts). Then delete
-# each PNG and point its references at the SVG; a cover still gets a PNG og:image.
+# each PNG and point its references at the SVG.
 [positional-arguments]
 trace *args:
 	#!/usr/bin/env bash

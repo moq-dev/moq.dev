@@ -9,8 +9,7 @@ and announced it wherever they choose.
 
 `/huh` ships to staging when its PR merges and to production with the next
 release PR from `main` into `release`. Its OG card is
-`public/og/page/huh.png`; the header nav, footer, and homepage hero already
-link it. Announcement copy is the maintainer's to write.
+`/og/page/huh.png`. The header nav, footer, and homepage hero already link it. Announcement copy is the maintainer's to write.
 
 ## Waiting
 

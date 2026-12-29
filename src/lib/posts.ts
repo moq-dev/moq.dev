@@ -2,7 +2,14 @@
 // sources instead, since sitemap.xml and llms.txt also cover the pages that aren't posts.
 
 export interface Post {
-	frontmatter: { title: string; description: string; author: string; date: string; cover: string };
+	frontmatter: {
+		title: string;
+		description: string;
+		author: string;
+		date: string;
+		cover: string;
+		coverFit?: "cover" | "contain";
+	};
 	url: string;
 }
 
