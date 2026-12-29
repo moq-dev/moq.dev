@@ -11,24 +11,71 @@ install:
 	bun install --frozen-lockfile
 
 # Run the checks.
-check: install
-	# Lint the JS packages
+check: install _lint _types _quests
+
+_lint:
 	bunx biome check
 
-	# Make sure Typescript compiles
+_types:
 	bunx tsc --noEmit --runExternalCode
 
-	# Validate the quest tree
+_quests:
 	quest check
 
-# Run before pushing (Kixel Queue also runs this before landing to main): no CI runs on pull requests.
-# The checks and tests, a live build with its rendered pages checked, and the Bun pin.
-ci: check test (build "live")
+_pages: (build "live")
 	bun scripts/check-pages.ts
 
-	# package.json's Bun pin matches this revision's flake, even from a shell
-	# entered at an older revision.
-	system=$(nix eval --raw --impure --expr builtins.currentSystem) && nix build --no-link ".#checks.$system.bun-version"
+_bun-pin:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	# queue-build.yml enters the candidate's exact dev shell.
+	if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+		pin=$(jq -er '.packageManager | sub("[+]sha.*$"; "")' package.json)
+		actual="bun@$(bun --version)"
+		if [[ "$pin" != "$actual" ]]; then
+			echo "package.json pins $pin but the dev shell provides $actual" >&2
+			exit 1
+		fi
+		exit 0
+	fi
+
+	# Local shells may predate this revision. Cache only successful flake checks.
+	stamp=.tmp/bun-version.stamp
+	key=$(sha256sum flake.nix flake.lock package.json | sha256sum | cut -d' ' -f1)
+	if [[ -f $stamp && $(<"$stamp") == "$key" ]]; then
+		echo "Bun pin unchanged"
+		exit 0
+	fi
+	system=$(nix eval --raw --impure --expr builtins.currentSystem)
+	nix build --no-link ".#checks.$system.bun-version"
+	mkdir -p .tmp
+	printf '%s\n' "$key" > "$stamp"
+
+# Run before pushing (Kixel Queue also runs this before landing to main): no CI runs on pull requests.
+ci: install
+	#!/usr/bin/env bash
+	set -eu
+	log_dir=$(mktemp -d)
+	trap 'rm -rf "$log_dir"' EXIT
+	stages=(_lint _types _quests test _pages _bun-pin)
+	pids=()
+	for stage in "${stages[@]}"; do
+		just "$stage" >"$log_dir/$stage.log" 2>&1 &
+		pids+=("$!")
+	done
+
+	# Wait for every stage, even when more than one fails.
+	failed=0
+	for i in "${!pids[@]}"; do
+		status=0
+		wait "${pids[i]}" || status=$?
+		cat "$log_dir/${stages[i]}.log"
+		if (( status != 0 )); then
+			echo "CI stage ${stages[i]#_} failed (exit $status)" >&2
+			failed=1
+		fi
+	done
+	exit "$failed"
 
 # Automatically fix some issues.
 fix:
@@ -79,13 +126,13 @@ upgrade:
 
 # Build the site, after `just install`.
 build mode="live":
-	bun astro build --mode {{mode}}
+	bun astro build --mode {{quote(mode)}}
 
 	# Only the built HTML shows whether each page's social card renders.
 	bun scripts/check-og.ts
 
 	# Staging marks every static asset noindex (src/lib/robots.ts).
-	bun scripts/headers.ts {{mode}} dist
+	bun scripts/headers.ts {{quote(mode)}} dist
 
 # Build and deploy to Cloudflare.
 deploy env="staging": install (build env) (deploy-upload env)
@@ -94,14 +141,21 @@ deploy env="staging": install (build env) (deploy-upload env)
 deploy-upload env="staging":
 	bun wrangler deploy --env {{env}}
 
-dev:
-	bun i
+[positional-arguments]
+dev *args: install
+	@just _serve dev "$@"
 
-	# Run the web development server
-	bun astro dev --open
+[positional-arguments]
+prod mode="live" *args: install (build mode)
+	@shift && just _serve preview "$@"
 
-prod: install (build "live")
-	bun astro preview --open
+[positional-arguments]
+_serve +args:
+	#!/usr/bin/env bash
+	if [[ -t 1 && -z ${CI+x} && -z ${NO_OPEN+x} ]]; then
+		set -- "$@" --open
+	fi
+	exec bun astro "$@"
 
 # Print AI crawler and agent traffic to the moq.dev zone for the last 7 days.
 agent-traffic *args:

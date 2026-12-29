@@ -80,16 +80,20 @@ by `just cards` / `just og` / `just trace`).
 
 | Command | What it does |
 | --- | --- |
-| `just dev` | Start the Astro dev server (`bun astro dev --open`). |
+| `just dev [args...]` | Forward arguments to Astro dev, e.g. `just dev --port 0 --mode staging`. |
 | `just check` | Run Biome lint/format check, TypeScript typecheck, and `quest check`. |
 | `just test` | Run the Bun test suite (`bun test`). |
-| `just ci` | Run `check`, `test`, live `build`, `scripts/check-pages.ts`, and the Nix Bun-version check. Run locally before pushing (no CI runs on PRs). |
+| `just ci` | Install locked dependencies, then run lint, typecheck, quest validation, tests, the live build and page checks, and the Bun-pin check in parallel. Run locally before pushing (no CI runs on PRs). |
 | `just build [mode]` | Build Astro (`live` by default, or `staging`), verify OG cards, and write `dist/_headers`. |
-| `just prod` | Build in `live` mode and run `astro preview`. |
+| `just prod [mode] [args...]` | Build in `live` mode by default and forward arguments to Astro preview, e.g. `just prod staging --port 0`. |
 | `just fix` | Run `bun i` and `biome check --fix`. |
 | `just og` / `just cards` | Render OG cards into `public/` or social cards into `tools/cards/out/` (uses `nix develop .#art`). |
 | `just trace <files...>` | Trace hand-drawn PNG/SVG art into SVGs (uses `nix develop .#art`). |
 | `just agent-traffic [YYYY-MM-DD]` | Print 7-day Cloudflare AI crawler and agent traffic for `moq.dev` (reads tokens via `bws`). |
+
+Both servers install from the frozen lockfile and open a browser only when
+stdout is a terminal and neither `CI` nor `NO_OPEN` is set. Use `NO_OPEN=1` to
+skip the browser and `--port 0` to request a free port.
 
 The repo-root `.env.<mode>` files (`development`, `staging`, `live`) configure
 the API, relay, publisher, and player URLs together (`development` and `live`
