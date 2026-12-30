@@ -71,3 +71,59 @@ test("keeps a code block's language", () => {
 	const md = markdown(page('<h1>Post</h1><pre data-language="toml"><code>a = 1</code></pre>'), url);
 	expect(md).toContain("```toml\na = 1\n```");
 });
+
+test("handles seeded valid HTML while pruning ignored content and resolving links", () => {
+	let seed = 0x5eed_ad00;
+	const index = (length: number) => {
+		seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+		return Math.floor((seed / 2 ** 32) * length);
+	};
+	const choose = <T>(items: readonly T[]) => items[index(items.length)];
+
+	for (let round = 0; round < 100; round++) {
+		const ignored = () => {
+			let html = choose([
+				"<span aria-hidden='true'>SECRET</span>",
+				"<span data-md-ignore>SECRET</span>",
+				"<span aria-live='polite'>SECRET</span>",
+				"<span hidden>SECRET</span>",
+				"<span><img src='/SECRET' alt=''></span>",
+			]);
+			for (let n = choose([0, 1, 2, 3]); n > 0; n--) {
+				const tag = choose(["span", "strong", "em"]);
+				html = `<${tag}>${html}</${tag}>`;
+			}
+			return html;
+		};
+		const control = choose([
+			"<button><span>SECRET</span></button>",
+			"<select><option>SECRET</option></select>",
+			"<textarea>SECRET</textarea>",
+		]);
+		const base = new URL(`https://moq.dev/blog/post-${round}/`);
+		const [href, expected] = choose([
+			["../other", "https://moq.dev/blog/other"],
+			["./doc", `${base.href}doc`],
+			["/root?q=1#section", "https://moq.dev/root?q=1#section"],
+			["https://cdn.example/a", "https://cdn.example/a"],
+			["#section", `${base.pathname}#section`],
+		]);
+		const language = choose(["javascript", "rust", "toml", ""]);
+		const main = [
+			`<fieldset><label>SECRET${control}</label></fieldset>`,
+			`<div>${control}</div>`,
+			`<a href="${href}">link${ignored()}</a>`,
+			`<a href="/SECRET">${ignored()}</a>`,
+			`<pre${language ? ` data-language="${language}"` : ""}><code>sample${ignored()}</code></pre>`,
+			`<table><tr><th>key</th></tr><tr><td>${ignored()}val</td></tr></table>`,
+		];
+		const blocks = [];
+		while (main.length) blocks.push(...main.splice(index(main.length), 1));
+		const html = page(blocks.join("\n"));
+		const md = markdown(html, base);
+		expect(md, html).not.toContain("SECRET");
+		expect(md, html).toContain(`[link](${expected})`);
+		expect(md, html).toContain(`\`\`\`${language}\nsample`);
+		expect(md, html).toContain("| key |\n| --- |\n| val |");
+	}
+});

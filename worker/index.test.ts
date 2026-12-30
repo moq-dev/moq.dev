@@ -147,6 +147,63 @@ describe("prefersMarkdown", () => {
 		expect(prefersMarkdown("*/*")).toBe(false);
 		expect(prefersMarkdown("")).toBe(false);
 	});
+
+	test("honors qvalues outside quoted parameters and counts malformed weights as zero", () => {
+		const cases: [string, boolean][] = [
+			["TEXT/MARKDOWN; charset=utf-8; q=0.5, text/html;Q=0.4", true],
+			["text/markdown;q=0.000, text/html;q=0", false],
+			["text/markdown;q=1.000, text/html;q=1", true],
+			['text/markdown;profile="a,b";q=0, text/html', false],
+			['text/markdown;profile="x\\";q=0;y";q=1, text/html', true],
+			['text/plain;profile="a,text/markdown,b", */*', false],
+			["text/markdown; q = 0, text/html", false],
+			["text/markdown;q=0.1, text/html;q=.9", true],
+			["text/markdown;q=0.4, */*, text/*;q=0.3", true],
+			["text/markdown;q=0.4, text/html;q=0.5, text/*;q=0", false],
+		];
+		for (const [accept, expected] of cases) expect(prefersMarkdown(accept), accept).toBe(expected);
+		for (const q of ["q", "q=", "q=bad", "q=2", "q=.5", "q=1.001", "q=0.0001", "q=1e0", "q=-1"]) {
+			expect(prefersMarkdown(`text/markdown;${q}`), q).toBe(false);
+		}
+	});
+
+	test("matches the most specific declared preference across seeded Accept headers", () => {
+		let seed = 0x5eed_9110;
+		const choose = <T>(items: readonly T[]) => {
+			seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+			return items[Math.floor((seed / 2 ** 32) * items.length)];
+		};
+		// Keep the RFC 9110 weights in thousandths before rendering any syntax.
+		const weights = [
+			["", 1000],
+			["q=0", 0],
+			["Q=0.000", 0],
+			["q=0.125", 125],
+			["q=0.5", 500],
+			["Q=1", 1000],
+			["q=1.000", 1000],
+			["q=2", 0],
+			["q=.5", 0],
+			["q=bad", 0],
+		] as const;
+		for (let round = 0; round < 500; round++) {
+			const entries = Array.from({ length: choose([1, 2, 3, 4, 5]) }, () => {
+				const type = choose(["text/markdown", "text/html", "text/*", "*/*", "application/json"]);
+				const [weight, q] = choose(weights);
+				const range = choose([type, type.toUpperCase(), type.replace("text", "TeXt")]);
+				const param = choose(["", "; charset=utf-8", ';profile="a,b;q=0"', ";CHARSET=UTF-8"]);
+				const suffix = weight ? choose([";", " ; ", ";\t"]) + weight : "";
+				return { type, q, header: range + param + suffix };
+			});
+
+			// Exact matches override text/* and then */*. Keep the first of equal specificity.
+			const first = (type: string) => entries.find((entry) => entry.type === type)?.q;
+			const md = first("text/markdown") ?? 0;
+			const html = first("text/html") ?? first("text/*") ?? first("*/*") ?? 0;
+			const accept = entries.map((entry) => entry.header).join(choose([",", ", ", " , ", "\t,\t"]));
+			expect(prefersMarkdown(accept), accept).toBe(md > 0 && md >= html);
+		}
+	});
 });
 
 describe("run_worker_first", () => {

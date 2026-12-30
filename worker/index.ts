@@ -60,7 +60,7 @@ async function page(request: Request, env: Env): Promise<Response> {
 }
 
 // An agent asks for Markdown by naming it, at least as high as HTML. A wildcard such as
-// curl's `*/*` is no ask, so it still gets HTML. The same rule as doc.moq.dev's worker in moq-dev/moq.
+// curl's `*/*` is no ask, so it still gets HTML.
 export function prefersMarkdown(accept: string): boolean {
 	const markdown = quality(accept, "text/markdown", false);
 	return markdown > 0 && markdown >= quality(accept, "text/html", true);
@@ -71,15 +71,36 @@ export function prefersMarkdown(accept: string): boolean {
 function quality(accept: string, type: string, wildcards: boolean): number {
 	const [group] = type.split("/");
 	let best = { rank: -1, q: 0 };
-	for (const item of accept.split(",")) {
-		const [range, ...params] = item
-			.toLowerCase()
-			.split(";")
-			.map((part) => part.trim());
+	for (const item of splitOutsideQuotes(accept, ",")) {
+		const [range, ...params] = splitOutsideQuotes(item.toLowerCase(), ";").map((part) => part.trim());
 		const rank = range === type ? 2 : !wildcards ? -1 : range === `${group}/*` ? 1 : range === "*/*" ? 0 : -1;
 		if (rank <= best.rank) continue;
-		const q = params.find((p) => p.startsWith("q="));
-		best = { rank, q: q === undefined ? 1 : Number(q.slice(2)) || 0 };
+		const weight = params.find((p) => /^q(?:\s*=|$)/.test(p));
+		best = { rank, q: weight === undefined ? 1 : qualityValue(weight) };
 	}
 	return best.q;
+}
+
+// A quoted parameter may contain commas, semicolons and escaped quotes (RFC 9110 section 5.6.4).
+function splitOutsideQuotes(value: string, separator: string) {
+	if (!value.includes('"')) return value.split(separator);
+	const parts: string[] = [];
+	let quoted = false;
+	let start = 0;
+	for (let i = 0; i < value.length; i++) {
+		if (quoted && value[i] === "\\") i++;
+		else if (value[i] === '"') quoted = !quoted;
+		else if (!quoted && value[i] === separator) {
+			parts.push(value.slice(start, i));
+			start = i + 1;
+		}
+	}
+	parts.push(value.slice(start));
+	return parts;
+}
+
+// Treat malformed weights as zero. RFC 9110 section 12.4.2 permits up to three fractional digits.
+function qualityValue(weight: string): number {
+	const match = /^q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.exec(weight);
+	return match ? Number(match[1]) : 0;
 }
