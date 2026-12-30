@@ -28,6 +28,26 @@ test("the hosted player keeps nested names and forwards only viewer parameters",
 	expect(snippet(url.href, player)).toContain("&amp;jwt=a%2Bb%2Fc%3D");
 });
 
+test("watch rejects unsafe project and broadcast path segments", () => {
+	for (const search of [
+		"?project=.&name=stream",
+		"?project=..&name=stream",
+		"?project=/demo&name=stream",
+		"?project=demo/&name=stream",
+		"?project=demo&name=stream//nested",
+		"?project=demo&name=.",
+		"?project=demo&name=..",
+		"?project=demo&name=/stream",
+	]) {
+		expect(watchEmbed(search)).toBeUndefined();
+	}
+});
+
+test("watch omits empty viewer parameters", () => {
+	const embed = watchEmbed("?project=demo&name=stream&jwt=&relay=&cloudflare=");
+	expect(embed && [...new URL(embed.src).searchParams]).toEqual([]);
+});
+
 test("Cloudflare relay labels are passed to the player", () => {
 	expect(watchEmbed("?project=demo&name=bbb.hang&cloudflare=test")?.src).toBe(
 		new URL("/demo/bbb.hang?cloudflare=test", watchUrl).href,

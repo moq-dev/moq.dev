@@ -55,5 +55,4 @@ Steps:
 
 ## Related
 
-- [/quest/m0/harden-embed-and-npm-cleanup.md](/quest/m0/harden-embed-and-npm-cleanup.md) - fixes concrete `watchEmbed()` edge cases
 - [/quest/m0/verify-dist-staging-and-worker.md](/quest/m0/verify-dist-staging-and-worker.md) - exercises `worker/index.ts` against built `dist/`

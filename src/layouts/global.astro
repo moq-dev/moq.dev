@@ -99,11 +99,7 @@ const schema = jsonLd(
 		<meta property="og:description" content={fullDescription} />
 		<meta property="og:url" content={pageUrl} />
 		<meta property="og:site_name" content="Media over QUIC" />
-		<!-- No og:image:width/height: covers live in public/ at whatever size they
-		were drawn, so any hardcoded pair is a lie for most pages. Scrapers measure
-		the image themselves when the dimensions are absent; when they're present and
-		wrong they're believed, and a card claiming to be smaller than Twitter's
-		300x157 minimum gets downgraded to a thumbnail. -->
+		<!-- All OG cards are generated at the canonical 1200x675 dimensions. -->
 		<meta property="og:image" content={ogImage} />
 
 		<!-- Twitter Card -->

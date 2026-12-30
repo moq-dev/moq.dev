@@ -43,6 +43,12 @@ test("checks the default card and even unreferenced cards under og/ for exact di
 	}
 });
 
+test("renders mesh cards at the canonical dimensions", async () => {
+	const card = await renderCard({ title: "Mesh card", mesh: true });
+	const image = new Bun.Image(await card.arrayBuffer());
+	expect(await image.metadata()).toMatchObject({ width: 1200, height: 675 });
+});
+
 test("changing the full-bleed artwork changes the rendered pixels", async () => {
 	async function pixels(cover: string) {
 		const card = await renderCard({ title: "Vibe Slopped Cryptography", cover });

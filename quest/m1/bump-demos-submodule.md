@@ -115,5 +115,4 @@ Steps:
 
 ## Related
 
-- [/quest/m0/harden-embed-and-npm-cleanup.md](/quest/m0/harden-embed-and-npm-cleanup.md) - expands `package-versions.test.ts` to cover all `@moq/*` packages
 - [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - swaps `@moq/demo-carla` to `@moq/demo-fleet` once live Fleet streams on `cdn.kixel.ai`

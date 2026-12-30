@@ -68,5 +68,4 @@ Steps:
 
 - [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) - moves `<VoiceDemo>` and `<Cat>` off SolidJS as well
 - [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - replaces `/carla` with plain-DOM `<moq-fleet>` once live Fleet streams on `cdn.kixel.ai`
-- [/quest/m0/harden-embed-and-npm-cleanup.md](/quest/m0/harden-embed-and-npm-cleanup.md) - hardens `watchEmbed()` used by `/watch`
 - [/quest/m2/demo-tos-stream.md](/quest/m2/demo-tos-stream.md) - updates `/watch` fallback link when `tos.hang` goes live
