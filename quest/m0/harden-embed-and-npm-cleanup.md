@@ -14,9 +14,7 @@ removing `tools/rind/` and `pkgs.python3` (tracked separately in
 [/quest/m1/prune-legacy-tools-and-redirects.md](/quest/m1/prune-legacy-tools-and-redirects.md)),
 replacing `src/lib/media.ts` (deleted in
 [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) in favor
-of `@moq-demos/ui/vite-plugin-moq-assets`), removing the temporary `moq` ignores
-(tracked in
-[/quest/m2/drop-moq-ignore-workarounds.md](/quest/m2/drop-moq-ignore-workarounds.md)),
+of `@moq-demos/ui/vite-plugin-moq-assets`),
 or changing `tools/cards/`.
 
 ## Plan

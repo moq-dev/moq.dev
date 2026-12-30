@@ -71,5 +71,4 @@ Steps:
 ## Related
 
 - [/quest/m0/harden-embed-and-npm-cleanup.md](/quest/m0/harden-embed-and-npm-cleanup.md) - guards all `@moq/*` resolutions in `bun.lock`
-- [/quest/m2/drop-moq-ignore-workarounds.md](/quest/m2/drop-moq-ignore-workarounds.md) - removes leftover removed-submodule `moq` ignore workarounds
 - [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - swaps `@moq/demo-carla` for `@moq/demo-fleet`
