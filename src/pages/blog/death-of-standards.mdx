@@ -1,0 +1,110 @@
+---
+layout: "@/layouts/global.astro"
+title: "The Death of Standards"
+author: kixelated
+description: Standards made sense when software was expensive. Now they just mean convincing a council of humans to let your LLM fix a bug.
+cover: "/blog/death-of-standards/headstone.svg"
+coverFit: contain
+date: 2027-01-01
+---
+
+import Author from "@/components/author.astro";
+
+# The Death of Standards
+sup nerds.
+
+We're in YC W27 for [kixel.ai](https://kixel.ai).
+And I'm going to make sure you **never** use WebRTC again.
+
+## 2027
+**Warning**: I'm suffering from full-blown AI psychosis right now.
+
+This year is going to be one hell of an inflection point.
+
+AI models are becoming phenomenal at coding and are able to accomplish more than I could ever imagine.
+The cost of rewrites and optimizations is approaching zero.
+
+The blockers are becoming more and more political.
+*"I can't improve the user experience because of Google and Chrome."*
+
+If you've ever tried to fix [WebRTC for voice AI](/blog/webrtc-is-still-the-problem), you already know the drill.
+The fix is trivial in code, and impossible in politics.
+
+I think 2027 is the year of MoQ.
+Solely because you can control the user experience without jumping through WebRTC-sized hoops.
+
+## Except Not MoQ
+Actually, 2027 is the year of **Kixel**.
+Otherwise the IETF becomes the reason why you can't improve your product.
+
+I wrote the original MoQ draft and [forked it years ago](/blog/transfork).
+Nothing hurts velocity more than humans bickering over design.
+
+Do we need a standard?
+I don't think so.
+
+In the past, when software was expensive, absolutely.
+You couldn't afford software engineers to write custom clients and servers for every use case.
+Standards meant homogenization, which meant lower cost.
+
+**But standards now mean you have to convince a council of humans to let your LLM fix an issue.**
+
+<figure>
+	![A green robot holding a wrench facing four angry stick figures behind a conference table shouting NO, WAIT, 2029, and VARINT?](/blog/death-of-standards/council.svg)
+	<figcaption>The standardization process, circa 2027.</figcaption>
+</figure>
+
+We can build, fuzz, benchmark, and ship a protocol change in an afternoon.
+Getting that same change through a working group takes years of bikeshedding over integer encodings and features nobody actually wants to implement.
+
+## Long Live Specifications
+The upside of standards is that they reduce lock-in.
+It becomes trivial to switch from one vendor to another.
+Companies like AWS depend on that lock-in.
+
+But like, that's trivial now.
+
+You can switch cloud vendors in a week now.
+You can switch from WebRTC to MoQ in a week now.
+Any vendor-specific functionality can be replaced.
+
+We still want **specifications** — clear, readable wire formats and open-source code so any human or agent can implement, inspect, self-host, or swap them out.
+What we don't need is a committee gating every improvement behind multi-year consensus.
+
+And I think that's an amazing thing.
+It's strictly upside when a vendor extends or forks a standard.
+I mean, unless they fucked up and made the product worse, but at the very least they made it less average.
+
+And we're drowning in a sea of average.
+Stop rewriting software and keeping the same API.
+[Be the outlier](/blog/be-the-outlier).
+Evolve it in weird directions.
+
+## Kixel
+So yeah, I've been calling my protocol `moq-lite`, but it's a lie now.
+It started as a subset, but there's very little in common with the IETF `moq-transport` draft anymore.
+I try; it'll still partially work with other implementations, however:
+
+**I can only make MoQ worse by following the IETF specification.**
+
+And as someone who created MoQ and wrote the first drafts, that hurts to say.
+*"Initially created RFC 1xxxx"* can no longer go on my headstone.
+
+<figure>
+	<img src="/blog/death-of-standards/headstone.svg" alt="A hand-drawn headstone reading R.I.P. RFC 1xxxx with a green fork stuck in the grass beside it" class="w-full max-w-sm" />
+	<figcaption>At least I get a cool fork.</figcaption>
+</figure>
+
+Look at what happened the moment we stopped waiting for permission:
+- **Timestamps in the transport layer** ([0.22](/blog/update-022)), instead of pretending every live app doesn't need them.
+- **Our own QUIC stack** (`kuic`), tuned for real-time latency instead of bulk HTTP downloads.
+- **Going beyond media** — telemetry, robot controls, voice AI, local peering, whatever needs to move live.
+
+We'll keep publishing open specs, shipping open-source code on [moq.dev](https://moq.dev), and keeping basic interop where it doesn't drag the product down.
+If [kixel.ai](https://kixel.ai) ever sucks, you can still self-host or point your agent at the spec and swap us out in a week.
+
+Standards were great when code was scarce.
+Code isn't scarce anymore.
+Let's evolve this stuff in weird directions.
+
+<Author />
