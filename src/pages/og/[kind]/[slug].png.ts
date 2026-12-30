@@ -17,7 +17,6 @@ const PAGES: Array<{ slug: string; title: string; art: string }> = [
 	{ slug: "publish", title: "**Publish** live", art: "icons/use-case/contribution.svg" },
 	{ slug: "watch", title: "**Watch** live", art: "demo/bunny.svg" },
 	{ slug: "huh", title: "**Huh?**", art: "huh/cat-huh.svg" },
-	{ slug: "compare", title: "**moq-lite** vs moq-transport", art: "home/ietf.svg" },
 	{ slug: "blog", title: "Media over QUIC **Blog**", art: "blog/open-for-business/viewers-1.svg" },
 ];
 
