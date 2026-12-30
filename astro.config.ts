@@ -2,11 +2,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import mdx from "@astrojs/mdx";
 import solidJs from "@astrojs/solid-js";
+import { media } from "@moq/demo-ui/vite-plugin-moq-assets";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, passthroughImageService } from "astro/config";
 import { createCssVariablesTheme } from "shiki";
 import { markdown } from "./src/lib/markdown.ts";
-import { media } from "./src/lib/media.ts";
 import { markdownPath, SITE, workerFirst } from "./src/lib/site.ts";
 
 // Colors come from the --astro-code-* variables in global.css.
@@ -70,7 +70,7 @@ export default defineConfig({
 		},
 	],
 	vite: {
-		plugins: [tailwindcss(), media()],
+		plugins: [tailwindcss(), media("@moq/watch", "@moq/publish")],
 		build: {
 			target: "esnext",
 		},

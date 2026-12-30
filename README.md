@@ -135,7 +135,12 @@ bun astro build --mode development && \
 ```
 
 The Turnstile keys in `.env.development` and above are Cloudflare's
-always-passing test keys. `/voice` is configured only in `development` and
+always-passing test keys. They return `example.com` even on localhost, so
+`wrangler.jsonc` sets `VOICE_TURNSTILE_HOSTNAMES=example.com` for local use.
+Named environments don't inherit this setting. Live verifies the request
+hostname (`moq.dev`).
+
+`/voice` is configured only in `development` and
 `live` (not `staging`): those environments set `PUBLIC_VOICE_RELAY_URL`,
 `PUBLIC_VOICE_PROJECT`, and `PUBLIC_TURNSTILE_SITE_KEY` in `.env.<mode>`,
 `VOICE_PROJECT` in `wrangler.jsonc`, and the `VOICE_KEY` and

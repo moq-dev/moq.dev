@@ -1,5 +1,5 @@
 ---
-import Cat from "@moq/demo-voice/cat";
+import Cat from "@/components/cat.astro";
 import FanoutMap from "@/components/fanout/map.astro";
 import EdgeBg from "@/components/home/edge-bg.astro";
 import StreamsBg from "@/components/home/streams-bg.astro";
@@ -222,7 +222,7 @@ const useCases = [
 						>
 							{demo.cat ? (
 								<div class="flex justify-center">
-									<Cat client:visible babble class="h-14 w-14" />
+									<Cat class="h-14 w-14" />
 								</div>
 							) : (
 								<img src={demo.icon} class="boil mx-auto h-14 w-20 object-contain" alt="" />

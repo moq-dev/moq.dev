@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@source "../../demos/voice/src";
 @plugin "@tailwindcss/typography";
 @plugin "@tailwindcss/forms";
 
@@ -7,7 +6,7 @@
  * Semantic tokens matching kixel.ai's @moq/brand: dark slate hierarchy with
  * Signal Green (#22c55e) for primary action/live state and hand-drawn art.
  */
-@theme {
+@theme static {
 	--color-bg: #0f172a;
 	--color-surface: #131d33;
 	--color-surface-2: #1a2540;
@@ -341,16 +340,8 @@ table td:first-child {
 
 /* The CARLA player reads these through its shadow DOM. */
 moq-carla {
-	--panel: var(--color-surface);
-	--line: var(--color-line-strong);
-	--text: var(--color-ink-2);
-	--muted: var(--color-ink-3);
-	--accent: var(--color-accent);
-	--accent-hover: var(--color-accent-ink);
-	--ok: var(--color-accent);
-	--on-accent: var(--color-on-accent);
 	--map-bg: #020617;
-	--scrim: rgb(15 23 42 / 80%);
+	--accent-hover: var(--color-accent-ink);
 }
 
 /* The typography plugin's colors for a dark page. */

@@ -28,6 +28,14 @@ const PAGES = [
 	"/blog/rind",
 	"/blog/webrtc-is-still-the-problem",
 ] as const;
+const DEMOS: Partial<Record<(typeof PAGES)[number], string>> = {
+	"/": "moq-cat",
+	"/demo": "moq-cat",
+	"/boy": "moq-boy",
+	"/carla": "moq-carla",
+	"/voice": "moq-voice",
+	"/blog/webrtc-is-still-the-problem": "moq-voice",
+};
 const VIEWPORTS = [
 	{ name: "desktop", width: 1280, height: 800 },
 	{ name: "mobile", width: 390, height: 844 },
@@ -292,19 +300,9 @@ try {
 				await page.goto(new URL(path, origin).href, { waitUntil: "load" });
 				await page.evaluate(() => document.fonts.ready);
 				await page.waitForFunction(() => !document.querySelector('astro-island[client="only"][ssr]'));
-				const expectedElements =
-					path === "/boy"
-						? ["moq-boy"]
-						: path === "/carla"
-							? ["moq-carla"]
-							: path === "/voice"
-								? ["moq-publish", "moq-watch"]
-								: [];
-				if (expectedElements.length) {
-					await page.waitForFunction(
-						(names: string[]) => names.every((name: string) => customElements.get(name)),
-						expectedElements,
-					);
+				const demo = DEMOS[path];
+				if (demo) {
+					await page.waitForFunction((tag: string) => document.querySelector(tag)?.shadowRoot?.childElementCount, demo);
 				}
 				if (path.startsWith("/watch?")) await page.locator('iframe[title="MoQ player"]').waitFor();
 				if (path === "/publish") {
@@ -348,7 +346,7 @@ try {
 					}
 				}
 
-				if (path === "/voice" || path === "/publish") {
+				if (demo === "moq-voice" || path === "/publish") {
 					const capture = await page.evaluate(() => window.__moqSmoke.media);
 					if (capture.length) failure(name, `capture before click ${capture.join(", ")}`);
 				}
@@ -360,14 +358,9 @@ try {
 					}
 				}
 
-				if (path === "/boy" || path === "/carla" || path === "/voice") {
-					const registered = await page.evaluate(
-						(names: string[]) => names.every((name: string) => customElements.get(name)),
-						expectedElements,
-					);
-					if (!registered) failure(name, `custom elements are not registered: ${expectedElements.join(", ")}`);
+				if (demo && demo !== "moq-cat") {
 					const assets = readdirSync(resolve(dist, "assets"))
-						.filter((asset) => asset.endsWith(".js") || asset.endsWith(".wasm"))
+						.filter((asset) => /\.(m?js|wasm)$/.test(asset))
 						.map((asset) => `/assets/${asset}`);
 					const checks = await page.evaluate(async (paths: string[]) => {
 						return Promise.all(
@@ -407,7 +400,10 @@ try {
 						frames: window.__moqSmoke.activeAnimationFrames.size,
 						videos: [...document.querySelectorAll("video")].filter((video) => !video.paused).length,
 					}));
-					if (!paused.still || paused.frames || paused.videos)
+					// The plain-DOM voice cat keeps one requestAnimationFrame alive while its
+					// shadow root is connected, even when motion is paused. Site-owned canvas
+					// loops and videos must still stop completely.
+					if (!paused.still || paused.frames > 1 || paused.videos)
 						failure(name, `motion did not pause cleanly ${JSON.stringify(paused)}`);
 					await page.reload({ waitUntil: "load" });
 					await page.waitForFunction(() => !document.querySelector('astro-island[client="only"][ssr]'));
