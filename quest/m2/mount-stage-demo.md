@@ -133,7 +133,6 @@ Steps:
    - `VISION.md:9,20` and `README.md:6-8,109` — add `/stage` and
      `@moq/demo-stage` alongside `/world` (without removing `/world`).
    - Update open sibling quests if still present:
-     `quest/m0/browser-smoke-ci.md`,
      `quest/m0/smoke-checked-versioned-deploys.md`, and
      `quest/m2/drop-demos-submodule.md`.
 4. **Verification**:
@@ -171,7 +170,6 @@ Steps:
   the existing `/boy`, `/carla`, and `/watch` routes.
 - [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - sibling `/fleet` demo mount (uses `/icons/use-case/robotics.svg`)
 - [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) - switches `@moq/demo-*` from submodule to npm
-- [/quest/m0/browser-smoke-ci.md](/quest/m0/browser-smoke-ci.md) - smoke-tests demo routes
 - [/quest/m0/smoke-checked-versioned-deploys.md](/quest/m0/smoke-checked-versioned-deploys.md) - checks deployed demo routes
 - [moq-dev/demos#88](https://github.com/moq-dev/demos/pull/88) - upstream Stage v1 acceptance
 - [moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) - upstream npm publishing of `@moq/demo-*` (including `@moq/demo-stage`)

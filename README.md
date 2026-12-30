@@ -82,7 +82,8 @@ no Nix. The flake pin check in `just ci` and the `.#art` shell used by
 | `just dev [args...]` | Forward arguments to Astro dev, e.g. `just dev --port 0 --mode staging`. |
 | `just check` | Run Biome lint/format check, TypeScript typecheck, and `quest check`. |
 | `just test` | Run the Bun test suite (`bun test`). |
-| `just ci` | Install locked dependencies, run lint, typecheck, quest validation, tests and the Bun-pin check, then verify both site builds and the Worker locally. Run before pushing (no CI runs on PRs). |
+| `just ci` | Install locked dependencies, run lint, typecheck, quest validation, tests and the Bun-pin check, then verify both site builds, the Worker, and the headless Chromium browser smoke gate locally. Run before pushing (no CI runs on PRs). |
+| `just smoke` | Build the live `dist/` site and run the deterministic headless Chromium browser smoke gate locally. It uses the pinned Playwright and Chromium from the Nix `.#browser` shell and never connects to production relays. |
 | `just build [mode] [out]` | Build Astro (`live` by default, or `staging`), generate and verify OG cards, and write `_headers` in the output directory (default `dist/`). |
 | `just prod [mode] [args...]` | Build in `live` mode by default and forward arguments to Astro preview, e.g. `just prod staging --port 0`. |
 | `just fix` | Run `bun i` and `biome check --fix`. |

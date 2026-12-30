@@ -38,6 +38,21 @@ _pages: (build "live")
 	# Surface bundling errors before Wrangler's dev proxy starts accepting requests.
 	CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_SEND_METRICS=false node worker/check-dist.mjs
 
+	# Run against the dist/ produced above. The recipe enters the browser shell
+	# only here, so ordinary checks stay in the lean default shell.
+	just _smoke
+
+_smoke:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	if [[ -z ${PLAYWRIGHT_NODE_PATH:-} || -z ${PLAYWRIGHT_BROWSERS_PATH:-} ]]; then
+		exec nix develop .#browser --command just _smoke
+	fi
+	bun scripts/smoke.ts
+
+# Build dist/ and run the same browser gate used by `just ci`.
+smoke: _pages
+
 _bun-pin:
 	#!/usr/bin/env bash
 	set -euo pipefail

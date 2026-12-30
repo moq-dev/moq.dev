@@ -97,7 +97,7 @@ Steps:
      `@moq/demo-carla` references to `/fleet` and `@moq/demo-fleet`.
 5. Update any still-open sibling quests that reference `/carla`,
    `@moq/demo-carla`, or `src/components/carla.astro`
-   (`quest/m2/drop-demos-submodule.md`, `quest/m0/browser-smoke-ci.md`,
+   (`quest/m2/drop-demos-submodule.md`,
    `quest/m0/smoke-checked-versioned-deploys.md`,
    `quest/m2/browser-latency-lab.md` — repointing `src/components/carla.astro`
    to `src/components/fleet.astro`), and comment on
@@ -132,7 +132,6 @@ Steps:
 - Plain Astro HTML + `<script>` custom-element mounts use the same pattern as
   the existing `/boy`, `/carla`, and `/watch` routes.
 - [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) - switches `@moq/demo-*` from submodule to npm
-- [/quest/m0/browser-smoke-ci.md](/quest/m0/browser-smoke-ci.md) - smoke-tests demo routes
 - [/quest/m0/smoke-checked-versioned-deploys.md](/quest/m0/smoke-checked-versioned-deploys.md) - checks deployed demo routes
 - [moq-dev/demos#97](https://github.com/moq-dev/demos/pull/97) - upstream Fleet acceptance (closed `moq-dev/demos#21`)
 - [moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) - upstream npm publishing of `@moq/demo-*`

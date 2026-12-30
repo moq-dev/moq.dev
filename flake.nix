@@ -33,6 +33,27 @@
             pkgs.nodejs_24
           ];
 
+          # Keep Chromium out of the default shell and enter this pinned shell
+          # automatically when `just _smoke` needs it.
+          devShells.browser = mkShell (
+            {
+              packages = with pkgs; [
+                bun
+                nodejs_24
+                just
+              ];
+              PLAYWRIGHT_NODE_PATH = "${pkgs.playwright-test}/lib/node_modules";
+              PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers;
+            }
+            // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+              PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers.override {
+                withFirefox = false;
+                withWebkit = false;
+              };
+              PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+            }
+          );
+
           devShells.art = mkShell (
             {
               packages = with pkgs; [
