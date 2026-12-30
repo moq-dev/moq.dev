@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Key } from "@moq/auth";
 import { unstable_dev } from "wrangler";
 
 async function check(env, dir) {
@@ -12,6 +13,7 @@ async function check(env, dir) {
 		assets: dir,
 		// An explicit env file keeps local .dev.vars (including real secrets) out of the test.
 		envFiles: ["worker/ci.env"],
+		vars: { VOICE_KEY: JSON.stringify(await Key.generate("ES256")) },
 		local: true,
 		persist: false,
 		logLevel: "error",
@@ -77,18 +79,18 @@ async function check(env, dir) {
 
 		const token = "/voice/token";
 		assert.equal((await request(token, 405)).headers.get("Allow"), "POST");
+		const plain = await request(token, 415, { method: "POST", body: "not JSON" });
+		assert.equal(await plain.text(), "");
+		const headers = { "Content-Type": "application/json" };
 		if (env === "staging") {
-			const res = await request(token, 503, { method: "POST" });
+			const res = await request(token, 503, { method: "POST", headers, body: "{}" });
 			assert.deepEqual(await res.json(), { error: "unconfigured" });
 		} else {
 			// Each address has its own rate limit. All cases fail before contacting Turnstile.
-			for (const [i, body] of ["{", "not JSON", "{}", '{"challenge":7}'].entries()) {
+			for (const [i, body] of ["{", "{}", '{"challenge":7}'].entries()) {
 				const res = await request(token, 403, {
 					method: "POST",
-					headers: {
-						"Content-Type": body === "not JSON" ? "text/plain" : "application/json",
-						"CF-Connecting-IP": `192.0.2.${i + 1}`,
-					},
+					headers: { ...headers, "CF-Connecting-IP": `192.0.2.${i + 1}` },
 					body,
 				});
 				assert.deepEqual(await res.json(), { error: "challenge" });

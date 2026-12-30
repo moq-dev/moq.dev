@@ -10,7 +10,7 @@
 
 	// The /voice demo's relay project, the root of every call token (@moq/demo-voice/worker). Locally it
 	// names a project on a dev relay; each environment sets its own, or leaves /voice unconfigured.
-	"vars": { "VOICE_PROJECT": "voice" },
+	"vars": { "VOICE_PROJECT": "voice", "VOICE_TURNSTILE_HOSTNAMES": "example.com" },
 
 	// POST /voice/token mints per address: two a minute leaves room to retry a failed call.
 	// Bindings aren't inherited, so each environment repeats it with its own counters.

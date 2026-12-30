@@ -40,7 +40,7 @@ Settled decisions:
   `/icons/use-case/robotics.svg` until new hand-drawn Fleet SVG art is traced
   (rejected: heading `"MoQ Fleet"`; reusing `/demo/carla.svg`).
 - Decided 2026-12-29 (triage): ✅ keep this as a separate quest sequenced after
-  [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) instead
+  [the demos bump](https://github.com/moq-dev/moq.dev/pull/481) instead
   of folding into `#447`, because `#447` is already unblocked for
   Voice/Cat/Turnstile/media-plugin fixes while `#455` waits on live
   `fleet-worker.service` (rejected: folding `#455` into
@@ -70,7 +70,7 @@ Steps:
    `https://github.com/moq-dev/demos/tree/main/fleet`).
 3. Delete the `moq-carla { ... }` shadow-DOM override block in
    `src/layouts/global.css:342-354` (`demos/fleet/web/src/style.css` reads
-   `@moq-demos/ui`'s `--_*` theme tokens directly).
+   `@moq/demo-ui`'s `--_*` theme tokens directly).
 4. Update site surfaces, redirects, and docs:
    - `src/pages/index.astro:31-36` — demo card: `title: "Fleet"`,
      `icon: "/icons/use-case/robotics.svg"`, `href: "/fleet"`, plain factual body.
@@ -114,10 +114,6 @@ Steps:
      `GET /carla` with `Accept: text/markdown` return `301` redirects to
      `/fleet`, `/fleet.md`, and `/og/page/fleet.png` via `wrangler dev` or
      Worker tests.
-
-## Required
-
-- [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) - advances `demos/` onto `moq-dev/demos@main` (where `demos/fleet/web`, `@moq-demos/ui/vite-plugin-moq-assets`, and `@theme static` exist)
 
 ## Waiting
 

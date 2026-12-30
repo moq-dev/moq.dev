@@ -42,7 +42,7 @@ Settled decisions:
   right border (rejected: listing Stage on `/demo` only until an 8th flagship
   pairs with it; moving `"Publish"` off `/`).
 - Decided 2026-12-30 (triage): ✅ gate on
-  [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) plus
+  [the demos bump](https://github.com/moq-dev/moq.dev/pull/481) plus
   live `stage/bay` on `cdn.kixel.ai/demo`, consuming `@moq/demo-stage` from the
   `demos/stage/web` workspace if
   [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) has not
@@ -151,10 +151,6 @@ Steps:
      `/carla`/`/fleet`.
    - Verify `GET /stage` with `Accept: text/markdown` and `GET /stage.md` serve
      clean Markdown via `wrangler dev` or Worker tests.
-
-## Required
-
-- [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) - advances `demos/` onto `moq-dev/demos@main` (adding `demos/stage/web`, `@moq-demos/ui/vite-plugin-moq-assets`, and `@theme static`)
 
 ## Waiting
 
