@@ -45,8 +45,8 @@ const blogSlug = frontmatter?.date ? Astro.url.pathname.match(/^\/blog\/([^/]+)\
 const cover = blogSlug ? `/og/blog/${blogSlug}.png` : (coverProp ?? frontmatter?.cover);
 const ogImage = new URL(cover ?? "/layout/og.png", SITE).toString();
 
-// kixel.wtf for staging builds, kixel.ai for live (and local dev).
-const proUrl = import.meta.env.MODE === "staging" ? "https://kixel.wtf" : "https://kixel.ai";
+// kixel.wtf for staging builds, moq.pro for live (and local dev).
+const proUrl = import.meta.env.MODE === "staging" ? "https://kixel.wtf" : "https://moq.pro";
 
 const path = Astro.url.pathname;
 const nav = [
@@ -167,8 +167,8 @@ const schema = jsonLd(
 						<span data-stat="chatters" data-short class="font-mono text-[0.75rem] font-medium text-accent"></span>
 					</a>
 					<a href={proUrl} class="btn-line whitespace-nowrap px-3.5! py-2! text-[0.875rem]!">
-						<img src="/layout/kixel-icon.svg" class="-my-1 -ml-1 h-5 w-auto" alt="" />
-						kixel.ai <span class="hidden sm:inline" aria-hidden="true">→</span>
+						<img src="/layout/pro-icon.svg" class="-my-1 -ml-1 h-5 w-auto" alt="" />
+						moq.pro <span class="hidden sm:inline" aria-hidden="true">→</span>
 					</a>
 					<!-- Smaller screens get every nav and community link in a drop-down. -->
 					<details class="menu lg:hidden" data-menu>
@@ -276,7 +276,7 @@ const schema = jsonLd(
 						<a href="https://doc.moq.dev" class="transition-colors hover:text-ink">Docs</a>
 						<a href="https://bench.moq.dev/" class="transition-colors hover:text-ink">Benchmarks</a>
 						<a href="/huh" class="transition-colors hover:text-ink">Huh?</a>
-						<a href={proUrl} class="transition-colors hover:text-ink">kixel.ai</a>
+						<a href={proUrl} class="transition-colors hover:text-ink">moq.pro</a>
 						<a href="https://datatracker.ietf.org/wg/moq/about/" class="transition-colors hover:text-ink">IETF</a>
 					</div>
 					<div class="flex flex-col gap-2 text-[0.9rem] text-ink-2">
