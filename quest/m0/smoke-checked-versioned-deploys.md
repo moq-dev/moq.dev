@@ -101,5 +101,4 @@ Steps:
 
 ## Related
 
-- [/quest/m0/drop-deploy-bun-cache.md](/quest/m0/drop-deploy-bun-cache.md) - also edits `.github/workflows/deploy.yml`
 - [/quest/m0/verify-dist-staging-and-worker.md](/quest/m0/verify-dist-staging-and-worker.md) - local `just ci` counterpart checks

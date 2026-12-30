@@ -73,5 +73,4 @@ Steps:
 
 ## Related
 
-- [/quest/m0/drop-deploy-bun-cache.md](/quest/m0/drop-deploy-bun-cache.md) - removes `actions/cache` from `deploy.yml`
 - [/quest/m0/harden-embed-and-npm-cleanup.md](/quest/m0/harden-embed-and-npm-cleanup.md) - companion post-audit hardening for `#435`/`#437`/`#439`

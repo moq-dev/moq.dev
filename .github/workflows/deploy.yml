@@ -55,14 +55,6 @@ jobs:
           bun-version-file: package.json
           no-cache: true
       - if: steps.early-tip.outputs.superseded != 'true'
-        # Only protected main and release pushes can populate these cache scopes.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0  # zizmor: ignore[cache-poisoning]
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock', 'worker/bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
-      - if: steps.early-tip.outputs.superseded != 'true'
         run: bun install --frozen-lockfile
       - if: steps.early-tip.outputs.superseded != 'true'
         run: just build "$MODE"
