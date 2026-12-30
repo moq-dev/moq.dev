@@ -84,8 +84,8 @@ Steps:
      `vite.optimizeDeps.exclude: ["@moq/libav"]` (matching
      `stage/web/vite.config.ts:5`).
 2. **Mount plain-DOM `src/components/stage.astro` + `src/pages/stage.mdx`**:
-   - Follow [/quest/m1/plain-dom-demo-mounts.md](/quest/m1/plain-dom-demo-mounts.md)
-     (plain Astro HTML + `<script>`, no SolidJS wrapper).
+   - Follow the plain Astro HTML + `<script>` custom-element mount pattern
+     (no SolidJS wrapper).
    - Render
      `<moq-stage url={new URL("/demo", import.meta.env.PUBLIC_RELAY_URL).href}></moq-stage>`
      without `full` (passing `url` as an HTML attribute rather than setting a
@@ -167,7 +167,8 @@ Steps:
 
 ## Related
 
-- [/quest/m1/plain-dom-demo-mounts.md](/quest/m1/plain-dom-demo-mounts.md) - plain-DOM custom-element mount pattern
+- Plain Astro HTML + `<script>` custom-element mounts use the same pattern as
+  the existing `/boy`, `/carla`, and `/watch` routes.
 - [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - sibling `/fleet` demo mount (uses `/icons/use-case/robotics.svg`)
 - [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) - switches `@moq/demo-*` from submodule to npm
 - [/quest/m0/browser-smoke-ci.md](/quest/m0/browser-smoke-ci.md) - smoke-tests demo routes

@@ -57,8 +57,7 @@ Steps:
    regenerate `bun.lock`, and keep single-version resolution in
    `src/lib/package-versions.test.ts` across all `@moq/*` packages (`@moq/clock`,
    `@moq/json`, `@moq/net`, `@moq/signals`, `@moq/watch`) and `zod`.
-2. Replace `src/components/carla.astro` (and `src/components/carla.tsx` if not
-   yet deleted by `quest/m1/plain-dom-demo-mounts.md`) and `src/pages/carla.mdx`
+2. Replace `src/components/carla.astro` and `src/pages/carla.mdx`
    with a plain-DOM `src/components/fleet.astro` (calling `assets("/assets/")`
    from `@moq/watch` before importing `@moq/demo-fleet/element` and
    `@moq/watch/support/element`, rendering
@@ -97,12 +96,11 @@ Steps:
    - `VISION.md:9,20` and `README.md:7,109` — update `/carla` and
      `@moq/demo-carla` references to `/fleet` and `@moq/demo-fleet`.
 5. Update any still-open sibling quests that reference `/carla`,
-   `@moq/demo-carla`, or `src/components/carla.{tsx,astro}`
+   `@moq/demo-carla`, or `src/components/carla.astro`
    (`quest/m2/drop-demos-submodule.md`, `quest/m0/browser-smoke-ci.md`,
    `quest/m0/smoke-checked-versioned-deploys.md`,
-   `quest/m2/browser-latency-lab.md` — repointing `src/components/carla.tsx` /
-   `carla.astro` to `src/components/fleet.astro` — and
-   `quest/m1/plain-dom-demo-mounts.md` if still open), and comment on
+   `quest/m2/browser-latency-lab.md` — repointing `src/components/carla.astro`
+   to `src/components/fleet.astro`), and comment on
    [moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) so npm
    publishing targets `@moq/demo-fleet` instead of `@moq/demo-carla`.
 6. Verification:
@@ -131,7 +129,8 @@ Steps:
 
 ## Related
 
-- [/quest/m1/plain-dom-demo-mounts.md](/quest/m1/plain-dom-demo-mounts.md) - plain-DOM custom-element mount pattern
+- Plain Astro HTML + `<script>` custom-element mounts use the same pattern as
+  the existing `/boy`, `/carla`, and `/watch` routes.
 - [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) - switches `@moq/demo-*` from submodule to npm
 - [/quest/m0/browser-smoke-ci.md](/quest/m0/browser-smoke-ci.md) - smoke-tests demo routes
 - [/quest/m0/smoke-checked-versioned-deploys.md](/quest/m0/smoke-checked-versioned-deploys.md) - checks deployed demo routes

@@ -37,7 +37,7 @@ Steps:
   cannot subscribe. All environments use the v1 API with an ISO date string
   for `expiresAt`.
 - Add `src/pages/lab.mdx` and a client-only component like
-  `src/components/carla.tsx` (`assets("/assets/")` and the publish and watch
+  `src/components/carla.astro` (`assets("/assets/")` and the publish and watch
   support elements):
   - Loading the page mints nothing and opens no connection. A **Start** button
     mints the broadcast and mounts the element with its publish URL, watch URL,

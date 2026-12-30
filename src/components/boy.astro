@@ -1,5 +1,15 @@
 ---
-import Boy from "@/components/boy.tsx";
+const url = new URL("/demo", import.meta.env.PUBLIC_RELAY_URL).href;
 ---
 
-<Boy client:only="solid-js" />
+<moq-boy url={url} prefix-game="boy" prefix-viewer="viewer/boy"></moq-boy>
+<moq-watch-support show="error"></moq-watch-support>
+
+<script>
+	import { assets } from "@moq/watch";
+
+	// Load the worklets the build emits to /assets/ rather than blob: URLs.
+	assets("/assets/");
+	await import("@moq/demo-boy/element");
+	await import("@moq/watch/support/element");
+</script>

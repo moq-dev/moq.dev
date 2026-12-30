@@ -73,6 +73,8 @@ Steps:
    before registering `@moq/demo-voice/element` (for example via
    `await import("@moq/demo-voice/element")`, since `voice/src/element.ts` does
    not call `assets("/assets/")` at module load).
+   Delete `src/solid-elements.d.ts` once the external VoiceDemo SolidJS source
+   no longer renders `<moq-watch>` or `<moq-publish>`.
 4. Replace `<Cat client:visible babble ... />` Solid islands in
    `src/pages/index.astro` and `src/pages/demo.mdx` with plain-DOM
    `<moq-cat babble ...></moq-cat>` (via a thin `src/components/cat.astro` with
@@ -97,8 +99,8 @@ Steps:
    `worker/index.test.ts`. Update the non-JSON case in `worker/check-dist.mjs`
    to expect `415` too, keeping malformed JSON at `403`. If key validation now
    precedes the challenge check, use a locally generated test key for that run.
-7. Verify `src/components/boy.tsx` / `boy.astro`, `src/components/carla.tsx` /
-   `carla.astro`, and `src/pages/{boy,carla,voice}.mdx` copy against
+7. Verify `src/components/boy.astro`, `src/components/carla.astro`, and
+   `src/pages/{boy,carla,voice}.mdx` copy against
    fail-closed `EmbedElement` (`#50`) and `Watch.Player` (`#53`) without
    inventing taglines.
 8. Regenerate `bun.lock` and run `just ci`. For every submodule bump, run

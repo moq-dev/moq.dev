@@ -1,7 +1,12 @@
----
-import Carla from "@/components/carla.tsx";
----
-
 <div class="not-prose w-screen max-w-6xl px-4" style="margin-inline: calc(50% - min(36rem, 50vw));">
-	<Carla client:only="solid-js" />
+	<moq-carla url={new URL("/demo", import.meta.env.PUBLIC_RELAY_URL).href}></moq-carla>
+	<moq-watch-support show="error"></moq-watch-support>
 </div>
+
+<script>
+	import { assets } from "@moq/watch";
+
+	assets("/assets/");
+	await import("@moq/demo-carla/element");
+	await import("@moq/watch/support/element");
+</script>
