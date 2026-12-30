@@ -20,7 +20,7 @@ Join the [Discord](https://discord.moq.dev) for updates and discussion.
 | `worker/` | Cloudflare Worker (`wrangler.jsonc`): `Accept: text/markdown` negotiation, Go vanity imports (`moq.dev/moq`, `moq.dev/moq-ffi`), `POST /voice/token`, 404 fallback, and staging `X-Robots-Tag: noindex`. |
 | `public/` | Static assets, traced SVGs, `_headers`, and `_redirects`. |
 | `scripts/` | Build checks: social-card validation (`check-og.ts`), rendered HTML/canonical checks (`check-pages.ts`), and staging `_headers` generation (`headers.ts`). |
-| `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), [frozen `/blog/rind` snapshot tools](tools/rind/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
+| `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
 | `demos/` | Git submodule providing the `@moq/demo-*` workspace packages and their shared UI. |
 
 ## Broadcast URLs and relays
@@ -45,7 +45,7 @@ and generate share links without the publish token.
 
 ## Setup
 
-The toolchain (`bun`, Node.js 24, `just`, Python 3) is pinned in `flake.nix`:
+The toolchain (`bun`, Node.js 24, `just`) is pinned in `flake.nix`:
 
 ```bash
 git submodule update --init
@@ -62,7 +62,7 @@ requires the host
 [`quest`](https://github.com/kixel-ai/quest/blob/main/SETUP.md) CLI on `PATH`.
 
 Without Nix, install `bun` (matching `packageManager` in `package.json`),
-Node.js 24, `just`, and Python 3, then initialize the demos submodule and install:
+Node.js 24, and `just`, then initialize the demos submodule and install:
 
 ```bash
 git submodule update --init

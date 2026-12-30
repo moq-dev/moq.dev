@@ -1,4 +1,6 @@
 # og:image URLs the removed SVG-cover rasterizer published, kept for cached link previews.
+# 2026-12-30: Six paths still had hits and sampling left the other ten inconclusive.
+# Retire a path only after unsampled analytics show zero requests across all checked windows.
 /og/blog/application-first/sun.png /og/blog/application-first.png 301
 /og/blog/be-the-outlier/narwhal.png /og/blog/be-the-outlier.png 301
 /og/blog/cars2/queen.png /og/blog/cars2.png 301

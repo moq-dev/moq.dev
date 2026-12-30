@@ -31,8 +31,6 @@
           # Astro and Vite rely on Node even when launched with Bun.
           shell.packages = [
             pkgs.nodejs_24
-            # tools/rind/refresh.ts reads the benchmark report with python3.
-            pkgs.python3
           ];
 
           devShells.art = mkShell (

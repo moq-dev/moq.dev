@@ -10,8 +10,6 @@ and OG card tests cover `mesh: true`.
 
 Non-goals: removing `PUBLIC_API_URL` (kept for
 [/quest/m2/browser-latency-lab.md](/quest/m2/browser-latency-lab.md)),
-removing `tools/rind/` and `pkgs.python3` (tracked separately in
-[/quest/m1/prune-legacy-tools-and-redirects.md](/quest/m1/prune-legacy-tools-and-redirects.md)),
 replacing `src/lib/media.ts` (deleted in
 [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) in favor
 of `@moq-demos/ui/vite-plugin-moq-assets`),
@@ -23,8 +21,7 @@ Decided 2026-12-29 (agent, per maintainer long-term direction): ✅ keep
 `PUBLIC_API_URL` and focus this quest strictly on changes that prevent real
 bugs or compound long-term (`watchEmbed()` soundness, single-version `@moq/*`
 lock coverage + removing stale direct `@moq/libav` pin, and `mesh: true` OG
-test). Removing `tools/rind/` + `pkgs.python3` is tracked in
-[/quest/m1/prune-legacy-tools-and-redirects.md](/quest/m1/prune-legacy-tools-and-redirects.md).
+test).
 
 Steps:
 
