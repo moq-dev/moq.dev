@@ -1,3 +1,2 @@
 [test]
-# Persistent runner slots and existing checkouts can retain a leftover untracked moq/ directory during submodule removal.
-pathIgnorePatterns = ["moq/**", "demos/**", "worker/node_modules/**"]
+pathIgnorePatterns = ["demos/**", "worker/node_modules/**"]

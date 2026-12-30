@@ -14,12 +14,16 @@ export function watchEmbed(search: string) {
 	const project = params.get("project");
 	const name = params.get("name");
 	if (!project || !name) return;
+	const segments = [...project.split("/"), ...name.split("/")];
+	if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+		return;
+	}
 
 	const url = new URL(watchUrl);
 	url.pathname = [project, ...name.split("/")].map(encodeURIComponent).join("/");
 	for (const key of ["relay", "cloudflare", "jwt"]) {
 		const value = params.get(key);
-		if (value !== null) url.searchParams.set(key, value);
+		if (value) url.searchParams.set(key, value);
 	}
 	return { name, src: url.href };
 }

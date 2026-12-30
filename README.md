@@ -19,8 +19,8 @@ Join the [Discord](https://discord.moq.dev) for updates and discussion.
 | `src/` | Astro static site: pages, blog posts (`src/pages/blog/`), `/huh` diagrams, and thin demo mounts. |
 | `worker/` | Cloudflare Worker (`wrangler.jsonc`): `Accept: text/markdown` negotiation, Go vanity imports (`moq.dev/moq`, `moq.dev/moq-ffi`), `POST /voice/token`, 404 fallback, and staging `X-Robots-Tag: noindex`. |
 | `public/` | Static assets, traced SVGs, `_headers`, and `_redirects`. |
-| `scripts/` | Build checks: social-card validation (`check-og.ts`), rendered HTML/canonical checks (`check-pages.ts`), and staging `_headers` generation (`headers.ts`). |
-| `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), [frozen `/blog/rind` snapshot tools](tools/rind/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
+| `scripts/` | Social-card validation (`check-og.ts`), built HTML, Markdown, asset and redirect checks (`check-pages.ts`), and staging `_headers` generation (`headers.ts`). |
+| `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
 | `demos/` | Git submodule providing the `@moq/demo-*` workspace packages and their shared UI. |
 
 ## Broadcast URLs and relays
@@ -45,7 +45,7 @@ and generate share links without the publish token.
 
 ## Setup
 
-The toolchain (`bun`, Node.js 24, `just`, Python 3) is pinned in `flake.nix`:
+The toolchain (`bun`, Node.js 24, `just`) is pinned in `flake.nix`:
 
 ```bash
 git submodule update --init
@@ -62,7 +62,7 @@ requires the host
 [`quest`](https://github.com/kixel-ai/quest/blob/main/SETUP.md) CLI on `PATH`.
 
 Without Nix, install `bun` (matching `packageManager` in `package.json`),
-Node.js 24, `just`, and Python 3, then initialize the demos submodule and install:
+Node.js 24, and `just`, then initialize the demos submodule and install:
 
 ```bash
 git submodule update --init
@@ -82,13 +82,22 @@ no Nix. The flake pin check in `just ci` and the `.#art` shell used by
 | `just dev [args...]` | Forward arguments to Astro dev, e.g. `just dev --port 0 --mode staging`. |
 | `just check` | Run Biome lint/format check, TypeScript typecheck, and `quest check`. |
 | `just test` | Run the Bun test suite (`bun test`). |
-| `just ci` | Install locked dependencies, then run lint, typecheck, quest validation, tests, the live build and page checks, and the Bun-pin check in parallel. Changes to `worker/package.json` or `worker/bun.lock` also run a frozen Worker install and Wrangler dry run. Run locally before pushing (no CI runs on PRs). |
-| `just build [mode]` | Build Astro (`live` by default, or `staging`), generate and verify OG cards, and write `dist/_headers`. |
+| `just ci` | Install locked dependencies, run lint, typecheck, quest validation, tests and the Bun-pin check, then verify both site builds, the Worker, and the headless Chromium browser smoke gate locally. Run before pushing (no CI runs on PRs). |
+| `just smoke` | Build the live `dist/` site and run the deterministic headless Chromium browser smoke gate locally. It uses the pinned Playwright and Chromium from the Nix `.#browser` shell and never connects to production relays. |
+| `just build [mode] [out]` | Build Astro (`live` by default, or `staging`), generate and verify OG cards, and write `_headers` in the output directory (default `dist/`). |
 | `just prod [mode] [args...]` | Build in `live` mode by default and forward arguments to Astro preview, e.g. `just prod staging --port 0`. |
 | `just fix` | Run `bun i` and `biome check --fix`. |
 | `just cards` | Render announcement cards into `tools/cards/out/` (uses `nix develop .#art`). |
 | `just trace <files...>` | Trace hand-drawn PNG/SVG art into SVGs (uses `nix develop .#art`). |
 | `just agent-traffic [YYYY-MM-DD]` | Print 7-day Cloudflare AI crawler and agent traffic for `moq.dev` (reads tokens via `bws`). |
+
+`just ci` checks live in `dist/` and staging in `.tmp/dist-staging/`. It runs
+`worker/check-dist.mjs` against both builds with the pinned local Wrangler and
+dummy voice bindings. The additional Wrangler dry run covers changes to
+`worker/`, `wrangler.jsonc`, `demos`, `src/lib/robots.ts`, `src/lib/site.ts`,
+or `bun.lock` since the merge base with `origin/main`. If that base is
+unavailable, CI compares against `HEAD~1` or always validates in a single-commit
+checkout.
 
 Both servers install from the frozen lockfile and open a browser only when
 stdout is a terminal and neither `CI` nor `NO_OPEN` is set. Use `NO_OPEN=1` to

@@ -1,5 +1,39 @@
----
-import Watch from "@/components/watch.tsx";
----
+<p id="watch-fallback" role="alert">
+	Specify both ?project= and &amp;name= to watch a broadcast.
+	{" "}
+	<a href="/watch?project=demo&amp;name=bbb.hang">Watch Big Buck Bunny</a>
+</p>
 
-<Watch client:only="solid-js" />
+<script>
+	import "@moq/watch/support/element";
+	import { player, watchEmbed } from "@/lib/embed";
+
+	const fallback = document.querySelector<HTMLParagraphElement>("#watch-fallback");
+	const broadcast = watchEmbed(location.search);
+	if (fallback && broadcast) {
+		const content = document.createElement("div");
+
+		const heading = document.createElement("div");
+		heading.className = "mb-8";
+		const label = document.createElement("h3");
+		label.className = "inline";
+		label.textContent = "Broadcast:";
+		const link = document.createElement("a");
+		link.className = "ml-2 text-2xl";
+		link.href = broadcast.src;
+		link.textContent = broadcast.name;
+		heading.append(label, document.createTextNode(" "), link);
+
+		const iframe = document.createElement("iframe");
+		iframe.title = "MoQ player";
+		iframe.src = broadcast.src;
+		iframe.allow = player.allow;
+		iframe.style.cssText = player.style;
+		iframe.className = "rounded-2xl";
+
+		const support = document.createElement("moq-watch-support");
+		support.setAttribute("show", "error");
+		content.append(heading, iframe, support);
+		fallback.replaceWith(content);
+	}
+</script>

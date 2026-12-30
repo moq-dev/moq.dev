@@ -23,15 +23,35 @@ _quests:
 	quest check
 
 _pages: (build "live")
-	bun scripts/check-pages.ts
+	bun scripts/check-pages.ts live dist
+	just build staging .tmp/dist-staging
+	bun scripts/check-pages.ts staging .tmp/dist-staging
+	just install-worker
 
-	# The queue has the candidate and its parent. Validate unconditionally in
-	# a single-commit checkout, including the first run via queue-build.yml@main.
-	if ! base=$(git rev-parse --verify --quiet origin/main || git rev-parse --verify --quiet HEAD~1) || \
-	   ! git diff --quiet "$base" -- worker/package.json worker/bun.lock; then \
-		just install-worker && \
+	# Compare the branch's Worker inputs. The queue may have only the candidate
+	# and its parent, or just the candidate (always validate in that case).
+	if ! base=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse --verify --quiet HEAD~1) || \
+	   ! git diff --quiet "$base" -- worker/ wrangler.jsonc demos src/lib/robots.ts src/lib/site.ts bun.lock; then \
 		worker/node_modules/.bin/wrangler deploy --env live --dry-run --outdir .tmp/wrangler-check; \
 	fi
+
+	# Surface bundling errors before Wrangler's dev proxy starts accepting requests.
+	CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_SEND_METRICS=false node worker/check-dist.mjs
+
+	# Run against the dist/ produced above. The recipe enters the browser shell
+	# only here, so ordinary checks stay in the lean default shell.
+	just _smoke
+
+_smoke:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	if [[ -z ${PLAYWRIGHT_NODE_PATH:-} || -z ${PLAYWRIGHT_BROWSERS_PATH:-} ]]; then
+		exec nix develop .#browser --command just _smoke
+	fi
+	bun scripts/smoke.ts
+
+# Build dist/ and run the same browser gate used by `just ci`.
+smoke: _pages
 
 _bun-pin:
 	#!/usr/bin/env bash
@@ -49,7 +69,7 @@ _bun-pin:
 
 	# Local shells may predate this revision. Cache only successful flake checks.
 	stamp=.tmp/bun-version.stamp
-	key=$(sha256sum flake.nix flake.lock package.json | sha256sum | cut -d' ' -f1)
+	key=$(jq -er '.packageManager' package.json | sha256sum flake.nix flake.lock - | sha256sum | cut -d' ' -f1)
 	if [[ -f $stamp && $(<"$stamp") == "$key" ]]; then
 		echo "Bun pin unchanged"
 		exit 0
@@ -64,7 +84,20 @@ ci: install
 	#!/usr/bin/env bash
 	set -eu
 	log_dir=$(mktemp -d)
-	trap 'rm -rf "$log_dir"' EXIT
+	# Give each stage a process group so cancellation reaches the tools run by just.
+	set -m
+	cleanup() {
+		trap '' INT TERM
+		for pid in $(jobs -p); do
+			kill -TERM -- "-$pid" 2>/dev/null || true
+		done
+		wait
+		rm -rf "$log_dir"
+	}
+	trap cleanup EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+
 	stages=(_lint _types _quests test _pages _bun-pin)
 	pids=()
 	for stage in "${stages[@]}"; do
@@ -128,14 +161,14 @@ upgrade:
 	bun outdated --cwd worker
 
 # Build the site, after `just install`.
-build mode="live":
-	bun astro build --mode {{quote(mode)}}
+build mode="live" out="dist":
+	bun astro build --mode {{quote(mode)}} --outDir {{quote(out)}}
 
 	# Only the built HTML shows whether each page's social card renders.
-	bun scripts/check-og.ts
+	bun scripts/check-og.ts {{quote(out)}}
 
 	# Staging marks every static asset noindex (src/lib/robots.ts).
-	bun scripts/headers.ts {{quote(mode)}} dist
+	bun scripts/headers.ts {{quote(mode)}} {{quote(out)}}
 
 # Build and deploy to Cloudflare.
 deploy env="staging": install (build env) (deploy-upload env)

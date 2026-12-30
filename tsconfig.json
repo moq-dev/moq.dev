@@ -1,7 +1,6 @@
 {
 	"extends": "astro/tsconfigs/strict",
-	// Persistent runner slots and existing checkouts can retain a leftover untracked moq/ directory during submodule removal.
-	"exclude": ["**/dist", "node_modules", "worker/node_modules", "moq", "demos"],
+	"exclude": ["**/dist", "node_modules", "worker/node_modules", "demos"],
 	"compilerOptions": {
 		"jsx": "preserve",
 		"jsxImportSource": "solid-js",

@@ -1,7 +1,5 @@
-# m1: docs accuracy and agent readiness
+# m1: demos, proofs, and pruning
 
 ## Goal
 
-Core `moq.dev` pages link only live canonical docs, carry accurate 0.22 snippets
-and feature claims, retire stale orphan pages, and serve clean Markdown and
-discovery endpoints to coding agents.
+Ship high-leverage demo/benchmark updates (`demos` submodule bump and live `bench.moq.dev` links), deepen production verification (Worker/embed/Markdown fuzzing and snippet-drift checks), and prune dead toolchains, SolidJS wrapper islands, and stale redirects.

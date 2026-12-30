@@ -2,4 +2,4 @@
 
 ## Goal
 
-The checks cover what they claim, passing on a developer's machine.
+Keep `moq.dev` a clean thin shell before the next release, prove checks across live, staging, Worker, and browser surfaces, and make deploys smoke-verified and reversible.
