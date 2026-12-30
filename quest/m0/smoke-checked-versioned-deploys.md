@@ -103,4 +103,3 @@ Steps:
 
 - [/quest/m0/drop-deploy-bun-cache.md](/quest/m0/drop-deploy-bun-cache.md) - also edits `.github/workflows/deploy.yml`
 - [/quest/m0/verify-dist-staging-and-worker.md](/quest/m0/verify-dist-staging-and-worker.md) - local `just ci` counterpart checks
-- [/quest/m0/verify-release-embeds-and-media.md](/quest/m0/verify-release-embeds-and-media.md) - current manual pre-release gate before `main` → `release`

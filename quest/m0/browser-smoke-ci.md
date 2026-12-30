@@ -29,11 +29,12 @@ invariants across desktop and mobile viewports:
   `<html>` and pauses active canvas loops / meme videos.
 
 Non-goals: connecting to live production relays (`cdn.kixel.ai`) or testing
-real webcam/microphone capture in CI (covered by staging/live smoke in
-[/quest/m0/smoke-checked-versioned-deploys.md](/quest/m0/smoke-checked-versioned-deploys.md)
-and [/quest/m0/verify-release-embeds-and-media.md](/quest/m0/verify-release-embeds-and-media.md)),
-pixel-snapshot golden image maintenance, or requiring Playwright inside root
-`node_modules`.
+real webcam/microphone capture in CI (live media playback and real device
+capture are out of scope here and are not covered by
+[/quest/m0/smoke-checked-versioned-deploys.md](/quest/m0/smoke-checked-versioned-deploys.md),
+which checks deployed HTTP routes, headers, Worker responses, and static
+assets only), pixel-snapshot golden image maintenance, or requiring Playwright
+inside root `node_modules`.
 
 ## Hosts
 
@@ -98,6 +99,4 @@ Steps:
 ## Related
 
 - [/quest/m0/verify-dist-staging-and-worker.md](/quest/m0/verify-dist-staging-and-worker.md) - static `dist/`, staging parity, and Worker runtime checks
-- [/quest/m0/verify-release-embeds-and-media.md](/quest/m0/verify-release-embeds-and-media.md) - live staging/production browser audio/mic check before next release
-- [/quest/m1/takumi-announcement-cards.md](/quest/m1/takumi-announcement-cards.md) - removes Playwright dependency from `just cards` (coordinate `flake.nix` Playwright shell)
 - [/quest/m2/demo-tos-stream.md](/quest/m2/demo-tos-stream.md) - updates `/watch` smoke URL if `bbb.hang` cuts over to `tos.hang`

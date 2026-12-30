@@ -4,11 +4,12 @@
 
 Replace `@moq/demo-carla` (`<moq-carla>`) with `@moq/demo-fleet` (`<moq-fleet>`)
 in `moq.dev`'s workspace and plain-DOM demo mount, cut over the site's
-teleoperation route to `/fleet` (with `301` redirects from `/carla`, `/carla/`,
-and `/carla.md`), demo cards, OG card (`**Fleet** over MoQ`), and `/llms.txt`
-once live `fleet/status` is publishing on `cdn.kixel.ai/demo`, and remove
-`demos/carla/web` from `moq.dev`'s workspace so `moq-dev/demos` can retire
-`carla/`.
+teleoperation route to `/fleet` (with `301` redirects from `/carla` and
+`/carla/` to `/fleet`, `/carla.md` to `/fleet.md`, and `/og/page/carla.png` to
+`/og/page/fleet.png`), demo cards, OG card (`**Fleet** over MoQ`), and
+`/llms.txt` once live `fleet/status` is publishing on `cdn.kixel.ai/demo`, and
+remove `demos/carla/web` from `moq.dev`'s workspace so `moq-dev/demos` can
+retire `carla/`.
 
 Non-goals: modifying Fleet or CARLA source code inside `demos/` (fix upstream in
 `moq-dev/demos` first), retiring `carla/` or `shared/gpu-bridge/src/ffi/carla.rs`
@@ -39,11 +40,11 @@ Settled decisions:
   `/icons/use-case/robotics.svg` until new hand-drawn Fleet SVG art is traced
   (rejected: heading `"MoQ Fleet"`; reusing `/demo/carla.svg`).
 - Decided 2026-12-29 (triage): ✅ keep this as a separate quest sequenced after
-  [/quest/m2/bump-demos-submodule.md](/quest/m2/bump-demos-submodule.md) instead
+  [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) instead
   of folding into `#447`, because `#447` is already unblocked for
   Voice/Cat/Turnstile/media-plugin fixes while `#455` waits on live
   `fleet-worker.service` (rejected: folding `#455` into
-  `quest/m2/bump-demos-submodule.md`).
+  `quest/m1/bump-demos-submodule.md`).
 
 Steps:
 
@@ -84,35 +85,41 @@ Steps:
    - `src/pages/llms.txt.ts:5` — change `"/carla"` to `"/fleet"` in `DEMOS`.
    - `src/pages/og/[kind]/[slug].png.ts:15` — replace the `carla` entry with
      `{ slug: "fleet", title: "**Fleet** over MoQ", art: "icons/use-case/robotics.svg" }`.
-   - `public/_redirects` — add `301` redirects matching `/source` and `/issues`
-     (`public/_redirects:29-34`): `/carla /fleet 301`, `/carla/ /fleet 301`, and
-     `/carla.md /fleet.md 301` (covering HTML, trailing-slash, explicit `.md`,
-     and Worker `Accept: text/markdown` negotiation).
+   - `public/_redirects` — add `301` redirects matching `/source`, `/issues`,
+     and retired OG images (`public/_redirects:1-17,29-34`): `/carla /fleet 301`,
+     `/carla/ /fleet 301`, `/carla.md /fleet.md 301`, and
+     `/og/page/carla.png /og/page/fleet.png 301` (covering HTML, trailing-slash,
+     explicit `.md`, Worker `Accept: text/markdown` negotiation, and cached
+     social link previews).
    - `src/components/fanout/map.ts:43` and `src/lib/og/mesh.ts:38` — update
      decorative `carla-sim` / `demo/carla.svg` entries to `fleet-sim` /
      `icons/use-case/robotics.svg`, and delete unused `public/demo/carla.svg`.
    - `VISION.md:9,20` and `README.md:7,109` — update `/carla` and
      `@moq/demo-carla` references to `/fleet` and `@moq/demo-fleet`.
-5. Update any still-open sibling quests that reference `/carla` or
-   `@moq/demo-carla` (`quest/m2/drop-demos-submodule.md`,
-   `quest/m0/browser-smoke-ci.md`, `quest/m0/smoke-checked-versioned-deploys.md`,
-   `quest/m0/verify-release-embeds-and-media.md`, `quest/m2/browser-latency-lab.md`,
-   and `quest/m1/plain-dom-demo-mounts.md` if still open), and comment on
+5. Update any still-open sibling quests that reference `/carla`,
+   `@moq/demo-carla`, or `src/components/carla.{tsx,astro}`
+   (`quest/m2/drop-demos-submodule.md`, `quest/m0/browser-smoke-ci.md`,
+   `quest/m0/smoke-checked-versioned-deploys.md`,
+   `quest/m2/browser-latency-lab.md` — repointing `src/components/carla.tsx` /
+   `carla.astro` to `src/components/fleet.astro` — and
+   `quest/m1/plain-dom-demo-mounts.md` if still open), and comment on
    [moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) so npm
    publishing targets `@moq/demo-fleet` instead of `@moq/demo-carla`.
 6. Verification:
    - Run `just ci` and confirm `src/lib/package-versions.test.ts` passes.
    - Check `/`, `/demo`, `/fleet`, `/fleet.md`, and `/og/page/fleet.png` in
-     `NO_OPEN=1 just dev --port 0` and `just prod`, confirming live `<moq-fleet>`
-     connects cleanly and triggers zero nested `<main>` axe landmark violations
-     (tracking [moq-dev/demos#100](https://github.com/moq-dev/demos/issues/100)).
-   - Verify `/carla`, `/carla/`, `/carla.md`, and `GET /carla` with
-     `Accept: text/markdown` return `301` redirects to `/fleet` / `/fleet.md`
-     via `wrangler dev` or Worker tests.
+     `NO_OPEN=1 just dev --port 0 --mode live` and `just prod`, confirming live
+     `<moq-fleet>` connects cleanly to `cdn.kixel.ai/demo` and triggers zero
+     nested `<main>` axe landmark violations (tracking
+     [moq-dev/demos#100](https://github.com/moq-dev/demos/issues/100)).
+   - Verify `/carla`, `/carla/`, `/carla.md`, `/og/page/carla.png`, and
+     `GET /carla` with `Accept: text/markdown` return `301` redirects to
+     `/fleet`, `/fleet.md`, and `/og/page/fleet.png` via `wrangler dev` or
+     Worker tests.
 
 ## Required
 
-- [/quest/m2/bump-demos-submodule.md](/quest/m2/bump-demos-submodule.md) - advances `demos/` onto `moq-dev/demos@main` (where `demos/fleet/web`, `@moq-demos/ui/vite-plugin-moq-assets`, and `@theme static` exist)
+- [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) - advances `demos/` onto `moq-dev/demos@main` (where `demos/fleet/web`, `@moq-demos/ui/vite-plugin-moq-assets`, and `@theme static` exist)
 
 ## Waiting
 
@@ -128,7 +135,6 @@ Steps:
 - [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) - switches `@moq/demo-*` from submodule to npm
 - [/quest/m0/browser-smoke-ci.md](/quest/m0/browser-smoke-ci.md) - smoke-tests demo routes
 - [/quest/m0/smoke-checked-versioned-deploys.md](/quest/m0/smoke-checked-versioned-deploys.md) - checks deployed demo routes
-- [/quest/m0/verify-release-embeds-and-media.md](/quest/m0/verify-release-embeds-and-media.md) - staging release checks
 - [moq-dev/demos#97](https://github.com/moq-dev/demos/pull/97) - upstream Fleet acceptance (closed `moq-dev/demos#21`)
 - [moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) - upstream npm publishing of `@moq/demo-*`
 - [moq-dev/demos#100](https://github.com/moq-dev/demos/issues/100) - avoid rendering `<main>` inside `<moq-fleet>` shadow root (matching `moq-dev/demos#85`)

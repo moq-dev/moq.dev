@@ -2,25 +2,28 @@
 
 ## Goal
 
-Once `moq-dev/demos` reverts `#64`, bump the `demos` submodule onto
-`moq-dev/demos@main`, delete `src/lib/media.ts` in favor of
-`@moq-demos/ui/vite-plugin-moq-assets`, mount `<moq-voice>` and `<moq-cat>`
-directly as plain-DOM custom elements (dropping
+Bump the `demos` submodule onto `moq-dev/demos@main`, delete `src/lib/media.ts`
+in favor of `@moq-demos/ui/vite-plugin-moq-assets`, mount `<moq-voice>` and
+`<moq-cat>` directly as plain-DOM custom elements (dropping
 `@source "../../demos/voice/src"`), align Turnstile hostname config and
 `@theme static` tokens with `#49`/`#50`, and verify `/`, `/demo`, `/boy`,
 `/carla`, and `/voice`.
 
 Non-goals: publishing new `@moq/*` releases, modifying demo source code inside
-the submodule (fix upstream in `moq-dev/demos` first), churning unrelated Solid
-islands (`/huh`, `/blog/rind`), or deploying `moq.pub` / `moq.watch`.
-The [release verification quest](/quest/m0/verify-release-embeds-and-media.md)
-covers the live embed and media checks before release.
+the submodule (fix upstream in `moq-dev/demos` first), swapping `@moq/demo-carla`
+to `@moq/demo-fleet` (tracked in
+[/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md)),
+churning unrelated Solid islands (`/huh`, `/blog/rind`), or deploying
+`moq.pub` / `moq.watch`.
 
 ## Plan
 
-The `demos` submodule is currently pinned at `fadd2724`. Once
-[moq-dev/demos#64](https://github.com/moq-dev/demos/pull/64) (`8115421a`) is
-reverted, bumping onto `moq-dev/demos@main` brings in:
+The `demos` submodule is currently pinned at `fadd2724`. The prior gate on
+[moq-dev/demos#64](https://github.com/moq-dev/demos/pull/64) is cleared:
+[moq-dev/demos#72](https://github.com/moq-dev/demos/pull/72) reverted `#64` and
+[moq-dev/demos#81](https://github.com/moq-dev/demos/pull/81) re-landed a
+rewritten, deterministically tested `voice/src/freeze.ts` fixing all four
+regressions. Bumping onto `moq-dev/demos@main` brings in:
 
 - [moq-dev/demos#41](https://github.com/moq-dev/demos/pull/41):
   `@moq-demos/ui/vite-plugin-moq-assets` (`media(...)`).
@@ -33,23 +36,29 @@ reverted, bumping onto `moq-dev/demos@main` brings in:
   `EmbedElement`, `BorrowedConnection`, and host theme-token shadowing guard.
 - [moq-dev/demos#53](https://github.com/moq-dev/demos/pull/53): `Watch.Player`
   in `@moq/demo-boy`.
+- [moq-dev/demos#81](https://github.com/moq-dev/demos/pull/81),
+  [moq-dev/demos#85](https://github.com/moq-dev/demos/pull/85), and
+  [moq-dev/demos#98](https://github.com/moq-dev/demos/pull/98): fixed voice
+  network freeze control, CARLA page-landmark cleanup, and `@moq/publish`
+  `0.22.2`.
 
 Decided 2026-12-29 ([#447](https://github.com/moq-dev/moq.dev/issues/447)): ✅
 migrate `<VoiceDemo>` and `<Cat>` to plain-DOM `<moq-voice>` / `<moq-cat>`
 custom elements instead of keeping Solid wrapper islands (unblocking removal of
-the temporary `{ t: "<moq-cat ...>" }` SSR shim in `moq-dev/demos`), and gate
-the bump on reverting `moq-dev/demos#64` (rejected: bumping while `#64` degrades
-live Voice AI playback; keeping Solid wrapper islands).
+the temporary `{ t: "<moq-cat ...>" }` SSR shim in `moq-dev/demos`).
+
+Decided 2026-12-30 (maintainer): ✅ unblock this quest and promote it from `m2`
+to `m1` now that `moq-dev/demos#72` + `#81` resolved the `#64` regression.
 
 Steps:
 
-1. Bump the `demos` submodule to post-`#64`-revert `moq-dev/demos@main`
-   (confirm `demos/voice/src/freeze.ts` is absent; keep `fadd2724` as the
+1. Bump the `demos` submodule to `moq-dev/demos@main` (keep `fadd2724` as the
    prior good rollback pointer). Add `"@moq-demos/ui": "workspace:*"` to root
    `devDependencies` if needed for direct import resolution from
-   `astro.config.ts`, and keep `@moq/*` ranges aligned so
-   `src/lib/package-versions.test.ts` passes with a single resolution in
-   `bun.lock` (also verify `@moq/net` resolves once across the site and demos).
+   `astro.config.ts`, and keep `@moq/*` ranges aligned (including
+   `@moq/publish` `^0.22.2`) so `src/lib/package-versions.test.ts` passes with
+   a single resolution in `bun.lock` (also verify `@moq/net` resolves once
+   across the site and demos).
 2. Delete `src/lib/media.ts` and update `astro.config.ts` to
    `import { media } from "@moq-demos/ui/vite-plugin-moq-assets"` called as
    `media("@moq/watch", "@moq/publish")`. Verify `dist/assets/` emits the audio
@@ -86,9 +95,10 @@ Steps:
    request hostname (staging keeps `/voice` unconfigured); and add
    `/voice/token` tests (`415` non-JSON, `503` unconfigured) to
    `worker/index.test.ts`.
-7. Verify `src/components/boy.tsx`, `src/components/carla.tsx`, and
-   `src/pages/{boy,carla,voice}.mdx` copy against fail-closed `EmbedElement`
-   (`#50`) and `Watch.Player` (`#53`) without inventing taglines.
+7. Verify `src/components/boy.tsx` / `boy.astro`, `src/components/carla.tsx` /
+   `carla.astro`, and `src/pages/{boy,carla,voice}.mdx` copy against
+   fail-closed `EmbedElement` (`#50`) and `Watch.Player` (`#53`) without
+   inventing taglines.
 8. Regenerate `bun.lock` and run `just ci`. For every submodule bump, run
    `just install-worker && worker/node_modules/.bin/wrangler deploy --env live --dry-run --outdir .tmp/wrangler-check`
    to verify that the updated `@moq/demo-voice/worker` bundles cleanly for
@@ -99,10 +109,6 @@ Steps:
    Wrangler flow documented in `README.md` to exercise `/voice/token` mint and
    error paths.
 
-## Waiting
-
-- moq-dev/demos: revert of [moq-dev/demos#64](https://github.com/moq-dev/demos/pull/64) (`8115421a`, planned in [moq-dev/demos#70](https://github.com/moq-dev/demos/pull/70)'s `quest/m2/revert-voice-network-freeze.md`) is merged on `main` so `voice/src/freeze.ts` is removed and `VoiceSession` plays directly without `ReplyForwarder`. Check: `moq-dev/demos#70` and the revert PR are merged and `voice/src/freeze.ts` does not exist on `moq-dev/demos@main`.
-
 ## Closes
 
 - [#447](https://github.com/moq-dev/moq.dev/issues/447)
@@ -110,4 +116,4 @@ Steps:
 ## Related
 
 - [/quest/m0/harden-embed-and-npm-cleanup.md](/quest/m0/harden-embed-and-npm-cleanup.md) - expands `package-versions.test.ts` to cover all `@moq/*` packages
-- [/quest/m0/verify-release-embeds-and-media.md](/quest/m0/verify-release-embeds-and-media.md) - gates the next `main` → `release` cut
+- [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - swaps `@moq/demo-carla` to `@moq/demo-fleet` once live Fleet streams on `cdn.kixel.ai`

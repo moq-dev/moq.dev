@@ -24,7 +24,7 @@
   `POST /voice/token` (`405` non-POST, `503` unconfigured, and `403`
   missing/invalid challenge body matching the pinned `@moq/demo-voice/worker`;
   non-JSON `415` is added later in
-  [/quest/m2/bump-demos-submodule.md](/quest/m2/bump-demos-submodule.md)).
+  [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md)).
 
 Non-goals: headless Chromium rendering or live network checks (covered in
 [/quest/m0/browser-smoke-ci.md](/quest/m0/browser-smoke-ci.md) and
@@ -78,7 +78,7 @@ Steps:
       and `POST /voice/token` (`405` on `GET`, `503` unconfigured, and `403`
       `{ error: "challenge" }` on malformed/non-JSON/missing-challenge body
       against the current `demos` pin; leave the `415` non-JSON assertion for
-      [/quest/m2/bump-demos-submodule.md](/quest/m2/bump-demos-submodule.md)).
+      [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md)).
 - Verify:
   - Inject a broken internal link, broken anchor, broken `_redirects` target,
     and missing staging `noindex` one by one and confirm `just ci` fails loudly
@@ -90,4 +90,4 @@ Steps:
 - [/quest/m0/browser-smoke-ci.md](/quest/m0/browser-smoke-ci.md) - headless Chromium verification of runtime/browser invariants
 - [/quest/m0/ci-worker-and-process-hygiene.md](/quest/m0/ci-worker-and-process-hygiene.md) - widens Wrangler dry-run triggers and `just ci` process cleanup
 - [/quest/m0/smoke-checked-versioned-deploys.md](/quest/m0/smoke-checked-versioned-deploys.md) - extends these checks to post-upload Cloudflare preview URLs
-- [/quest/m2/bump-demos-submodule.md](/quest/m2/bump-demos-submodule.md) - updates `@moq/demo-voice/worker` contract (`415` non-JSON, Turnstile hostnames)
+- [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) - updates `@moq/demo-voice/worker` contract (`415` non-JSON, Turnstile hostnames)

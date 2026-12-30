@@ -1,5 +1,5 @@
-# m1: proofs and pruning
+# m1: demos, proofs, and pruning
 
 ## Goal
 
-Deepen mechanical verification (oracle/property tests and snippet-drift checks) and prune dead toolchains, framework wrapper islands, and stale redirects.
+Ship high-leverage demo/benchmark updates (`demos` submodule bump and live `bench.moq.dev` links), deepen production verification (Worker/embed/Markdown fuzzing and snippet-drift checks), and prune dead toolchains, SolidJS wrapper islands, and stale redirects.

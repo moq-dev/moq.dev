@@ -8,13 +8,13 @@ their custom elements and iframes with plain Astro HTML + `<script>` modules—n
 `client:only="solid-js"` wrappers and deleting `src/components/boy.tsx`,
 `src/components/carla.tsx`, `src/components/watch.tsx`, and
 `src/components/watch-embed.tsx`—matching `/publish` (`src/components/publish.astro`)
-and `/quest/m2/bump-demos-submodule.md`'s `<moq-voice>` / `<moq-cat>` cleanup.
+and `/quest/m1/bump-demos-submodule.md`'s `<moq-voice>` / `<moq-cat>` cleanup.
 
 Non-goals: touching stateful interactive SolidJS diagrams (`/huh`, `/blog/rind`,
 `/blog/webrtc-is-still-the-problem`), changing `@moq/demo-boy` or
 `@moq/demo-carla` internals (those live in `moq-dev/demos`), or migrating
 `/voice` / `<Cat>` (already tracked in
-[/quest/m2/bump-demos-submodule.md](/quest/m2/bump-demos-submodule.md)).
+[/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md)).
 
 ## Plan
 
@@ -53,7 +53,7 @@ Steps:
     no per-element entries, and no remaining `.tsx` file renders custom
     elements; confirm `tsc --noEmit --runExternalCode` stays green).
   - Update component paths in `quest/m2/browser-latency-lab.md` (`carla.tsx` →
-    `carla.astro`), `quest/m2/bump-demos-submodule.md` (`boy.tsx`/`carla.tsx` →
+    `carla.astro`), `quest/m1/bump-demos-submodule.md` (`boy.tsx`/`carla.tsx` →
     `boy.astro`/`carla.astro`), and `quest/m2/demo-tos-stream.md` (`watch.tsx` →
     `watch.astro`) so later quests do not point at deleted files.
 - Verify:
@@ -66,6 +66,7 @@ Steps:
 
 ## Related
 
-- [/quest/m2/bump-demos-submodule.md](/quest/m2/bump-demos-submodule.md) - moves `<VoiceDemo>` and `<Cat>` off SolidJS as well
+- [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) - moves `<VoiceDemo>` and `<Cat>` off SolidJS as well
+- [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - replaces `/carla` with plain-DOM `<moq-fleet>` once live Fleet streams on `cdn.kixel.ai`
 - [/quest/m0/harden-embed-and-npm-cleanup.md](/quest/m0/harden-embed-and-npm-cleanup.md) - hardens `watchEmbed()` used by `/watch`
 - [/quest/m2/demo-tos-stream.md](/quest/m2/demo-tos-stream.md) - updates `/watch` fallback link when `tos.hang` goes live

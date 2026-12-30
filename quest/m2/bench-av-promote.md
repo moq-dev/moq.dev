@@ -13,7 +13,7 @@ the launch where wanted.
 stacks measured over Linux `tc netem` impaired links, 92 cells × 3 seeds, raw
 receipts, side-by-side MP4 comparisons, monthly runs on the 1st). On-site links
 are tracked separately in
-[/quest/m2/bench-av-link.md](/quest/m2/bench-av-link.md).
+[/quest/m1/bench-av-link.md](/quest/m1/bench-av-link.md).
 
 Decided 2026-12-29 (maintainer, [#459](https://github.com/moq-dev/moq.dev/issues/459)):
 ✅ track A/V benchmark promotion separately from
@@ -39,6 +39,6 @@ monthly numbers).
 
 ## Related
 
-- [/quest/m2/bench-av-link.md](/quest/m2/bench-av-link.md) - links `https://bench.moq.dev/` from `moq.dev`
+- [/quest/m1/bench-av-link.md](/quest/m1/bench-av-link.md) - links `https://bench.moq.dev/` from `moq.dev`
 - [/quest/m2/bench-voice-promote.md](/quest/m2/bench-voice-promote.md) - separate Voice AI benchmark promotion (`#426`)
 - [moq-dev/bench#241](https://github.com/moq-dev/bench/pull/241) - upstream A/V benchmark publication

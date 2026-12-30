@@ -13,12 +13,11 @@ Non-goals: removing `PUBLIC_API_URL` (kept for
 removing `tools/rind/` and `pkgs.python3` (tracked separately in
 [/quest/m1/prune-legacy-tools-and-redirects.md](/quest/m1/prune-legacy-tools-and-redirects.md)),
 replacing `src/lib/media.ts` (deleted in
-[/quest/m2/bump-demos-submodule.md](/quest/m2/bump-demos-submodule.md) in favor
+[/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) in favor
 of `@moq-demos/ui/vite-plugin-moq-assets`), removing the temporary `moq` ignores
 (tracked in
 [/quest/m2/drop-moq-ignore-workarounds.md](/quest/m2/drop-moq-ignore-workarounds.md)),
-or changing `tools/cards/` (tracked in
-[/quest/m1/takumi-announcement-cards.md](/quest/m1/takumi-announcement-cards.md)).
+or changing `tools/cards/`.
 
 ## Plan
 
@@ -26,8 +25,8 @@ Decided 2026-12-29 (agent, per maintainer long-term direction): ✅ keep
 `PUBLIC_API_URL` and focus this quest strictly on changes that prevent real
 bugs or compound long-term (`watchEmbed()` soundness, single-version `@moq/*`
 lock coverage + removing stale direct `@moq/libav` pin, and `mesh: true` OG
-test). Removing `tools/rind/` + `pkgs.python3` and unifying `tools/cards/` are
-split into dedicated `m1` pruning quests.
+test). Removing `tools/rind/` + `pkgs.python3` is tracked in
+[/quest/m1/prune-legacy-tools-and-redirects.md](/quest/m1/prune-legacy-tools-and-redirects.md).
 
 Steps:
 
@@ -68,4 +67,4 @@ Steps:
 ## Related
 
 - [/quest/m0/ci-worker-and-process-hygiene.md](/quest/m0/ci-worker-and-process-hygiene.md) - companion CI/Worker hardening
-- [/quest/m2/bump-demos-submodule.md](/quest/m2/bump-demos-submodule.md) - deletes `src/lib/media.ts` in favor of `@moq-demos/ui/vite-plugin-moq-assets`
+- [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) - deletes `src/lib/media.ts` in favor of `@moq-demos/ui/vite-plugin-moq-assets`
