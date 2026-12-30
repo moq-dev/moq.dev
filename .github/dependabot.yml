@@ -45,7 +45,7 @@ updates:
   - package-ecosystem: "bun"
     directory: "/worker"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     cooldown:
       default-days: 7
 

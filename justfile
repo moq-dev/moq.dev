@@ -25,10 +25,10 @@ _quests:
 _pages: (build "live")
 	bun scripts/check-pages.ts
 
-	# The queue has the candidate and its parent. Validate unconditionally in
-	# a single-commit checkout, including the first run via queue-build.yml@main.
-	if ! base=$(git rev-parse --verify --quiet origin/main || git rev-parse --verify --quiet HEAD~1) || \
-	   ! git diff --quiet "$base" -- worker/package.json worker/bun.lock; then \
+	# Compare the branch's Worker inputs. The queue may have only the candidate
+	# and its parent, or just the candidate (always validate in that case).
+	if ! base=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse --verify --quiet HEAD~1) || \
+	   ! git diff --quiet "$base" -- worker/ wrangler.jsonc demos src/lib/robots.ts src/lib/site.ts bun.lock; then \
 		just install-worker && \
 		worker/node_modules/.bin/wrangler deploy --env live --dry-run --outdir .tmp/wrangler-check; \
 	fi
@@ -49,7 +49,7 @@ _bun-pin:
 
 	# Local shells may predate this revision. Cache only successful flake checks.
 	stamp=.tmp/bun-version.stamp
-	key=$(sha256sum flake.nix flake.lock package.json | sha256sum | cut -d' ' -f1)
+	key=$(jq -er '.packageManager' package.json | sha256sum flake.nix flake.lock - | sha256sum | cut -d' ' -f1)
 	if [[ -f $stamp && $(<"$stamp") == "$key" ]]; then
 		echo "Bun pin unchanged"
 		exit 0
@@ -64,7 +64,20 @@ ci: install
 	#!/usr/bin/env bash
 	set -eu
 	log_dir=$(mktemp -d)
-	trap 'rm -rf "$log_dir"' EXIT
+	# Give each stage a process group so cancellation reaches the tools run by just.
+	set -m
+	cleanup() {
+		trap '' INT TERM
+		for pid in $(jobs -p); do
+			kill -TERM -- "-$pid" 2>/dev/null || true
+		done
+		wait
+		rm -rf "$log_dir"
+	}
+	trap cleanup EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+
 	stages=(_lint _types _quests test _pages _bun-pin)
 	pids=()
 	for stage in "${stages[@]}"; do

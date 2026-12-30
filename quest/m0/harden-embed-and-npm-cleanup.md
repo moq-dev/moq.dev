@@ -61,5 +61,4 @@ Steps:
 
 ## Related
 
-- [/quest/m0/ci-worker-and-process-hygiene.md](/quest/m0/ci-worker-and-process-hygiene.md) - companion CI/Worker hardening
 - [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) - deletes `src/lib/media.ts` in favor of `@moq-demos/ui/vite-plugin-moq-assets`

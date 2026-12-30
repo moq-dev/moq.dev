@@ -82,7 +82,7 @@ no Nix. The flake pin check in `just ci` and the `.#art` shell used by
 | `just dev [args...]` | Forward arguments to Astro dev, e.g. `just dev --port 0 --mode staging`. |
 | `just check` | Run Biome lint/format check, TypeScript typecheck, and `quest check`. |
 | `just test` | Run the Bun test suite (`bun test`). |
-| `just ci` | Install locked dependencies, then run lint, typecheck, quest validation, tests, the live build and page checks, and the Bun-pin check in parallel. Changes to `worker/package.json` or `worker/bun.lock` also run a frozen Worker install and Wrangler dry run. Run locally before pushing (no CI runs on PRs). |
+| `just ci` | Install locked dependencies, then run lint, typecheck, quest validation, tests, the live build and page checks, and the Bun-pin check in parallel. CI also runs a frozen Worker install and Wrangler dry run if `worker/`, `wrangler.jsonc`, `demos`, `src/lib/robots.ts`, `src/lib/site.ts`, or `bun.lock` changed since the merge base with `origin/main`. If that base is unavailable, CI compares against `HEAD~1` or always validates in a single-commit checkout. Run locally before pushing (no CI runs on PRs). |
 | `just build [mode]` | Build Astro (`live` by default, or `staging`), generate and verify OG cards, and write `dist/_headers`. |
 | `just prod [mode] [args...]` | Build in `live` mode by default and forward arguments to Astro preview, e.g. `just prod staging --port 0`. |
 | `just fix` | Run `bun i` and `biome check --fix`. |

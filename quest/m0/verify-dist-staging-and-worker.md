@@ -88,6 +88,5 @@ Steps:
 ## Related
 
 - [/quest/m0/browser-smoke-ci.md](/quest/m0/browser-smoke-ci.md) - headless Chromium verification of runtime/browser invariants
-- [/quest/m0/ci-worker-and-process-hygiene.md](/quest/m0/ci-worker-and-process-hygiene.md) - widens Wrangler dry-run triggers and `just ci` process cleanup
 - [/quest/m0/smoke-checked-versioned-deploys.md](/quest/m0/smoke-checked-versioned-deploys.md) - extends these checks to post-upload Cloudflare preview URLs
 - [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) - updates `@moq/demo-voice/worker` contract (`415` non-JSON, Turnstile hostnames)
