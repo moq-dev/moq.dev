@@ -35,6 +35,7 @@ export function GET() {
 - [Transport](https://doc.moq.dev/concept/transport.md): QUIC, WebTransport, and how the WebSocket fallback works.
 - [Standards](https://doc.moq.dev/concept/standard.md): The IETF drafts supported and how versions are negotiated.
 - [MoQ, WebRTC, or LL-HLS?](https://doc.moq.dev/concept/use-case/compare.md): Latency, fan-out, playback, DRM, and ingest compared.
+- [bench.moq.dev](https://bench.moq.dev/llms.txt): Monthly head-to-head A/V and Voice AI transport benchmarks run by the MoQ project, with raw receipts and its own llms.txt.
 - [Libraries](https://doc.moq.dev/lib.md): Choose an implementation or language binding.
 - [moq-cli](https://doc.moq.dev/bin/cli.md): Publish, play, or convert media from the command line.
 - [moq.dev in one file](${SITE}/llms-full.txt): The overview, explainer, use cases, and demos.
