@@ -94,7 +94,9 @@ Steps:
    leaves `VOICE_TURNSTILE_HOSTNAMES` unset so Turnstile's hostname matches the
    request hostname (staging keeps `/voice` unconfigured); and add
    `/voice/token` tests (`415` non-JSON, `503` unconfigured) to
-   `worker/index.test.ts`.
+   `worker/index.test.ts`. Update the non-JSON case in `worker/check-dist.mjs`
+   to expect `415` too, keeping malformed JSON at `403`. If key validation now
+   precedes the challenge check, use a locally generated test key for that run.
 7. Verify `src/components/boy.tsx` / `boy.astro`, `src/components/carla.tsx` /
    `carla.astro`, and `src/pages/{boy,carla,voice}.mdx` copy against
    fail-closed `EmbedElement` (`#50`) and `Watch.Player` (`#53`) without

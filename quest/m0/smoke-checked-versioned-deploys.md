@@ -98,7 +98,3 @@ Steps:
   - After merging to `main`, verify the staging `deploy.yml` run uploads a
     version, smoke-checks the preview URL, promotes to `new.moq.dev`, and passes
     the `doc.moq.dev` link probe.
-
-## Related
-
-- [/quest/m0/verify-dist-staging-and-worker.md](/quest/m0/verify-dist-staging-and-worker.md) - local `just ci` counterpart checks

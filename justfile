@@ -23,15 +23,20 @@ _quests:
 	quest check
 
 _pages: (build "live")
-	bun scripts/check-pages.ts
+	bun scripts/check-pages.ts live dist
+	just build staging .tmp/dist-staging
+	bun scripts/check-pages.ts staging .tmp/dist-staging
+	just install-worker
 
 	# Compare the branch's Worker inputs. The queue may have only the candidate
 	# and its parent, or just the candidate (always validate in that case).
 	if ! base=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse --verify --quiet HEAD~1) || \
 	   ! git diff --quiet "$base" -- worker/ wrangler.jsonc demos src/lib/robots.ts src/lib/site.ts bun.lock; then \
-		just install-worker && \
 		worker/node_modules/.bin/wrangler deploy --env live --dry-run --outdir .tmp/wrangler-check; \
 	fi
+
+	# Surface bundling errors before Wrangler's dev proxy starts accepting requests.
+	CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_SEND_METRICS=false node worker/check-dist.mjs
 
 _bun-pin:
 	#!/usr/bin/env bash
@@ -141,14 +146,14 @@ upgrade:
 	bun outdated --cwd worker
 
 # Build the site, after `just install`.
-build mode="live":
-	bun astro build --mode {{quote(mode)}}
+build mode="live" out="dist":
+	bun astro build --mode {{quote(mode)}} --outDir {{quote(out)}}
 
 	# Only the built HTML shows whether each page's social card renders.
-	bun scripts/check-og.ts
+	bun scripts/check-og.ts {{quote(out)}}
 
 	# Staging marks every static asset noindex (src/lib/robots.ts).
-	bun scripts/headers.ts {{quote(mode)}} dist
+	bun scripts/headers.ts {{quote(mode)}} {{quote(out)}}
 
 # Build and deploy to Cloudflare.
 deploy env="staging": install (build env) (deploy-upload env)

@@ -52,7 +52,3 @@ Steps:
 - Verify:
   - Run `just ci` (`bun test` must stay fast and 100% deterministic across
     repeated runs).
-
-## Related
-
-- [/quest/m0/verify-dist-staging-and-worker.md](/quest/m0/verify-dist-staging-and-worker.md) - exercises `worker/index.ts` against built `dist/`

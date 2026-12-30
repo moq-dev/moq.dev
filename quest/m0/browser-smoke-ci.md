@@ -98,5 +98,4 @@ Steps:
 
 ## Related
 
-- [/quest/m0/verify-dist-staging-and-worker.md](/quest/m0/verify-dist-staging-and-worker.md) - static `dist/`, staging parity, and Worker runtime checks
 - [/quest/m2/demo-tos-stream.md](/quest/m2/demo-tos-stream.md) - updates `/watch` smoke URL if `bbb.hang` cuts over to `tos.hang`

@@ -18,7 +18,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const DIST = "dist";
+const DIST = import.meta.main ? (process.argv[2] ?? "dist") : "dist";
 
 // Every card needs these. og:image is the one that breaks loudly, but a missing
 // title or url unfurls just as badly.
