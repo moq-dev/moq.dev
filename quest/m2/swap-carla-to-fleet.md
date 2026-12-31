@@ -93,8 +93,8 @@ Steps:
    - `src/components/fanout/map.ts:43` and `src/lib/og/mesh.ts:38` — update
      decorative `carla-sim` / `demo/carla.svg` entries to `fleet-sim` /
      `icons/use-case/robotics.svg`, and delete unused `public/demo/carla.svg`.
-   - `VISION.md:9,20` and `README.md:7,109` — update `/carla` and
-     `@moq/demo-carla` references to `/fleet` and `@moq/demo-fleet`.
+   - `README.md` — update `@moq/demo-carla` and `/carla` references to
+     `@moq/demo-fleet` and `/fleet`.
 5. Update any still-open sibling quests that reference `/carla`,
    `@moq/demo-carla`, or `src/components/carla.astro`
    (`quest/m2/drop-demos-submodule.md`,

@@ -49,7 +49,9 @@ Steps:
   transition run hits a leftover `demos/` directory, keep the ignore for one PR
   and drop it in a follow-up.
 - Keep `src/lib/package-versions.test.ts` verifying every `@moq/*` package
-  resolves to a single version in `bun.lock`.
+  resolves to a single version in `bun.lock`, and tighten
+  `src/lib/invariants.test.ts` to disallow any `.gitmodules` entries and any
+  `workspace:*` `@moq/demo-*` specs once the `demos` submodule is removed.
 - Update `README.md`, `AGENTS.md`, `VISION.md`, and `quest/README.md` to remove
   submodule setup instructions (`git submodule update --init`) and references to
   the `demos` submodule.

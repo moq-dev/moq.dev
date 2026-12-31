@@ -25,7 +25,7 @@ Steps:
   - `src/pages/demo.mdx:235` — Next Steps embed link (`/watch?project=demo&name=tos.hang#embed-it`).
   - `src/pages/watch.mdx:29`, `:33`, `:47` — hosted player example (`[Tears of Steel](https://moq.watch/demo/tos.hang)`), embed link (`/watch?project=demo&name=tos.hang#embed-it`), and `<moq-watch>` snippet (`name="tos.hang"`).
   - `src/components/watch.astro` — missing-parameter fallback link (`/watch?project=demo&name=tos.hang`, "Watch Tears of Steel").
-  - `README.md:28-29` — `/watch` URL example (`/watch?project=demo&name=tos.hang`).
+  - `README.md` — `/watch` URL example (`/watch?project=demo&name=tos.hang`).
 - Verify:
   - `curl -fsS https://cdn.kixel.ai/fetch/demo/tos.hang/catalog.json` returns HTTP 200 with video and audio tracks.
   - `just ci` passes (`just check`, `just test`, live `just build`, `scripts/check-pages.ts`, Nix Bun-version check).

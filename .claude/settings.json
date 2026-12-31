@@ -22,7 +22,9 @@
 			"Bash(*wrangler rollback*)",
 			"Bash(*wrangler versions deploy*)",
 			"Bash(bun --cwd worker *deploy*)",
-			"Bash(bunx --cwd worker *deploy*)"
+			"Bash(bunx --cwd worker *deploy*)",
+			"Bash(bun --cwd worker *rollback*)",
+			"Bash(bunx --cwd worker *rollback*)"
 		]
 	}
 }

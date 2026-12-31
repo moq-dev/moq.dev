@@ -295,13 +295,13 @@ table td:first-child {
 		clip-path: inset(0 0 0 0);
 		transition: clip-path 0.7s cubic-bezier(0.6, 0, 0.3, 1) 0.15s;
 	}
-	:root.js &:not(.in)::after {
-		clip-path: inset(0 100% 0 0);
-	}
 	@variant still {
 		&::after {
 			transition: none;
 		}
+	}
+	:root.js &:not(.in)::after {
+		clip-path: inset(0 100% 0 0);
 	}
 }
 
@@ -315,16 +315,16 @@ table td:first-child {
 	.group:hover & {
 		animation: boil 0.6s steps(1) infinite;
 	}
+	@variant still {
+		.group:hover & {
+			animation: none;
+		}
+	}
 	.group:hover &:nth-of-type(2n) {
 		animation-delay: -0.2s;
 	}
 	.group:hover &:nth-of-type(3n) {
 		animation-delay: -0.4s;
-	}
-	@variant still {
-		.group:hover & {
-			animation: none;
-		}
 	}
 }
 

@@ -38,6 +38,7 @@ Steps:
    - In `src/components/meme.astro:48`, handle `video.play()` rejection so interrupted playback does not throw an unhandled rejection.
 4. **Add `src/lib/motion.test.ts` and extend `scripts/smoke.ts`**:
    - Write `src/lib/motion.test.ts` covering `.still`, `.moving`, OS `prefers-reduced-motion`, `localStorage` fallback when storage throws, and `whileLive()` visibility/intersection/motion/cleanup invariants (including ignoring queued observer entries after cleanup).
+   - Extend `src/lib/invariants.test.ts` with a mechanical guard refusing `prefers-reduced-motion` in `src/**/*.{ts,tsx}` outside `src/lib/motion.ts` and `requestAnimationFrame` in `src/components/` files that do not import `@/lib/motion`, so future diagrams cannot bypass the unified motion toggle.
    - In `scripts/smoke.ts`:
      - Add `/distribution`, `/contribution`, `/interactive`, and `/conferencing` to `PAGES` and `NO_TRANSPORT_PAGES`.
      - Assert `window.__moqSmoke.media.length === 0` on **every** page before user interaction.

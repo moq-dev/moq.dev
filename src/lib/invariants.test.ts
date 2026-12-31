@@ -1,0 +1,131 @@
+import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { relative, resolve } from "node:path";
+
+const ROOT = resolve(import.meta.dir, "../..");
+
+const RASTER_EXT = /\.(?:png|jpe?g|webp|gif|bmp|avif)$/i;
+const MOQ_IMPORT = /(?:from\s+|(?:import|require)\s*\(\s*|import\s+)["']@moq\//;
+const LOCAL_SPEC = /^(?:file:|link:|portal:|workspace:|github:|git\+|https?:|\.\.?\/|\/)/;
+
+// Pure helpers exported for negative-injection unit tests below.
+export function findDisallowedSubmodules(gitmodules: string): string[] {
+	const paths: string[] = [];
+	for (const match of gitmodules.matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)) {
+		const path = match[1].trim();
+		if (path !== "demos") paths.push(path);
+	}
+	return paths;
+}
+
+export function findLocalMoqDeps(pkg: {
+	dependencies?: Record<string, string>;
+	devDependencies?: Record<string, string>;
+	optionalDependencies?: Record<string, string>;
+	peerDependencies?: Record<string, string>;
+	overrides?: Record<string, string>;
+	resolutions?: Record<string, string>;
+}): string[] {
+	const offenders: string[] = [];
+	for (const section of [
+		"dependencies",
+		"devDependencies",
+		"optionalDependencies",
+		"peerDependencies",
+		"overrides",
+		"resolutions",
+	] as const) {
+		const entries = pkg[section];
+		if (!entries) continue;
+		for (const [name, spec] of Object.entries(entries)) {
+			if (!name.startsWith("@moq/")) continue;
+			// Only the demos workspace packages may use `workspace:*` until the demos submodule is dropped.
+			if (name.startsWith("@moq/demo-") && spec === "workspace:*") continue;
+			if (LOCAL_SPEC.test(spec)) {
+				offenders.push(`${section}.${name}=${spec}`);
+			}
+		}
+	}
+	return offenders;
+}
+
+export function hasMoqImport(source: string): boolean {
+	return MOQ_IMPORT.test(source);
+}
+
+export function isRasterAsset(path: string): boolean {
+	return RASTER_EXT.test(path);
+}
+
+test("thin shell: .gitmodules never re-adds a moq submodule", async () => {
+	const gitmodulesPath = resolve(ROOT, ".gitmodules");
+	if (!existsSync(gitmodulesPath)) return;
+	const text = await Bun.file(gitmodulesPath).text();
+	const disallowed = findDisallowedSubmodules(text);
+	expect(
+		disallowed,
+		"Only the temporary demos submodule is allowed; consume @moq/* packages from npm (AGENTS.md).",
+	).toEqual([]);
+});
+
+test("thin shell: published @moq/* packages never use local path overrides", async () => {
+	const pkg = await Bun.file(resolve(ROOT, "package.json")).json();
+	const offenders = findLocalMoqDeps(pkg);
+	expect(
+		offenders,
+		"Fix @moq/* upstream in moq-dev/moq and consume published npm releases instead of local path overrides.",
+	).toEqual([]);
+});
+
+test("plain DOM mounts: no SolidJS (.tsx) file imports @moq/*", async () => {
+	const offenders: string[] = [];
+	const glob = new Bun.Glob("src/**/*.tsx");
+	for await (const file of glob.scan({ cwd: ROOT })) {
+		const text = await Bun.file(resolve(ROOT, file)).text();
+		if (hasMoqImport(text)) offenders.push(file);
+	}
+	expect(
+		offenders,
+		"Mount @moq/* players and demos as plain DOM custom elements in .astro/.ts instead of SolidJS wrapper islands.",
+	).toEqual([]);
+});
+
+test("hand-drawn art: public/drawn and public/icons contain only traced SVGs", async () => {
+	const offenders: string[] = [];
+	for (const dir of ["public/drawn", "public/icons"]) {
+		const glob = new Bun.Glob(`${dir}/**/*`);
+		for await (const file of glob.scan({ cwd: ROOT })) {
+			if (isRasterAsset(file)) offenders.push(relative(ROOT, resolve(ROOT, file)));
+		}
+	}
+	expect(
+		offenders,
+		"Hand-drawn art and icons ship as SVG: run `just trace <file>`, compare visually, and delete the raster file (tools/drawn/README.md).",
+	).toEqual([]);
+});
+
+test("invariant detectors reject injected violations", () => {
+	expect(findDisallowedSubmodules('[submodule "moq"]\n\tpath = moq\n[submodule "demos"]\n\tpath = demos\n')).toEqual([
+		"moq",
+	]);
+	expect(
+		findLocalMoqDeps({
+			dependencies: {
+				"@moq/watch": "file:../moq/js/watch",
+				"@moq/publish": "workspace:*",
+				"@moq/demo-boy": "workspace:*",
+				"@moq/demo-carla": "file:./demos/carla/web",
+			},
+		}),
+	).toEqual([
+		"dependencies.@moq/watch=file:../moq/js/watch",
+		"dependencies.@moq/publish=workspace:*",
+		"dependencies.@moq/demo-carla=file:./demos/carla/web",
+	]);
+	expect(hasMoqImport('import "@moq/demo-boy";')).toBe(true);
+	expect(hasMoqImport('import { Watch } from "@moq/watch";')).toBe(true);
+	expect(hasMoqImport('const mod = require("@moq/publish");')).toBe(true);
+	expect(hasMoqImport('import { createSignal } from "solid-js";')).toBe(false);
+	expect(isRasterAsset("public/drawn/cat.png")).toBe(true);
+	expect(isRasterAsset("public/icons/use-case/voice.svg")).toBe(false);
+});

@@ -130,8 +130,8 @@ Steps:
      `{ slug: "stage", title: "**Stage** over MoQ", art: "icons/use-case/interactive.svg" }`.
    - `src/pages/robotics.astro:82-86` and `src/pages/interactive.astro:81-85` —
      add `/stage` to each `reading` list.
-   - `VISION.md:9,20` and `README.md:6-8,109` — add `/stage` and
-     `@moq/demo-stage` alongside `/world` (without removing `/world`).
+   - `README.md` — add `@moq/demo-stage` to the intro demo package list and
+     `/stage` to the local `PUBLIC_RELAY_URL` note.
    - Update open sibling quests if still present:
      `quest/m0/smoke-checked-versioned-deploys.md`, and
      `quest/m2/drop-demos-submodule.md`.

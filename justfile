@@ -14,7 +14,7 @@ install:
 check: install _lint _types _quests
 
 _lint:
-	bunx biome check
+	bunx biome check --error-on-warnings
 
 _types:
 	bunx tsc --noEmit --runExternalCode
