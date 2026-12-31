@@ -63,6 +63,22 @@ async function check(env, dir) {
 		assert.equal(asset.headers.get("Vary"), null);
 		await asset.body.cancel();
 
+		const assets = globSync("assets/*.{js,mjs,wasm}", { cwd: dir }).sort();
+		assert(
+			assets.some((file) => file.endsWith(".js")),
+			`${dir} has no JavaScript asset`,
+		);
+		assert(
+			assets.some((file) => file.endsWith(".wasm")),
+			`${dir} has no WebAssembly asset`,
+		);
+		for (const file of assets) {
+			const response = await request(`/${file}`, 200);
+			const expected = file.endsWith(".wasm") ? "application/wasm" : "text/javascript";
+			assert.equal(response.headers.get("Content-Type")?.split(";", 1)[0], expected, `${env} ${file} MIME`);
+			await response.body.cancel();
+		}
+
 		const missing = await request("/_astro/missing.js", 404);
 		assert.match(missing.headers.get("Content-Type") ?? "", /^text\/html\b/);
 		assert.doesNotMatch(missing.headers.get("Cache-Control") ?? "", /\bimmutable\b/i);

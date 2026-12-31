@@ -91,8 +91,9 @@ no Nix. The flake pin check in `just ci` and the `.#art` shell used by
 | `just trace <files...>` | Trace hand-drawn PNG/SVG art into SVGs (uses `nix develop .#art`). |
 | `just agent-traffic [YYYY-MM-DD]` | Print 7-day Cloudflare AI crawler and agent traffic for `moq.dev` (reads tokens via `bws`). |
 
-`just ci` checks live in `dist/` and staging in `.tmp/dist-staging/`. It runs
-`worker/check-dist.mjs` against both builds with the pinned local Wrangler and
+`just ci` builds and checks live in `dist/` alongside the browser smoke gate
+while staging builds and checks in `.tmp/dist-staging/`, then runs the shared
+Worker checks. It runs `worker/check-dist.mjs` against both builds with the pinned local Wrangler and
 dummy voice bindings. The additional Wrangler dry run covers changes to
 `worker/`, `wrangler.jsonc`, `demos`, `src/lib/robots.ts`, `src/lib/site.ts`,
 or `bun.lock` since the merge base with `origin/main`. If that base is

@@ -3,7 +3,7 @@
 // every connection which could leave the machine is either fulfilled locally or
 // replaced with a pending browser fake.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
@@ -36,6 +36,7 @@ const DEMOS: Partial<Record<(typeof PAGES)[number], string>> = {
 	"/voice": "moq-voice",
 	"/blog/webrtc-is-still-the-problem": "moq-voice",
 };
+const NO_TRANSPORT_PAGES = new Set(["/", "/demo", "/huh", "/robotics", "/ai", "/blog", "/blog/rind"]);
 const VIEWPORTS = [
 	{ name: "desktop", width: 1280, height: 800 },
 	{ name: "mobile", width: 390, height: 844 },
@@ -299,7 +300,6 @@ try {
 			try {
 				await page.goto(new URL(path, origin).href, { waitUntil: "load" });
 				await page.evaluate(() => document.fonts.ready);
-				await page.waitForFunction(() => !document.querySelector('astro-island[client="only"][ssr]'));
 				const demo = DEMOS[path];
 				if (demo) {
 					await page.waitForFunction((tag: string) => document.querySelector(tag)?.shadowRoot?.childElementCount, demo);
@@ -330,7 +330,7 @@ try {
 				if (layout.horizontalOverflow) failure(name, "horizontal overflow");
 				if (layout.navOverlap) failure(name, "footer cat overlaps navigation");
 
-				if (path === "/" || path === "/huh") {
+				if (NO_TRANSPORT_PAGES.has(path)) {
 					const transport = await page.evaluate(() => ({
 						webSockets: window.__moqSmoke.webSockets,
 						webSocketStreams: window.__moqSmoke.webSocketStreams,
@@ -355,26 +355,6 @@ try {
 					if ((await iframe.count()) !== 1) failure(name, "hosted publisher iframe did not mount cleanly");
 					if (new URL((await iframe.getAttribute("src")) ?? "", origin).hostname !== "moq.pub") {
 						failure(name, "hosted publisher iframe has an unexpected source");
-					}
-				}
-
-				if (demo && demo !== "moq-cat") {
-					const assets = readdirSync(resolve(dist, "assets"))
-						.filter((asset) => /\.(m?js|wasm)$/.test(asset))
-						.map((asset) => `/assets/${asset}`);
-					const checks = await page.evaluate(async (paths: string[]) => {
-						return Promise.all(
-							paths.map(async (asset: string) => {
-								const response = await fetch(asset);
-								return { asset, status: response.status, contentType: response.headers.get("content-type") ?? "" };
-							}),
-						);
-					}, assets);
-					for (const check of checks) {
-						const validType = check.asset.endsWith(".wasm")
-							? check.contentType.split(";", 1)[0] === "application/wasm"
-							: check.contentType.split(";", 1)[0] === "text/javascript";
-						if (check.status !== 200 || !validType) failure(name, `invalid media asset ${JSON.stringify(check)}`);
 					}
 				}
 
@@ -403,10 +383,11 @@ try {
 					// The plain-DOM voice cat keeps one requestAnimationFrame alive while its
 					// shadow root is connected, even when motion is paused. Site-owned canvas
 					// loops and videos must still stop completely.
-					if (!paused.still || paused.frames > 1 || paused.videos)
+					// Keep the temporary moq-cat allowance until moq-dev/demos#126 lands.
+					const maxFrames = demo === "moq-cat" ? 1 : 0;
+					if (!paused.still || paused.frames > maxFrames || paused.videos)
 						failure(name, `motion did not pause cleanly ${JSON.stringify(paused)}`);
 					await page.reload({ waitUntil: "load" });
-					await page.waitForFunction(() => !document.querySelector('astro-island[client="only"][ssr]'));
 					await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 					if (!(await page.locator("html").evaluate((html: HTMLElement) => html.classList.contains("still")))) {
 						failure(name, "motion choice did not persist across reload");

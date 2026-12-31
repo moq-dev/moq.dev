@@ -28,5 +28,4 @@ Steps:
 
 ## Related
 
-- [/quest/m0/tighten-ci-and-smoke-gate.md](/quest/m0/tighten-ci-and-smoke-gate.md) - narrows the `<moq-cat>` exemption off `/huh` immediately
 - [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) - consumes `@moq/demo-voice` from npm instead of the `demos` submodule

@@ -22,10 +22,45 @@ _types:
 _quests:
 	quest check
 
-_pages: (build "live")
-	bun scripts/check-pages.ts live dist
-	just build staging .tmp/dist-staging
-	bun scripts/check-pages.ts staging .tmp/dist-staging
+_pages:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	log_dir=$(mktemp -d)
+	set -m
+	cleanup() {
+		trap '' INT TERM
+		for pid in $(jobs -p); do
+			kill -TERM -- "-$pid" 2>/dev/null || true
+		done
+		wait
+		rm -rf "$log_dir"
+	}
+	trap cleanup EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+
+	just build live >"$log_dir/live.log" 2>&1 && \
+		bun scripts/check-pages.ts live dist >>"$log_dir/live.log" 2>&1 && \
+		just _smoke >>"$log_dir/live.log" 2>&1 &
+	live_pid=$!
+	just build staging .tmp/dist-staging >"$log_dir/staging.log" 2>&1 && \
+		bun scripts/check-pages.ts staging .tmp/dist-staging >>"$log_dir/staging.log" 2>&1 &
+	staging_pid=$!
+
+	failed=0
+	for name in live staging; do
+		pid=${name}_pid
+		status=0
+		wait "${!pid}" || status=$?
+		cat "$log_dir/$name.log"
+		if (( status != 0 )); then
+			echo "Pages stage $name failed (exit $status)" >&2
+			failed=1
+		fi
+	done
+	if (( failed )); then exit "$failed"; fi
+	set +m
+
 	just install-worker
 
 	# Compare the branch's Worker inputs. The queue may have only the candidate
@@ -38,10 +73,6 @@ _pages: (build "live")
 	# Surface bundling errors before Wrangler's dev proxy starts accepting requests.
 	CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_SEND_METRICS=false node worker/check-dist.mjs
 
-	# Run against the dist/ produced above. The recipe enters the browser shell
-	# only here, so ordinary checks stay in the lean default shell.
-	just _smoke
-
 _smoke:
 	#!/usr/bin/env bash
 	set -euo pipefail
@@ -51,7 +82,7 @@ _smoke:
 	bun scripts/smoke.ts
 
 # Build dist/ and run the same browser gate used by `just ci`.
-smoke: _pages
+smoke: install (build "live") _smoke
 
 _bun-pin:
 	#!/usr/bin/env bash
