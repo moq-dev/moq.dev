@@ -2,4 +2,4 @@
 
 ## Goal
 
-Upstream-gated demo/toolchain cutovers and maintainer launch promotions once m0 and m1 are clear.
+Upstream-gated demo/toolchain cutovers and maintainer launch promotions once m0 is clear.
