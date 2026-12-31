@@ -1,0 +1,209 @@
+#!/usr/bin/env bun
+
+/**
+ * Probe third-party links after a deploy. This is intentionally separate from
+ * deploy-smoke.ts. A documentation or embed outage should alert maintainers,
+ * while leaving the already smoke-verified moq.dev Worker in place.
+ */
+
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+export type Mode = "staging" | "live";
+
+const DEFAULT_TIMEOUT_MS = 8_000;
+const DEFAULT_CONCURRENCY = 4;
+const DOC_URL = /https:\/\/doc\.moq\.dev[^\s"'<>)]*/gi;
+
+export type ProbeTarget = {
+	url: URL;
+	kind: "doc" | "embed";
+};
+
+export type ProbeOptions = {
+	timeoutMs?: number;
+	concurrency?: number;
+	fetcher?: Fetcher;
+};
+
+export type Fetcher = (input: URL | RequestInfo, init?: RequestInit) => Promise<Response>;
+
+export type ProbeResult = ProbeTarget & {
+	status?: number;
+	method: "HEAD" | "GET";
+	error?: string;
+};
+
+function cleanUrl(raw: string): string {
+	return raw.replace(/[.,;:!?]+$/, "");
+}
+
+/** Expand redirects' wildcard target to one concrete, meaningful probe. */
+export function expandSplat(url: URL): URL {
+	if (!url.pathname.includes(":splat")) return url;
+	const expanded = new URL(url);
+	expanded.pathname = expanded.pathname.replaceAll(":splat", "index.json");
+	return expanded;
+}
+
+export function extractDocUrls(contents: Iterable<string>): URL[] {
+	const urls = new Map<string, URL>();
+	for (const text of contents) {
+		for (const match of text.matchAll(DOC_URL)) {
+			const raw = match[0];
+			try {
+				const url = expandSplat(new URL(cleanUrl(raw)));
+				if (url.protocol === "https:" && url.hostname === "doc.moq.dev") urls.set(url.toString(), url);
+			} catch {
+				// A malformed string embedded in a page is ignored. The build's own
+				// link checker catches malformed local markup before this probe runs.
+			}
+		}
+	}
+	return [...urls.values()].sort((a, b) => a.toString().localeCompare(b.toString()));
+}
+
+export function targetsFor(mode: Mode, contents: Iterable<string>): ProbeTarget[] {
+	const docs = extractDocUrls(contents).map((url) => ({ url, kind: "doc" as const }));
+	const embeds =
+		mode === "staging"
+			? ["https://new.moq.pub/", "https://new.moq.watch/"]
+			: ["https://moq.pub/", "https://moq.watch/"];
+	return [...docs, ...embeds.map((value) => ({ url: new URL(value), kind: "embed" as const }))];
+}
+
+export function parseArgs(argv: string[]): { mode: Mode; dist: string; publicDir: string; options: ProbeOptions } {
+	let mode: string | undefined;
+	let dist = "dist";
+	let publicDir = "public";
+	let timeoutMs = DEFAULT_TIMEOUT_MS;
+	let concurrency = DEFAULT_CONCURRENCY;
+	let positionalDist = false;
+	for (let i = 0; i < argv.length; i++) {
+		const arg = argv[i];
+		switch (arg) {
+			case "--mode":
+				mode = argv[++i];
+				break;
+			case "--dist":
+				dist = argv[++i] ?? "";
+				break;
+			case "--public":
+				publicDir = argv[++i] ?? "";
+				break;
+			case "--timeout-ms":
+				timeoutMs = Number(argv[++i]);
+				break;
+			case "--concurrency":
+				concurrency = Number(argv[++i]);
+				break;
+			default:
+				if (!mode && (arg === "staging" || arg === "live")) mode = arg;
+				else if (mode && !positionalDist) {
+					dist = arg;
+					positionalDist = true;
+				} else throw new Error(`unknown argument ${arg}`);
+		}
+	}
+	if (mode !== "staging" && mode !== "live")
+		throw new Error("usage: bun scripts/check-external-links.ts <staging|live> [dist]");
+	if (!Number.isInteger(timeoutMs) || timeoutMs < 1) throw new Error("--timeout-ms must be a positive integer");
+	if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("--concurrency must be a positive integer");
+	return { mode, dist, publicDir, options: { timeoutMs, concurrency } };
+}
+
+async function probe(target: ProbeTarget, options: Required<ProbeOptions>): Promise<ProbeResult> {
+	let headError: string | undefined;
+	try {
+		const response = await options.fetcher(target.url, {
+			method: "HEAD",
+			signal: AbortSignal.timeout(options.timeoutMs),
+		});
+		if (response.status >= 200 && response.status < 400) return { ...target, method: "HEAD", status: response.status };
+		if (response.status !== 405 && response.status !== 501)
+			return { ...target, method: "HEAD", status: response.status };
+	} catch (error) {
+		headError = error instanceof Error ? error.message : String(error);
+	}
+
+	try {
+		const response = await options.fetcher(target.url, {
+			method: "GET",
+			signal: AbortSignal.timeout(options.timeoutMs),
+		});
+		return { ...target, method: "GET", status: response.status };
+	} catch (error) {
+		return {
+			...target,
+			method: "GET",
+			error: `${error instanceof Error ? error.message : String(error)}${headError ? ` (HEAD: ${headError})` : ""}`,
+		};
+	}
+}
+
+export async function probeTargets(targets: ProbeTarget[], options: ProbeOptions = {}): Promise<ProbeResult[]> {
+	const resolved: Required<ProbeOptions> = {
+		timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+		concurrency: options.concurrency ?? DEFAULT_CONCURRENCY,
+		fetcher: options.fetcher ?? fetch,
+	};
+	if (!Number.isInteger(resolved.timeoutMs) || resolved.timeoutMs < 1) throw new Error("timeoutMs must be positive");
+	if (!Number.isInteger(resolved.concurrency) || resolved.concurrency < 1)
+		throw new Error("concurrency must be positive");
+
+	const results: ProbeResult[] = [];
+	let next = 0;
+	async function worker() {
+		while (true) {
+			const index = next++;
+			if (index >= targets.length) return;
+			results[index] = await probe(targets[index], resolved);
+		}
+	}
+	await Promise.all(Array.from({ length: Math.min(resolved.concurrency, targets.length) }, () => worker()));
+	return results;
+}
+
+async function readInputs(dist: string, publicDir: string): Promise<string[]> {
+	const files = [join(dist, "llms.txt"), join(dist, "index.html"), join(publicDir, "_redirects")];
+	return Promise.all(
+		files.map(async (file) => {
+			try {
+				return await readFile(file, "utf8");
+			} catch (error) {
+				throw new Error(`cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`);
+			}
+		}),
+	);
+}
+
+export async function runProbe(
+	mode: Mode,
+	contents: Iterable<string>,
+	options: ProbeOptions = {},
+): Promise<ProbeResult[]> {
+	const targets = targetsFor(mode, contents);
+	if (!targets.length) throw new Error("no external URLs found to probe");
+	const results = await probeTargets(targets, options);
+	const failures = results.filter(
+		(result) => result.error || result.status === undefined || result.status < 200 || result.status >= 400,
+	);
+	for (const result of failures) {
+		const detail = result.error ?? `HTTP ${result.status}`;
+		console.error(`::error::${result.kind} link ${result.url} failed via ${result.method}: ${detail}`);
+	}
+	if (failures.length) throw new Error(`${failures.length} external link probe(s) failed`);
+	return results;
+}
+
+if (import.meta.main) {
+	try {
+		const { mode, dist, publicDir, options } = parseArgs(process.argv.slice(2));
+		const contents = await readInputs(dist, publicDir);
+		const results = await runProbe(mode, contents, options);
+		console.log(`Checked ${results.length} external ${mode} link(s).`);
+	} catch (error) {
+		console.error(error instanceof Error ? error.message : error);
+		process.exitCode = 1;
+	}
+}

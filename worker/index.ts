@@ -11,6 +11,16 @@ interface Env extends VoiceEnv {
 	ASSETS: { fetch: (request: Request) => Promise<Response> };
 	/** Set by wrangler.jsonc's staging env. */
 	NOINDEX?: boolean;
+	CF_VERSION_METADATA?: { id: string };
+}
+
+function finalize(response: Response, env: Env): Response {
+	const out = noindex(response, env);
+	const version = env.CF_VERSION_METADATA?.id;
+	if (!version) return out;
+	const result = out === response ? new Response(out.body, out) : out;
+	result.headers.set("X-Worker-Version", version);
+	return result;
 }
 
 export default {
@@ -21,7 +31,7 @@ export default {
 		// `go get moq.dev/moq` and friends, served from a mirror repo rather than
 		// by this site.
 		const module = vanity(url);
-		if (module) return noindex(module, env);
+		if (module) return finalize(module, env);
 
 		// Every page has two representations, so a cache must key on `Accept`.
 		const served = await page(request, env);
@@ -36,7 +46,7 @@ export default {
 				'<https://doc.moq.dev/.well-known/agent-skills/index.json>; rel="related"; type="application/json"',
 			);
 		}
-		return noindex(response, env);
+		return finalize(response, env);
 	},
 };
 

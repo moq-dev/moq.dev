@@ -1,7 +1,8 @@
 name: deploy
 
-# main deploys staging and release deploys live, each through `just deploy`'s
-# build and upload recipes.
+# main deploys staging and release deploys live. The Worker job promotes a
+# smoke-checked version, while the follow-up job probes third-party links after
+# the promotion without participating in rollback.
 on:
   push:
     branches: ["main", "release"]
@@ -24,6 +25,8 @@ jobs:
       queue: max
     env:
       MODE: ${{ github.ref_name == 'release' && 'live' || 'staging' }}
+    outputs:
+      current: ${{ steps.tip.outputs.current }}
 
     steps:
       # A freshly pushed branch can still show the previous tip. Skip only
@@ -74,6 +77,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       - if: steps.early-tip.outputs.superseded != 'true' && steps.tip.outputs.current == 'true'
-        run: just deploy-upload "$MODE"
+        run: just deploy-version "$MODE"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  # External documentation and embed origins are intentionally outside the
+  # blocking Worker smoke suite. This job runs after promotion, so a failure
+  # alerts through alert.yml without invoking deploy-version's rollback path.
+  external-links:
+    needs: deploy
+    if: needs.deploy.result == 'success' && needs.deploy.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ github.ref_name == 'release' && 'live' || 'staging' }}
+    env:
+      MODE: ${{ github.ref_name == 'release' && 'live' || 'staging' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: "1.59.0"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - run: just build "$MODE"
+      - run: bun scripts/check-external-links.ts "$MODE" dist

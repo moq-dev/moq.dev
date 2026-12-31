@@ -6,7 +6,7 @@ on:
   workflow_run: # zizmor: ignore[dangerous-triggers] never runs the failed run's code
     workflows: [deploy]
     types: [completed]
-    branches: [main]
+    branches: [main, release]
 
 permissions:
   contents: read

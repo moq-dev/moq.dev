@@ -2,7 +2,7 @@ Read `VISION.md` for direction and repo boundaries, and `README.md` for setup, c
 
 # Rules
 
-- **Deploys**: Merging to `main` deploys staging (`new.moq.dev`). Ask before merging into or pushing to `release` (`moq.dev`), or deploying by hand (`just deploy*`, `wrangler deploy`).
+- **Deploys**: Merging to `main` deploys staging (`new.moq.dev`). Ask before merging into or pushing to `release` (`moq.dev`), or deploying or rolling back by hand (`just deploy*`, `just rollback*`, `wrangler deploy*`, `wrangler triggers deploy*`, `wrangler rollback*`, `wrangler versions deploy*`). Deploys upload a Worker version, smoke its preview, promote it to 100% traffic, then smoke the public hostname and automatically restore the prior version on failure.
 - **Thin shell**: Never add protocol, player, demo, doc-mirror, benchmark-pipeline, or release-distribution code here. Fix `@moq/*` in `moq-dev/moq` and demos/`moq.pub`/`moq.watch` in `moq-dev/demos` first, then update consumed packages/embeds here (keep `@moq/*` and `demos` aligned).
 - **Prune & rewrite**: Prefer clean rewrites and deleting dead code, compat shims, stale redirects, and unnecessary framework wrappers over incremental patchwork.
 - **Copy & art**: Keep published blog posts frozen. Never invent marketing taglines or corporate copy; offer plain options when a heading must change. Hand-drawn art ships as SVG: `just trace` the PNG, compare visually, and commit only the SVG.

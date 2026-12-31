@@ -19,7 +19,7 @@ Join the [Discord](https://discord.moq.dev) for updates and discussion.
 | `src/` | Astro static site: pages, blog posts (`src/pages/blog/`), `/huh` diagrams, and thin demo mounts. |
 | `worker/` | Cloudflare Worker (`wrangler.jsonc`): `Accept: text/markdown` negotiation, Go vanity imports (`moq.dev/moq`, `moq.dev/moq-ffi`), `POST /voice/token`, 404 fallback, and staging `X-Robots-Tag: noindex`. |
 | `public/` | Static assets, traced SVGs, `_headers`, and `_redirects`. |
-| `scripts/` | Social-card validation (`check-og.ts`), built HTML, Markdown, asset and redirect checks (`check-pages.ts`), and staging `_headers` generation (`headers.ts`). |
+| `scripts/` | Social-card validation (`check-og.ts`), built HTML, Markdown, asset and redirect checks (`check-pages.ts`), Worker deploy smoke checks (`deploy-smoke.ts`), external post-deploy probes (`check-external-links.ts`), and staging `_headers` generation (`headers.ts`). |
 | `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
 | `demos/` | Git submodule providing the `@moq/demo-*` workspace packages and their shared UI. |
 
@@ -157,6 +157,13 @@ to Cloudflare:
 - `moq.pub` and `moq.watch` deploy from
   [moq-dev/demos](https://github.com/moq-dev/demos).
 
+Every deploy uploads a Cloudflare Worker version, smoke-checks its isolated
+preview URL, promotes it to 100% traffic, and smoke-checks the public hostname.
+If the public smoke fails, the recipe immediately restores the version that was
+active before the upload. A separate post-deploy job probes `doc.moq.dev` and
+the configured `moq.pub`/`moq.watch` origins. Those third-party probes alert on
+failure without rolling back a healthy `moq.dev` Worker.
+
 To release, open a PR from `main` into `release` and land it as a merge commit;
 backports are PRs directly onto `release`. Before merging a release PR, verify
 that the hosted sites use `api.kixel.ai` for credentials and `cdn.kixel.ai` for
@@ -167,9 +174,18 @@ in a separate browser session. Confirm that `POST /v1/try/token` and
 For manual uploads from a workstation:
 
 ```bash
-just deploy       # staging (new.moq.dev)
-just deploy live  # production (moq.dev)
+just deploy       # build and version-deploy staging (new.moq.dev)
+just deploy live  # build and version-deploy production (moq.dev)
+just rollback     # restore the prior staging Worker version
+just rollback live # restore the prior production Worker version
 ```
+
+For a previously built `dist/`, `just deploy-version staging` or
+`just deploy-version live` runs the upload, preview smoke, 100% promotion, and
+public smoke sequence directly. `just rollback <staging|live>` uses Wrangler's
+version history and does not rebuild or upload files. It refuses to toggle
+forward when the latest deployment is already marked as a rollback. An
+explicit version ID can be supplied as a second argument after verifying it.
 
 ## License
 

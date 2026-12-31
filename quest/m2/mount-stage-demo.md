@@ -166,7 +166,6 @@ Steps:
   the existing `/boy`, `/carla`, and `/watch` routes.
 - [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - sibling `/fleet` demo mount (uses `/icons/use-case/robotics.svg`)
 - [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) - switches `@moq/demo-*` from submodule to npm
-- [/quest/m0/smoke-checked-versioned-deploys.md](/quest/m0/smoke-checked-versioned-deploys.md) - checks deployed demo routes
 - [moq-dev/demos#88](https://github.com/moq-dev/demos/pull/88) - upstream Stage v1 acceptance
 - [moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) - upstream npm publishing of `@moq/demo-*` (including `@moq/demo-stage`)
 - [moq-dev/demos#101](https://github.com/moq-dev/demos/pull/101) - upstream `quest/m3/stage-live-hosting.md` and npm embed packaging quests

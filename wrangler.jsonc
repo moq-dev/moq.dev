@@ -5,6 +5,9 @@
 	"name": "moq-dev-local",
 	"compatibility_date": "2025-08-13",
 	"account_id": "dd618f5dbd5da77b8296f1613c301f5c",
+	// Version uploads receive a workers.dev preview URL for the pre-promotion smoke suite.
+	"preview_urls": true,
+	"version_metadata": { "binding": "CF_VERSION_METADATA" },
 
 	"main": "worker/index.ts",
 
@@ -91,6 +94,7 @@
 			// Keeps staging out of search indexes (src/lib/robots.ts).
 			"vars": { "NOINDEX": true },
 			"ratelimits": [{ "name": "VOICE_RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 2, "period": 60 } }],
+			"version_metadata": { "binding": "CF_VERSION_METADATA" },
 			"route": {
 				"pattern": "new.moq.dev",
 				"custom_domain": true
@@ -100,6 +104,7 @@
 			"name": "moq-dev",
 			"vars": { "VOICE_PROJECT": "moq-dev-voice" },
 			"ratelimits": [{ "name": "VOICE_RATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 2, "period": 60 } }],
+			"version_metadata": { "binding": "CF_VERSION_METADATA" },
 			"route": {
 				"pattern": "moq.dev",
 				"custom_domain": true

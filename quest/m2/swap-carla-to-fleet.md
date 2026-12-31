@@ -128,7 +128,6 @@ Steps:
 - Plain Astro HTML + `<script>` custom-element mounts use the same pattern as
   the existing `/boy`, `/carla`, and `/watch` routes.
 - [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) - switches `@moq/demo-*` from submodule to npm
-- [/quest/m0/smoke-checked-versioned-deploys.md](/quest/m0/smoke-checked-versioned-deploys.md) - checks deployed demo routes
 - [moq-dev/demos#97](https://github.com/moq-dev/demos/pull/97) - upstream Fleet acceptance (closed `moq-dev/demos#21`)
 - [moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) - upstream npm publishing of `@moq/demo-*`
 - [moq-dev/demos#100](https://github.com/moq-dev/demos/issues/100) - avoid rendering `<main>` inside `<moq-fleet>` shadow root (matching `moq-dev/demos#85`)

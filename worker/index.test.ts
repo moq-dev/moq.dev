@@ -29,8 +29,11 @@ const assets = () => {
 
 type Env = Parameters<typeof worker.fetch>[1];
 
-const send = (url: string, env: ReturnType<typeof assets> & { NOINDEX?: boolean }, init?: RequestInit) =>
-	worker.fetch(new Request(url, init), env as unknown as Env);
+const send = (
+	url: string,
+	env: ReturnType<typeof assets> & { NOINDEX?: boolean; CF_VERSION_METADATA?: { id: string } },
+	init?: RequestInit,
+) => worker.fetch(new Request(url, init), env as unknown as Env);
 
 const markdown = { headers: { Accept: "text/markdown" } };
 
@@ -59,6 +62,19 @@ describe("fetch", () => {
 		const res = await send("https://moq.dev/moq?go-get=1", env);
 		expect(await res.text()).toContain('content="moq.dev/moq git https://github.com/moq-dev/moq-go"');
 		expect(env.seen).toEqual([]);
+	});
+	test("stamps Worker responses when version metadata is present", async () => {
+		const env = { ...assets(), CF_VERSION_METADATA: { id: "version-123" } };
+		for (const url of ["https://moq.dev/", "https://moq.dev/moq?go-get=1", "https://moq.dev/missing"]) {
+			const res = await send(url, env);
+			expect(res.headers.get("x-worker-version")).toBe("version-123");
+		}
+	});
+	test("leaves responses unstamped without a version ID", async () => {
+		for (const metadata of [undefined, { id: "" }]) {
+			const res = await send("https://moq.dev/", { ...assets(), CF_VERSION_METADATA: metadata });
+			expect(res.headers.get("x-worker-version")).toBeNull();
+		}
 	});
 
 	test("answers a missing page with the 404 page", async () => {
@@ -223,5 +239,14 @@ describe("run_worker_first", () => {
 			paths.push(`/${letter}`, `/${letter}x/y/`, `/${letter}.md`, `/${letter}x/y.png`, `/${letter}x.y/z`);
 		}
 		for (const path of paths) expect([path, first(path)]).toEqual([path, workerFirst(path)]);
+	});
+	test("binds version metadata in every Wrangler environment", async () => {
+		const config = Bun.JSONC.parse(await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text()) as {
+			version_metadata?: { binding?: string };
+			env?: Record<string, { version_metadata?: { binding?: string } }>;
+		};
+		expect(config.version_metadata?.binding).toBe("CF_VERSION_METADATA");
+		expect(config.env?.staging.version_metadata?.binding).toBe("CF_VERSION_METADATA");
+		expect(config.env?.live.version_metadata?.binding).toBe("CF_VERSION_METADATA");
 	});
 });

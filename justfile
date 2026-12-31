@@ -170,17 +170,111 @@ build mode="live" out="dist":
 	# Staging marks every static asset noindex (src/lib/robots.ts).
 	bun scripts/headers.ts {{quote(mode)}} {{quote(out)}}
 
-# Build and deploy to Cloudflare.
-deploy env="staging": install (build env) (deploy-upload env)
+# Build and deploy to Cloudflare through a preview smoke check and a versioned
+# 100% promotion. The promotion is rolled back automatically if its public
+# hostname fails the same Worker smoke suite.
+deploy env="staging": install (build env) (deploy-version env)
 
 # Bun accepts a missing lockfile even with --frozen-lockfile.
 install-worker:
 	test -s worker/package.json && test -s worker/bun.lock
 	bun install --cwd worker --frozen-lockfile
 
-# Upload the already built site to Cloudflare.
-deploy-upload env="staging": install-worker
-	worker/node_modules/.bin/wrangler deploy --env {{env}}
+# Upload the already built site, smoke the isolated preview, and promote it.
+# This recipe intentionally requires an existing active version so every failed
+# promotion has a known, explicit rollback target.
+deploy-version env="staging": install-worker
+	#!/usr/bin/env bash
+	set -euo pipefail
+	env_name='{{env}}'
+	case "$env_name" in
+		staging) public_url='https://new.moq.dev' ;;
+		live) public_url='https://moq.dev' ;;
+		*) echo "unknown deploy environment: $env_name (expected staging or live)" >&2; exit 2 ;;
+	esac
+	wrangler='worker/node_modules/.bin/wrangler'
+	if [[ ! -x "$wrangler" ]]; then
+		echo "missing $wrangler; run just install-worker" >&2
+		exit 1
+	fi
+	previous=$(
+		"$wrangler" deployments status --env "$env_name" --json |
+			jq -er '[.versions[] | select((.percentage | tonumber) == 100) | .version_id][0] // empty'
+	) || {
+		echo "could not determine the active $env_name Worker version" >&2
+		exit 1
+	}
+	if [[ -z "$previous" ]]; then
+		echo "the $env_name Worker has no active version to roll back to" >&2
+		exit 1
+	fi
+	# Version uploads only receive a preview URL when the remote Worker
+	# subdomain has previews enabled. Apply routes and that setting before the
+	# upload, without deploying Worker code or shifting production traffic.
+	"$wrangler" triggers deploy --env "$env_name"
+
+	upload_output=$("$wrangler" versions upload --env "$env_name" --message "moq.dev $env_name version upload" 2>&1) || {
+		printf '%s\n' "$upload_output" >&2
+		exit 1
+	}
+	printf '%s\n' "$upload_output"
+	version_id=$(sed -nE 's/^Worker Version ID:[[:space:]]*([0-9A-Fa-f-]+).*$/\1/p' <<<"$upload_output" | tail -n 1)
+	preview_url=$(sed -nE 's/^Version Preview URL:[[:space:]]*(https:\/\/[^[:space:]]+).*$/\1/p' <<<"$upload_output" | tail -n 1)
+	if [[ -z "$version_id" || -z "$preview_url" ]]; then
+		echo "wrangler versions upload did not report a version ID and preview URL" >&2
+		exit 1
+	fi
+
+	bun scripts/deploy-smoke.ts --base "$preview_url" --mode "$env_name" --dist dist --version "$version_id" --preview
+
+	rollback_previous() {
+		echo "Rolling $env_name back to Worker version $previous" >&2
+		"$wrangler" versions deploy "$previous@100%" --env "$env_name" --yes --message "moq.dev $env_name automatic rollback"
+	}
+	if ! "$wrangler" versions deploy "$version_id@100%" --env "$env_name" --yes --message "moq.dev $env_name version promotion"; then
+		echo "version promotion failed, restoring Worker version $previous" >&2
+		rollback_previous
+		exit 1
+	fi
+	# Cloudflare Workers propagate versions asynchronously across the global edge. Preview smoke already validated this exact version before traffic shifts, so allow 30s for public convergence before rollback.
+	if ! bun scripts/deploy-smoke.ts --base "$public_url" --mode "$env_name" --dist dist --version "$version_id" --wait-ms 30000; then
+		echo "public smoke failed, restoring Worker version $previous" >&2
+		rollback_previous
+		exit 1
+	fi
+
+# Restore the prior stable version without rebuilding or uploading anything.
+rollback env="staging" version="": install-worker
+	#!/usr/bin/env bash
+	set -euo pipefail
+	env_name='{{env}}'
+	case "$env_name" in
+		staging|live) ;;
+		*) echo "unknown rollback environment: $env_name (expected staging or live)" >&2; exit 2 ;;
+	esac
+	wrangler='worker/node_modules/.bin/wrangler'
+	if [[ -n '{{version}}' ]]; then
+		version='{{version}}'
+		if [[ ! "$version" =~ ^[0-9A-Fa-f-]{20,}$ ]]; then
+			echo "invalid Worker version ID: $version" >&2
+			exit 2
+		fi
+		"$wrangler" versions deploy "$version@100%" --env "$env_name" --yes --message "moq.dev $env_name manual rollback"
+		exit 0
+	fi
+	latest_message=$(
+		"$wrangler" deployments list --env "$env_name" --json |
+			jq -r 'sort_by(.created_on) | last | .annotations["workers/message"] // ""'
+	) || {
+		echo "could not inspect the latest $env_name deployment before rollback" >&2
+		exit 1
+	}
+	if [[ "$latest_message" == *rollback* ]]; then
+		echo "the latest $env_name deployment is already a rollback; refusing to toggle to an unverified version" >&2
+		echo "pass an explicit version ID as the second argument after verifying it" >&2
+		exit 1
+	fi
+	"$wrangler" rollback --env "$env_name" --yes --message "moq.dev $env_name manual rollback"
 
 [positional-arguments]
 dev *args: install
