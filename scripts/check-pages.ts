@@ -224,11 +224,11 @@ function verify(mode: Mode, dir: string) {
 
 	const noindex = /^\/\*\r?\n[ \t]+X-Robots-Tag:[ \t]+noindex[ \t]*$/im.test(read("/_headers"));
 	if (noindex !== staging) errors.push(`/_headers: expected /* noindex = ${staging}`);
-	const pro = staging ? "https://kixel.wtf" : "https://moq.pro";
+	const pro = staging ? "https://kixel.wtf" : "https://kixel.ai";
 	const publisher = staging ? "https://new.moq.pub" : "https://moq.pub";
 	const watch = staging ? "https://new.moq.watch" : "https://moq.watch";
 	const proLinks = refs.filter(
-		({ from, value }) => from === "/" && (value === "https://kixel.wtf" || value === "https://moq.pro"),
+		({ from, value }) => from === "/" && (value === "https://kixel.wtf" || value === "https://kixel.ai"),
 	);
 	if (!proLinks.length || proLinks.some(({ value }) => value !== pro)) errors.push(`/: expected links to ${pro}`);
 	if (!pages.get("/publish.md")?.frames.includes(publisher)) errors.push(`/publish: missing ${publisher} iframe`);
