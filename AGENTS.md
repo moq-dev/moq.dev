@@ -2,7 +2,7 @@ See `VISION.md` for direction and `README.md` for setup or URL schemes.
 
 # Rules
 
-- **Deploys**: Merging to `main` deploys staging (`new.moq.dev`). Ask before merging/pushing to `release` (`moq.dev`) or running manual deploys/rollbacks (`just deploy*`, `just rollback*`, `wrangler *deploy*`/`rollback*`).
+- **Deploys**: Merging to `main` deploys staging (`new.moq.dev`), except pushes that touch only `paths-ignore` in `.github/workflows/deploy.yml`. Ask before merging/pushing to `release` (`moq.dev`) or running manual deploys/rollbacks (`just deploy*`, `just rollback*`, `wrangler *deploy*`/`rollback*`).
 - **Thin shell**: Never add protocol, player, demo, doc-mirror, benchmark-pipeline, or release-distribution code here; fix upstream in `moq-dev/moq` or `moq-dev/demos` and consume published packages or embeds.
 - **Demos**: List every functional demo from [demo.moq.dev](https://demo.moq.dev/demos.json) on `/demo` (`src/pages/demo.mdx`), and remove the ones that retire.
 - **Copy & art**: Keep published blog posts frozen. Never invent marketing taglines or corporate copy; offer plain options when a heading must change. Trace hand-drawn art to SVG with `just trace` (`tools/drawn/README.md`).
