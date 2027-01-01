@@ -1,0 +1,138 @@
+---
+layout: "@/layouts/global.astro"
+title: "2027: The Year of the Kixel"
+author: kixelated
+description: kixel.ai + YCombinator = world domination
+cover: "/blog/kixel-ai/cover.svg"
+coverFit: contain
+date: 2026-12-31
+---
+
+import Author from "@/components/author.astro";
+import KixelEmbed from "@/components/kixel-embed.astro";
+import KixelHero from "@/components/kixel-hero.astro";
+
+<KixelHero />
+
+# 2027
+**sup nerds.**
+
+1. [moq.pro](https://moq.pro) is now [kixel.ai](https://kixel.ai).
+2. [Kixel](https://kixel.us) is in [Y Combinator](https://www.ycombinator.com/) (W27).
+
+Like my mom always said: **go big, or go to my room**.
+
+2027 is the year of the **Kixel**.
+
+## The Problem
+The more I work on MoQ, the more I realize:
+**WebRTC is broken for AI and robotics.**
+
+Can you imagine flying a drone over Starlink with **Google Meet**?
+Of course not, you instinctively know it would be a **garbled/lossy mess**.
+
+Now can you imagine an **agent flying that drone** with Google Meet?
+**Fuck no**, but that's considered "state-of-the-art" for real-time AI.
+
+WebRTC is designed for conference calls aka Google Meet.
+**And it's great at it**.
+
+But [Stop using it for robots](/blog/on-a-boat). [Stop using it for Voice AI](/blog/webrtc-is-still-the-problem).
+You can use other protocols.
+**We have the technology**.
+
+<figure>
+	<KixelEmbed name="simulator" title="WebRTC Hell Simulator" fit>
+		<img src="/blog/kixel-ai/hell.webp" alt="WebRTC Hell Simulator" />
+	</KixelEmbed>
+	<figcaption>And the WebRTC clouds still have the audacity to charge 10x for bandwidth</figcaption>
+</figure>
+
+## Why Kixel.ai?
+I originally designed MoQ **for humans** IDK like 5 years ago.
+For mass fanout, not 1:1 flows.
+
+I didn't expect it, but it turns out MoQ is **amazing for AI**. A few reasons why:
+
+1. **Context is reliable**: Delivered out-of-order during congestion, not dropped.
+2. **Everything is on-demand**: So you don't waste GPUs until needed.
+3. **Arbitrary tracks**: So you can deliver more than media on a single connection.
+
+So let's double down on it.
+**Kixel adds more cool shit:**
+
+4. **Automatic Meshing**: Use the shortest path to nearby clankers.
+5. **Peer discovery**: Announcements when services/devices come online. (+MCP)
+6. **Timestamp Native**: Frame accurate and deterministic alignment/recall.
+7. **1:1 and N:1**: So you're not stuck with 1:N fanout only (MoQ).
+8. **All the small things**: Like multiple network interfaces and redundancy.
+
+**All open source of course.** 
+You can self-host that's never going away.
+
+## What About Media???
+Bro, I'm not going to abandon the `M` just because I'm VC funded now.
+
+I've spent the last few months **in the trenches** optimizing and scaling out `moq.pro`.
+And getting paged at 3am because the clankers didn't auto-scale fast enough.
+
+**Kixel.ai wants your traffic**.
+It craves the bytes.
+
+<figure>
+	![moq.pro to kixel.ai](/blog/kixel-ai/cover.svg)
+	<figcaption>Look at the amazing corporate art.</figcaption>
+</figure>
+
+We've now got:
+- **Transcoding**: All on-demand, so it costs nothing until 360p is requested.
+- **Captions/Translations**: Also on-demand. "no habla espanol" is no excuse.
+- **HLS**: So your "smart" TVs still work.
+- **SRT/RTMP/WebRTC**: So your "dumb" clients will still work.
+- **Full API support**: So your agents/terraform can do everything.
+- **Metrics / Logging**: Delivered over MoQ of course.
+
+**I overdesigned this service**.
+Basically I combined my wish lists from designing the Twitch and Discord CDNs.
+
+**FYI**: We're going to start racking servers.
+**Hit me up** if you're into that sort of thing.
+
+## Why YCombinator?
+**Fun fact**: I'm 36.
+Why is gramps in an accelerator for teens?
+
+<figure>
+	<div class="group relative overflow-hidden rounded-xl" tabindex="0" role="group" aria-label="Y Combinator sign, redrawn by hand on hover">
+		<img src="/blog/kixel-ai/cringe.webp" alt="Cringe Y Combinator sign" class="w-full" />
+		<img
+			src="/blog/kixel-ai/cringe.png"
+			alt=""
+			class="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus:opacity-100"
+		/>
+	</div>
+	<figcaption>Equally cringe in real-life #nape-vation</figcaption>
+</figure>
+
+**I've never had this much fun programming**.
+And I haven't written a single line of code in 9 months.
+
+The amount you can do now with **strong opinions** and the **overwhelming urge to snuff WebRTC out of existence**.
+We need to improve software **faster than we thought imaginable** and it starts now.
+
+**So basically YC is a perfect fit**.
+Also they gave me money.
+
+## What Now?
+- [SAY HELLO](mailto:hello@kixel.us)
+- [SAY HELLO](https://meet.kixel.me)
+- [SAY HELLO](https://discord.moq.dev)
+- [SAY HELLO](https://www.linkedin.com/in/luke-curley-635a457/)
+- [SAY HELLO](https://x.com/kixelated)
+
+Let's fix your live shit.
+
+Also, **be prepared.**
+There's a boatload of blog posts and projects that I've been saving up for 2027.
+
+<Author />

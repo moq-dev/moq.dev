@@ -1,0 +1,84 @@
+---
+// A demo from kixel.ai's homepage, over a still (the slot) that stays if it never runs: without
+// scripts, when kixel.ai is down or refuses to be framed, and in the Markdown version.
+// The two sides talk in `{ kixel: ... }` messages: it sends its height once it runs, and we
+// send whether the site's motion toggle has paused it.
+interface Props {
+	name: "globe" | "simulator";
+	title: string;
+	// As tall as its content, rather than as the still.
+	fit?: boolean;
+	class?: string;
+}
+
+const { name, title, fit = false, class: className } = Astro.props;
+---
+
+<div class:list={["kixel-embed not-prose", className]} data-fit={fit}>
+	<slot />
+	<iframe data-src={`${import.meta.env.PUBLIC_KIXEL_URL ?? "https://kixel.ai"}/embed/${name}`} title={title} loading="lazy" inert></iframe>
+</div>
+
+<script>
+	import { isStill } from "@/lib/motion";
+
+	for (const embed of document.querySelectorAll<HTMLElement>(".kixel-embed")) {
+		const frame = embed.querySelector("iframe");
+		const src = frame?.dataset.src;
+		if (!frame || !src) continue;
+		const host = new URL(src).origin;
+
+		const sendMotion = () => {
+			frame.contentWindow?.postMessage({ kixel: { paused: isStill() } }, host);
+		};
+		window.addEventListener("message", ({ source, origin, data }) => {
+			if (source !== frame.contentWindow || origin !== host) return;
+			const height = data?.kixel?.height;
+			if (typeof height !== "number") return;
+			if (embed.dataset.fit === "true") embed.style.height = `${height}px`;
+			if (embed.classList.contains("live")) return;
+			embed.classList.add("live");
+			frame.inert = false;
+			sendMotion();
+		});
+		// Only now: it sends its height once, and a cached one can beat this script.
+		frame.src = src;
+		document.addEventListener("motion", () => {
+			if (embed.classList.contains("live")) sendMotion();
+		});
+		matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => {
+			if (embed.classList.contains("live")) sendMotion();
+		});
+	}
+</script>
+
+<style>
+	.kixel-embed {
+		position: relative;
+		overflow: hidden;
+	}
+	iframe {
+		position: absolute;
+		inset: 0 auto auto 0;
+		width: 100%;
+		height: 100%;
+		border: 0;
+		opacity: 0;
+		transition: opacity 0.3s;
+	}
+	.live iframe {
+		opacity: 1;
+	}
+	/* Measured tall: the simulator packs itself up for a window as short as the still. */
+	[data-fit="true"]:not(.live) iframe {
+		height: 60rem;
+	}
+	.kixel-embed > :global(img) {
+		width: 100%;
+	}
+	/* Once the demo has faded in over it. */
+	.live > :global(img) {
+		visibility: hidden;
+		transition: visibility 0s 0.3s;
+	}
+</style>

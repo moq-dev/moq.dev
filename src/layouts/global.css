@@ -16,7 +16,7 @@
 	--color-ink-2: #c4cddc;
 	--color-ink-3: #8c99b0;
 	--color-accent: #22c55e;
-	--color-accent-ink: #4ade80;
+	--color-accent-ink: var(--color-accent); /* Read by the embedded demos too. */
 	--color-accent-soft: rgba(34, 197, 94, 0.12);
 	--color-on-accent: #052e14;
 	--color-tint: rgba(148, 163, 184, 0.08);
@@ -341,7 +341,7 @@ table td:first-child {
 /* The CARLA player reads these through its shadow DOM. */
 moq-carla {
 	--map-bg: #020617;
-	--accent-hover: var(--color-accent-ink);
+	--accent-hover: var(--color-green-400);
 }
 
 /* The typography plugin's colors for a dark page. */

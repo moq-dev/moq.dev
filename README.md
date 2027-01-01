@@ -93,10 +93,11 @@ beside the title. The build shrinks long titles and fails if they still
 overflow.
 
 The repo-root `.env.<mode>` files (`development`, `staging`, `live`) configure
-the API, relay, publisher, and player URLs (`development` and `live` also
+the API, relay, publisher, player, and kixel.ai embed URLs (`development` and `live` also
 configure `/voice`). Development embeds the staging sites by default. To run
 the embeds locally, start `demos/sites` and set `PUBLIC_PUBLISH_URL` to
-`http://localhost:5174` and `PUBLIC_WATCH_URL` to `http://localhost:5173`. For
+`http://localhost:5174` and `PUBLIC_WATCH_URL` to `http://localhost:5173`.
+`PUBLIC_KIXEL_URL` hosts the demos in the 2027 post. For
 `/boy` and `/carla`, set `PUBLIC_RELAY_URL` to your local relay's URL.
 
 ## Worker, `/voice`, and Deploy
