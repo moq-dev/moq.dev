@@ -97,13 +97,14 @@ the API, relay, publisher, player, and kixel.ai embed URLs (`development` and `l
 configure `/voice`). Development embeds the staging sites by default. To run
 the embeds locally, start `demos/sites` and set `PUBLIC_PUBLISH_URL` to
 `http://localhost:5174` and `PUBLIC_WATCH_URL` to `http://localhost:5173`.
-`PUBLIC_KIXEL_URL` hosts the demos in the 2027 post. For
-`/boy` and `/carla`, set `PUBLIC_RELAY_URL` to your local relay's URL.
+`PUBLIC_KIXEL_URL` hosts the demos in the 2027 post and is where its Kixel logo
+links. For `/boy` and `/carla`, set `PUBLIC_RELAY_URL` to your local relay's URL.
 
 ## Worker, `/voice`, and Deploy
 
 Pushing to `main` deploys staging (`new.moq.dev`, `noindex`); pushing to
-`release` deploys production (`moq.dev`). `moq.pub` and `moq.watch` deploy from
+`release` deploys production (`moq.dev`). Pushes that touch only `quest/`, docs,
+or `tools/` skip the deploy. `moq.pub` and `moq.watch` deploy from
 [moq-dev/demos](https://github.com/moq-dev/demos).
 
 See [worker/README.md](worker/README.md) for local `/voice` development via

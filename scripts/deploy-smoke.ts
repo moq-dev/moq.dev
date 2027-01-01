@@ -21,7 +21,14 @@ const METADATA_ROUTES = ["/llms.txt", "/llms-full.txt", "/blog.json", "/sitemap.
 /** The pages to check without a build to list them. */
 const CRITICAL_ROUTES = ["/", "/blog/"];
 
+const VANITY_ROUTES = ["/moq?go-get=1", "/moq-ffi?go-get=1"];
+
+/** Paths that must answer with the 404 page. */
+const MISSING_ROUTES = ["/__smoke-404__", "/_astro/__smoke-404__.js"];
+
 const DEFAULT_TIMEOUT_MS = 10_000;
+/** Requests in flight at once. Serially, a pass over the public hostname took about 6 seconds. */
+export const CONCURRENCY = 8;
 const HTML_CONTENT_TYPE = "text/html";
 const MARKDOWN_CONTENT_TYPE = "text/markdown";
 
@@ -224,125 +231,113 @@ export function discoverRoutes(dist: string | undefined): Routes {
 	return { all: [...checked, ...METADATA_ROUTES], negotiated: ["/", latest.replace(/\/$/, "")] };
 }
 
-async function checkRoutes(options: SmokeOptions, routes: string[], errors: string[]): Promise<string[]> {
-	const assets = new Set<string>();
-	for (const path of routes) {
-		const response = await get(
-			options.base,
-			options.mode,
-			path,
-			options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-			errors,
-			{},
-			options.preview,
-		);
-		if (response) checkVersion(response, path, options, errors);
-		if (response?.status !== 200) errors.push(`${path}: expected HTTP 200, got ${response?.status ?? "no response"}`);
-		if (response?.status === 200 && contentType(response) === HTML_CONTENT_TYPE) {
-			for (const asset of assetPaths(await response.text())) assets.add(asset);
-		} else if (response) {
-			await response.body?.cancel();
-		}
+async function checkRoute(options: SmokeOptions, path: string, errors: string[]): Promise<string[]> {
+	const response = await get(
+		options.base,
+		options.mode,
+		path,
+		options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+		errors,
+		{},
+		options.preview,
+	);
+	if (response) checkVersion(response, path, options, errors);
+	if (response?.status !== 200) errors.push(`${path}: expected HTTP 200, got ${response?.status ?? "no response"}`);
+	if (response?.status === 200 && contentType(response) === HTML_CONTENT_TYPE) {
+		return assetPaths(await response.text());
 	}
-	return [...assets];
+	await response?.body?.cancel();
+	return [];
 }
 
-async function checkRepresentations(options: SmokeOptions, routes: string[], errors: string[]): Promise<string[]> {
-	const assets = new Set<string>();
-	for (const path of routes) {
-		const markdown = await get(
-			options.base,
-			options.mode,
-			path,
-			options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-			errors,
-			{
-				headers: { Accept: "text/markdown" },
-			},
-			options.preview,
-		);
-		if (markdown) checkVersion(markdown, path, options, errors);
-		if (markdown?.status !== 200)
-			errors.push(`${path} Markdown: expected HTTP 200, got ${markdown?.status ?? "no response"}`);
-		if (markdown && contentType(markdown) !== MARKDOWN_CONTENT_TYPE)
-			errors.push(`${path} Markdown: expected ${MARKDOWN_CONTENT_TYPE}, got ${contentType(markdown) || "<missing>"}`);
-		if (markdown && !hasHeader(markdown, "vary", "Accept")) errors.push(`${path} Markdown: missing Vary: Accept`);
-		if (markdown) await markdown.body?.cancel();
+async function checkRepresentations(options: SmokeOptions, path: string, errors: string[]): Promise<string[]> {
+	const markdown = await get(
+		options.base,
+		options.mode,
+		path,
+		options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+		errors,
+		{
+			headers: { Accept: "text/markdown" },
+		},
+		options.preview,
+	);
+	if (markdown) checkVersion(markdown, path, options, errors);
+	if (markdown?.status !== 200)
+		errors.push(`${path} Markdown: expected HTTP 200, got ${markdown?.status ?? "no response"}`);
+	if (markdown && contentType(markdown) !== MARKDOWN_CONTENT_TYPE)
+		errors.push(`${path} Markdown: expected ${MARKDOWN_CONTENT_TYPE}, got ${contentType(markdown) || "<missing>"}`);
+	if (markdown && !hasHeader(markdown, "vary", "Accept")) errors.push(`${path} Markdown: missing Vary: Accept`);
+	if (markdown) await markdown.body?.cancel();
 
-		const html = await get(
-			options.base,
-			options.mode,
-			path,
-			options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-			errors,
-			{
-				headers: { Accept: "text/html" },
-			},
-			options.preview,
-		);
-		if (html) checkVersion(html, path, options, errors);
-		if (html?.status !== 200) errors.push(`${path} HTML: expected HTTP 200, got ${html?.status ?? "no response"}`);
-		if (html && contentType(html) !== HTML_CONTENT_TYPE)
-			errors.push(`${path} HTML: expected ${HTML_CONTENT_TYPE}, got ${contentType(html) || "<missing>"}`);
-		if (html && !hasHeader(html, "vary", "Accept")) errors.push(`${path} HTML: missing Vary: Accept`);
-		if (html) {
-			for (const expected of expectedLinkHeaders(path)) checkHeader(html, path, "Link", expected, errors);
-			const body = await html.text();
-			if (!/<html[\s>]/i.test(body)) errors.push(`${path} HTML: response is not an HTML document`);
-			for (const asset of assetPaths(body)) assets.add(asset);
-		}
+	const html = await get(
+		options.base,
+		options.mode,
+		path,
+		options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+		errors,
+		{
+			headers: { Accept: "text/html" },
+		},
+		options.preview,
+	);
+	if (html) checkVersion(html, path, options, errors);
+	if (html?.status !== 200) errors.push(`${path} HTML: expected HTTP 200, got ${html?.status ?? "no response"}`);
+	if (html && contentType(html) !== HTML_CONTENT_TYPE)
+		errors.push(`${path} HTML: expected ${HTML_CONTENT_TYPE}, got ${contentType(html) || "<missing>"}`);
+	if (html && !hasHeader(html, "vary", "Accept")) errors.push(`${path} HTML: missing Vary: Accept`);
+	if (html) {
+		for (const expected of expectedLinkHeaders(path)) checkHeader(html, path, "Link", expected, errors);
+		const body = await html.text();
+		if (!/<html[\s>]/i.test(body)) errors.push(`${path} HTML: response is not an HTML document`);
+		return assetPaths(body);
 	}
-	return [...assets];
+	return [];
 }
 
-async function checkVanity(options: SmokeOptions, errors: string[]) {
-	for (const [path, module] of [
-		["/moq?go-get=1", "moq.dev/moq"],
-		["/moq-ffi?go-get=1", "moq.dev/moq-ffi"],
-	] as const) {
-		const response = await get(
-			options.base,
-			options.mode,
-			path,
-			options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-			errors,
-			{},
-			options.preview,
-		);
-		if (response) checkVersion(response, path, options, errors);
-		if (response?.status !== 200) errors.push(`${path}: expected HTTP 200, got ${response?.status ?? "no response"}`);
-		if (response) {
-			const body = await response.text();
-			const tag = new RegExp(`<meta\\s+name=["']go-import["']\\s+content=["']${module}\\s+`, "i");
-			if (!tag.test(body)) errors.push(`${path}: missing go-import meta tag for ${module}`);
-		}
+async function checkVanity(options: SmokeOptions, path: string, errors: string[]): Promise<string[]> {
+	const module = `moq.dev${new URL(path, options.base).pathname}`;
+	const response = await get(
+		options.base,
+		options.mode,
+		path,
+		options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+		errors,
+		{},
+		options.preview,
+	);
+	if (response) checkVersion(response, path, options, errors);
+	if (response?.status !== 200) errors.push(`${path}: expected HTTP 200, got ${response?.status ?? "no response"}`);
+	if (response) {
+		const body = await response.text();
+		const tag = new RegExp(`<meta\\s+name=["']go-import["']\\s+content=["']${module}\\s+`, "i");
+		if (!tag.test(body)) errors.push(`${path}: missing go-import meta tag for ${module}`);
 	}
+	return [];
 }
 
-async function checkMissing(options: SmokeOptions, errors: string[]) {
-	for (const path of ["/__smoke-404__", "/_astro/__smoke-404__.js"]) {
-		const response = await get(
-			options.base,
-			options.mode,
-			path,
-			options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-			errors,
-			{},
-			options.preview,
-		);
-		if (response) checkVersion(response, path, options, errors, true);
-		if (response?.status !== 404) errors.push(`${path}: expected HTTP 404, got ${response?.status ?? "no response"}`);
-		if (response && contentType(response) !== HTML_CONTENT_TYPE)
-			errors.push(`${path}: expected text/html, got ${contentType(response) || "<missing>"}`);
-		if (response?.headers.get("cache-control")?.toLowerCase().includes("immutable"))
-			errors.push(`${path}: 404 response must not be Cache-Control: immutable`);
-		if (response) await response.body?.cancel();
-	}
+async function checkMissing(options: SmokeOptions, path: string, errors: string[]): Promise<string[]> {
+	const response = await get(
+		options.base,
+		options.mode,
+		path,
+		options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+		errors,
+		{},
+		options.preview,
+	);
+	if (response) checkVersion(response, path, options, errors, true);
+	if (response?.status !== 404) errors.push(`${path}: expected HTTP 404, got ${response?.status ?? "no response"}`);
+	if (response && contentType(response) !== HTML_CONTENT_TYPE)
+		errors.push(`${path}: expected text/html, got ${contentType(response) || "<missing>"}`);
+	if (response?.headers.get("cache-control")?.toLowerCase().includes("immutable"))
+		errors.push(`${path}: 404 response must not be Cache-Control: immutable`);
+	if (response) await response.body?.cancel();
+	return [];
 }
 
 /** Refusals the endpoint makes before charging VOICE_RATE_LIMIT, so retries can't lock out a caller. */
-async function checkVoiceToken(options: SmokeOptions, errors: string[]) {
-	const path = "/voice/token";
+async function checkVoiceToken(options: SmokeOptions, path: string, errors: string[]): Promise<string[]> {
 	const post = (type: string, body: string) => ({ method: "POST", headers: { "Content-Type": type }, body });
 	const probes: { status: number; init: RequestInit }[] = [
 		{ status: 405, init: {} },
@@ -370,25 +365,25 @@ async function checkVoiceToken(options: SmokeOptions, errors: string[]) {
 		else if (status === 503 && body !== '{"error":"unconfigured"}')
 			errors.push(`${label}: expected {"error":"unconfigured"}, got ${body}`);
 	}
+	return [];
 }
 
-async function checkAssets(options: SmokeOptions, paths: string[], errors: string[]) {
-	for (const path of paths) {
-		const response = await get(
-			options.base,
-			options.mode,
-			path,
-			options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-			errors,
-			{},
-			options.preview,
-		);
-		if (response?.status !== 200) errors.push(`${path}: expected HTTP 200, got ${response?.status ?? "no response"}`);
-		const expected = /\.wasm$/i.test(path) ? "application/wasm" : "text/javascript";
-		if (response && contentType(response) !== expected)
-			errors.push(`${path}: expected ${expected}, got ${contentType(response) || "<missing>"}`);
-		if (response) await response.body?.cancel();
-	}
+async function checkAsset(options: SmokeOptions, path: string, errors: string[]): Promise<string[]> {
+	const response = await get(
+		options.base,
+		options.mode,
+		path,
+		options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+		errors,
+		{},
+		options.preview,
+	);
+	if (response?.status !== 200) errors.push(`${path}: expected HTTP 200, got ${response?.status ?? "no response"}`);
+	const expected = /\.wasm$/i.test(path) ? "application/wasm" : "text/javascript";
+	if (response && contentType(response) !== expected)
+		errors.push(`${path}: expected ${expected}, got ${contentType(response) || "<missing>"}`);
+	if (response) await response.body?.cancel();
+	return [];
 }
 
 function builtAssetPaths(dist: string | undefined, errors: string[]): string[] {
@@ -425,60 +420,76 @@ function builtAssetPaths(dist: string | undefined, errors: string[]): string[] {
 	return paths;
 }
 
+/** Checks one path, appending what is wrong with it, and returns the assets its page loads. */
+type Check = (options: SmokeOptions, path: string, errors: string[]) => Promise<string[]>;
+
+/** Runs the checks at bounded concurrency. Returns the assets they found, and appends errors in check order. */
+async function runChecks(
+	options: SmokeOptions,
+	checks: [path: string, check: Check][],
+	errors: string[],
+): Promise<string[]> {
+	const results = checks.map(() => ({ assets: [] as string[], errors: [] as string[] }));
+	let next = 0;
+	async function worker() {
+		while (next < checks.length) {
+			const index = next++;
+			const [path, check] = checks[index];
+			const result = results[index];
+			try {
+				result.assets = await check(options, path, result.errors);
+			} catch (error) {
+				// A body that fails partway must not abandon the other workers.
+				result.errors.push(`${path}: ${error instanceof Error ? error.message : String(error)}`);
+			}
+		}
+	}
+	await Promise.all(Array.from({ length: Math.min(CONCURRENCY, checks.length) }, worker));
+	errors.push(...results.flatMap((result) => result.errors));
+	return results.flatMap((result) => result.assets);
+}
+
 async function runPass(options: SmokeOptions, routes: Routes): Promise<void> {
 	const errors: string[] = [];
-	const assets = new Set(await checkRoutes(options, routes.all, errors));
-	for (const asset of await checkRepresentations(options, routes.negotiated, errors)) assets.add(asset);
-	await checkVanity(options, errors);
-	await checkMissing(options, errors);
-	await checkVoiceToken(options, errors);
-	for (const asset of builtAssetPaths(options.dist, errors)) assets.add(asset);
-	await checkAssets(options, [...assets], errors);
+	const each = (paths: Iterable<string>, check: Check) => Array.from(paths, (path): [string, Check] => [path, check]);
+	const linked = await runChecks(
+		options,
+		[
+			...each(routes.all, checkRoute),
+			...each(routes.negotiated, checkRepresentations),
+			...each(VANITY_ROUTES, checkVanity),
+			...each(MISSING_ROUTES, checkMissing),
+			...each(["/voice/token"], checkVoiceToken),
+		],
+		errors,
+	);
+	const assets = new Set([...linked, ...builtAssetPaths(options.dist, errors)]);
+	await runChecks(options, each(assets, checkAsset), errors);
 	if (errors.length)
 		throw new Error(`Smoke checks failed for ${options.base} (${options.mode}):\n  ${errors.join("\n  ")}`);
 	console.log(`Smoke checks passed for ${options.base} (${options.mode}).`);
 }
 
-async function waitForVersion(options: SmokeOptions, deadline: number): Promise<void> {
-	if (!options.expectedVersion) return;
-	while (Date.now() <= deadline) {
-		try {
-			const response = await fetch(endpoint(options.base, "/"), {
-				signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
-			});
-			const version = response.headers.get("x-worker-version");
-			const ready = response.status === 200 && version === options.expectedVersion;
-			await response.body?.cancel();
-			if (ready) return;
-		} catch {
-			// Keep probing until the bounded deadline.
-		}
-		if (Date.now() >= deadline) break;
-		await Bun.sleep(Math.min(options.pollMs ?? 2000, Math.max(0, deadline - Date.now())));
-	}
-	throw new Error(`Worker version ${options.expectedVersion} did not converge at ${options.base}`);
-}
-
+/**
+ * Repeats whole passes until one succeeds or `waitMs` runs out. Each request can reach a different isolate, so a
+ * single response from the new version says nothing about the rest, and a stale isolate also answers 404 for the pages
+ * and assets the new version added. No failure is therefore final before the deadline, and every failure is after it.
+ */
 export async function runSmoke(options: SmokeOptions): Promise<void> {
-	const waitMs = options.waitMs ?? 0;
+	const deadline = Date.now() + (options.waitMs ?? 0);
 	// A broken build can't converge, so read it once, before any request.
 	const routes = discoverRoutes(options.dist);
-	if (waitMs === 0) return runPass(options, routes);
-	const deadline = Date.now() + waitMs;
-	await waitForVersion(options, deadline);
-	let lastError: unknown;
-	do {
+	while (true) {
 		try {
-			await runPass(options, routes);
-			return;
+			return await runPass(options, routes);
 		} catch (error) {
-			lastError = error;
+			const remaining = deadline - Date.now();
+			if (remaining <= 0) throw error;
 			console.error(error instanceof Error ? error.message : error);
+			console.error(`Retrying for another ${Math.ceil(remaining / 1000)}s.`);
+			await Bun.sleep(Math.min(options.pollMs ?? 2000, remaining));
 		}
-		if (Date.now() >= deadline) break;
-		await Bun.sleep(Math.min(options.pollMs ?? 2000, Math.max(0, deadline - Date.now())));
-	} while (Date.now() < deadline);
-	throw lastError ?? new Error(`Smoke checks did not converge at ${options.base}`);
+	}
 }
 
 if (import.meta.main) {
