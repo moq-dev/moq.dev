@@ -119,5 +119,4 @@ Steps:
 
 ## Related
 
-- [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - sibling `/fleet` demo mount
 - [moq-dev/demos#167](https://github.com/moq-dev/demos/pull/167) - unlisted offline Stage from `demo.moq.dev`

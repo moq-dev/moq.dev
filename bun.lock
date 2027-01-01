@@ -6,7 +6,7 @@
       "name": "moq.dev",
       "dependencies": {
         "@moq/demo-boy": "workspace:*",
-        "@moq/demo-carla": "workspace:*",
+        "@moq/demo-fleet": "workspace:*",
         "@moq/demo-voice": "workspace:*",
         "@moq/publish": "^0.22.2",
         "@moq/watch": "^0.22.1",
@@ -44,7 +44,7 @@
     },
     "demos/boy/web": {
       "name": "@moq/demo-boy",
-      "version": "0.2.0",
+      "version": "0.2.2",
       "dependencies": {
         "@moq/clock": "^0.22.1",
         "@moq/demo-ui": "workspace:*",
@@ -61,26 +61,29 @@
         "vite": "^8.4.6",
       },
     },
-    "demos/carla/web": {
-      "name": "@moq/demo-carla",
-      "version": "0.1.0",
+    "demos/fleet/web": {
+      "name": "@moq/demo-fleet",
+      "version": "0.3.0",
       "dependencies": {
         "@moq/clock": "^0.22.1",
         "@moq/demo-ui": "workspace:*",
         "@moq/json": "^0.22.2",
         "@moq/net": "^0.22.3",
+        "@moq/signals": "^0.22.1",
         "@moq/watch": "^0.22.1",
         "zod": "^4.6.7",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
+        "fast-check": "^5.0.1",
+        "playwright": "1.65.2",
         "typescript": "7.1.2",
         "vite": "^8.4.6",
       },
     },
     "demos/shared/ui": {
       "name": "@moq/demo-ui",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@moq/clock": "^0.22.1",
         "@moq/json": "^0.22.2",
@@ -101,7 +104,7 @@
     },
     "demos/voice": {
       "name": "@moq/demo-voice",
-      "version": "0.1.0",
+      "version": "0.1.2",
       "dependencies": {
         "@moq/auth": "^0.22.1",
         "@moq/clock": "^0.22.1",
@@ -337,7 +340,7 @@
 
     "@moq/demo-boy": ["@moq/demo-boy@workspace:demos/boy/web"],
 
-    "@moq/demo-carla": ["@moq/demo-carla@workspace:demos/carla/web"],
+    "@moq/demo-fleet": ["@moq/demo-fleet@workspace:demos/fleet/web"],
 
     "@moq/demo-ui": ["@moq/demo-ui@workspace:demos/shared/ui"],
 

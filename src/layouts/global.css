@@ -338,12 +338,6 @@ table td:first-child {
 	}
 }
 
-/* The CARLA player reads these through its shadow DOM. */
-moq-carla {
-	--map-bg: #020617;
-	--accent-hover: var(--color-green-400);
-}
-
 /* The typography plugin's colors for a dark page. */
 @utility prose-moq {
 	--tw-prose-body: var(--color-ink-2);

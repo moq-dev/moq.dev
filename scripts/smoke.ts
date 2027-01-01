@@ -18,7 +18,7 @@ const PAGES = [
 	"/demo",
 	"/huh",
 	"/boy",
-	"/carla",
+	"/fleet",
 	"/voice",
 	"/watch?project=demo&name=bbb.hang",
 	"/publish",
@@ -37,7 +37,7 @@ const DEMOS: Partial<Record<(typeof PAGES)[number], string>> = {
 	"/": "moq-cat",
 	"/demo": "moq-cat",
 	"/boy": "moq-boy",
-	"/carla": "moq-carla",
+	"/fleet": "moq-fleet",
 	"/voice": "moq-voice",
 	"/blog/webrtc-is-still-the-problem": "moq-voice",
 };

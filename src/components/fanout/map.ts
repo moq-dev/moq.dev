@@ -40,7 +40,7 @@ const RELAY_ICON = "/drawn/icon-globe.svg";
 const FEATURED_ENDPOINTS: Array<{ label: string; icon: string; kind: Kind }> = [
 	{ label: "cam-01", icon: "/icons/cards/snapshot.svg", kind: "video" },
 	{ label: "moq-boy", icon: "/demo/moqboy.svg", kind: "data" },
-	{ label: "carla-sim", icon: "/demo/carla.svg", kind: "video" },
+	{ label: "fleet-sim", icon: "/icons/use-case/robotics.svg", kind: "video" },
 	{ label: "voice-ai", icon: "/voice/ai.svg", kind: "audio" },
 	{ label: "robot-07", icon: "/icons/use-case/robotics.svg", kind: "video" },
 	{ label: "mic-04", icon: "/icons/cards/mic.svg", kind: "audio" },

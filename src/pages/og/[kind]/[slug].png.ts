@@ -12,7 +12,7 @@ const PAGES: Array<{ slug: string; title: string; art: string }> = [
 	{ slug: "conferencing", title: "**Conferencing**", art: "icons/use-case/conferencing.svg" },
 	{ slug: "demo", title: "Try **MoQ** live.", art: "demo/moqboy.svg" },
 	{ slug: "boy", title: "**MoQ Boy**", art: "demo/moqboy.svg" },
-	{ slug: "carla", title: "**CARLA** over MoQ", art: "demo/carla.svg" },
+	{ slug: "fleet", title: "**Fleet** over MoQ", art: "icons/use-case/robotics.svg" },
 	{ slug: "voice", title: "**Voice AI**", art: "voice/ai.svg" },
 	{ slug: "publish", title: "**Publish** live", art: "icons/use-case/contribution.svg" },
 	{ slug: "watch", title: "**Watch** live", art: "demo/bunny.svg" },

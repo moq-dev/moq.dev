@@ -26,16 +26,12 @@ Decided 2027-01-01 (orchestrator, /quest-run): ✅ require the Fleet swap first.
 [moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) closed with
 `@moq/demo-boy`, `@moq/demo-fleet`, `@moq/demo-voice`, `@moq/demo-stage`, and
 `@moq/demo-ui` published on npm, and dropped `@moq/demo-carla` (rejected:
-starting before `swap-carla-to-fleet.md`, which would leave `/carla` without a
-package).
+starting before the swap, which would leave `/carla` without a package).
 
-Decided 2027-01-01 (maintainer, backlog audit `/quest-plan`): ✅ keep this
-sequenced directly after
-[/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) (staying in
-`m2` only because `#497` holds the claim on `quest/m2/swap-carla-to-fleet.md`),
-pin `@moq/demo-ui`, and remove the stale `@moq/*` ignore in
-`.github/dependabot.yml` once the submodule is gone (rejected: merging into
-`#497`; keeping `@moq/*` ignored in Dependabot).
+Decided 2027-01-01 (maintainer, backlog audit `/quest-plan`): ✅ pin
+`@moq/demo-ui`, and remove the stale `@moq/*` ignore in
+`.github/dependabot.yml` once the submodule is gone (rejected: keeping
+`@moq/*` ignored in Dependabot).
 
 Steps:
 
@@ -73,7 +69,3 @@ Steps:
   - Verify `/`, `/demo`, `/boy`, `/fleet`, `/voice`, and
     `/blog/webrtc-is-still-the-problem` in `just dev` / `just smoke` and
     `wrangler dev` for `/voice/token`.
-
-## Required
-
-- [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - swaps `@moq/demo-carla`, which will never be on npm, for the published `@moq/demo-fleet`

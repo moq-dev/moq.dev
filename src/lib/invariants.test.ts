@@ -177,13 +177,13 @@ test("invariant detectors reject injected violations", () => {
 				"@moq/watch": "file:../moq/js/watch",
 				"@moq/publish": "workspace:*",
 				"@moq/demo-boy": "workspace:*",
-				"@moq/demo-carla": "file:./demos/carla/web",
+				"@moq/demo-fleet": "file:./demos/fleet/web",
 			},
 		}),
 	).toEqual([
 		"dependencies.@moq/watch=file:../moq/js/watch",
 		"dependencies.@moq/publish=workspace:*",
-		"dependencies.@moq/demo-carla=file:./demos/carla/web",
+		"dependencies.@moq/demo-fleet=file:./demos/fleet/web",
 	]);
 	expect(hasMoqImport('import "@moq/demo-boy";')).toBe(true);
 	expect(hasMoqImport('import { Watch } from "@moq/watch";')).toBe(true);

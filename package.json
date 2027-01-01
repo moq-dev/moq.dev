@@ -6,12 +6,12 @@
 	"workspaces": [
 		"demos/shared/ui",
 		"demos/boy/web",
-		"demos/carla/web",
+		"demos/fleet/web",
 		"demos/voice"
 	],
 	"dependencies": {
 		"@moq/demo-boy": "workspace:*",
-		"@moq/demo-carla": "workspace:*",
+		"@moq/demo-fleet": "workspace:*",
 		"@moq/demo-voice": "workspace:*",
 		"@moq/publish": "^0.22.2",
 		"@moq/watch": "^0.22.1",
