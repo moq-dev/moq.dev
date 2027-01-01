@@ -274,13 +274,33 @@ function pageKey({ origin, pathname, searchParams }: URL): string {
 	return page;
 }
 
-/** Every difference between the feed and /demo's list, in both directions. */
-export function compareDemos(demos: Demo[], cards: DemoCard[]): string[] {
+/** Where each page this build retires redirects to. check-pages.ts already rejects unknown syntax. */
+export function retiredPages(redirects: string): Map<string, URL> {
+	const pages = new Map<string, URL>();
+	for (const line of redirects.split("\n")) {
+		const [source, target] = line.trim().split(/\s+/);
+		if (source.startsWith("/") && !source.includes("*"))
+			pages.set(pageKey(new URL(source, SITE)), new URL(target, SITE));
+	}
+	return pages;
+}
+
+/**
+ * Every difference between the feed and /demo's list, in both directions.
+ * The feed links to the live site, so before a release it may still list a page that
+ * this build retires. That entry needs a card for the page `retired` redirects it to.
+ */
+export function compareDemos(demos: Demo[], cards: DemoCard[], retired = new Map<string, URL>()): string[] {
 	const errors: string[] = [];
 	const linked = new Set(cards.map(({ url }) => pageKey(url)));
 	const listed = new Map<string, Demo>();
 	for (const demo of demos) {
 		const keys = [pageKey(demo.url)];
+		const replacement = retired.get(keys[0]);
+		if (replacement) {
+			if (!linked.has(pageKey(replacement))) errors.push(`${demo.title} (${demo.url}) is missing from /demo`);
+			continue;
+		}
 		// This site may host a demo.moq.dev page under the same path.
 		if (demo.url.origin === DEMO_ORIGIN && demo.url.pathname !== "/") keys.push(keys[0].replace(DEMO_ORIGIN, SITE));
 		// One card would satisfy both entries, hiding that the other has none.
@@ -295,13 +315,17 @@ export function compareDemos(demos: Demo[], cards: DemoCard[]): string[] {
 	return errors;
 }
 
-/** Fail unless the built /demo page lists exactly the demos that demo.moq.dev does. */
-export async function checkDemos(html: string, options: ProbeOptions = {}): Promise<Demo[]> {
+/** Fail unless the built /demo page lists the demos that demo.moq.dev does, as compareDemos explains. */
+export async function checkDemos(
+	html: string,
+	options: ProbeOptions = {},
+	retired?: Map<string, URL>,
+): Promise<Demo[]> {
 	let demos: Demo[] = [];
 	let errors: string[];
 	try {
 		demos = await fetchDemos(options);
-		errors = compareDemos(demos, demoCards(html));
+		errors = compareDemos(demos, demoCards(html), retired);
 	} catch (error) {
 		errors = [`cannot compare /demo with ${DEMOS_URL}: ${error instanceof Error ? error.message : String(error)}`];
 	}
@@ -316,10 +340,15 @@ if (import.meta.main) {
 		const { mode, dist, publicDir, options } = parseArgs(process.argv.slice(2));
 		const contents = await readInputs(dist, publicDir);
 		const demoPage = await readFile(join(dist, "demo/index.html"), "utf8");
+		// The live build is the release, so the feed must already have dropped what it retires.
+		const retired =
+			mode === "staging" ? retiredPages(await readFile(join(publicDir, "_redirects"), "utf8")) : undefined;
 		// Settle both, so a dead link cannot hide a wrong demo list.
 		const checks = await Promise.allSettled([
 			runProbe(mode, contents, options).then(({ length }) => `Checked ${length} external ${mode} link(s).`),
-			checkDemos(demoPage, options).then(({ length }) => `/demo lists the same ${length} demo(s) as ${DEMOS_URL}.`),
+			checkDemos(demoPage, options, retired).then(
+				({ length }) => `/demo matches the ${length} demo(s) in ${DEMOS_URL}.`,
+			),
 		]);
 		for (const check of checks) {
 			if (check.status === "fulfilled") {

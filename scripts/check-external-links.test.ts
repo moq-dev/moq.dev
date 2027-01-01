@@ -9,6 +9,7 @@ import {
 	type Fetcher,
 	probeTargets,
 	readInputs,
+	retiredPages,
 	runProbe,
 	targetsFor,
 } from "./check-external-links";
@@ -222,14 +223,18 @@ describe("demo list parity", () => {
 	const card = (href: string, attributes = "") => `<a class="card" href="${encode(href)}"${attributes}><b>Demo</b></a>`;
 	const list = (...cards: string[]) =>
 		`<main><a href="https://demo.moq.dev">all</a><div data-demo-list>${cards.join("")}</div><a href="#cli">CLI</a></main>`;
-	const check = async (html: string, body: unknown, status = 200) => {
+	const check = async (html: string, body: unknown, status = 200, redirects?: string) => {
 		const errors = spyOn(console, "error").mockImplementation(() => {});
 		const fetcher: Fetcher = async (url) => {
 			expect(String(url)).toBe("https://demo.moq.dev/demos.json");
 			return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
 		};
 		try {
-			const failed = await checkDemos(html, { fetcher }).then(
+			const failed = await checkDemos(
+				html,
+				{ fetcher },
+				redirects === undefined ? undefined : retiredPages(redirects),
+			).then(
 				() => false,
 				() => true,
 			);
@@ -281,6 +286,26 @@ describe("demo list parity", () => {
 		expect(await check(list(card("/fleet"), card("/lab")), [fleet])).toEqual([retired("/lab")]);
 		// Joining the feed later must not turn the marked card into a missing one.
 		expect(await check(list(card("/fleet", " data-demo-local")), [fleet])).toEqual([]);
+	});
+
+	test("follows a retired page to its replacement", async () => {
+		const [fleet, carla] = pages;
+		const redirects =
+			"# Fleet replaced CARLA.\n/carla /fleet 301\n/carla.md /fleet.md 301\n/old/* https://x.dev/:splat 301\n";
+		const retire = (html: string, feed: unknown, rules = redirects) => check(html, feed, 200, rules);
+		const html = list(card("/fleet"));
+		expect(await retire(html, [fleet, carla])).toEqual([]);
+		expect(await retire(html, [carla, fleet])).toEqual([]);
+		// Without the redirect, or without a card for its target, the page is missing.
+		expect(await check(html, [fleet, carla])).toEqual([missing(carla)]);
+		expect(await retire(html, [fleet, carla], "/other /fleet 301")).toEqual([missing(carla)]);
+		expect(await retire(list(), [fleet, carla])).toEqual([missing(fleet), missing(carla)]);
+		// A retired page does not vouch for its replacement, and /demo must not link to it.
+		expect(await retire(html, [carla])).toEqual([retired("/fleet")]);
+		expect(await retire(list(card("/fleet"), card("/carla")), [fleet, carla])).toEqual([retired("/carla")]);
+		// The redirect is this site's, so the same path elsewhere still needs its own card.
+		const elsewhere = { title: "Elsewhere", url: "https://demo.moq.dev/carla" };
+		expect(await retire(html, [fleet, elsewhere])).toEqual([missing(elsewhere)]);
 	});
 
 	test("rejects two feed entries that one card would satisfy", async () => {

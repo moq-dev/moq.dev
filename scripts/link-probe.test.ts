@@ -48,10 +48,10 @@ test("the link probe artifact finds the same links without a checkout", async ()
 		const command = workflow.jobs["external-links"].steps.at(-1)?.run;
 		expect(command).toStartWith("bun --no-install ");
 		const fleet = { title: "Fleet", url: "https://demo.moq.dev/fleet" };
-		const probe = ({ broken = "", demos = [fleet] } = {}) =>
+		const probe = ({ broken = "", demos = [fleet], mode = "live" } = {}) =>
 			Bun.spawnSync(["sh", "-c", command?.replace("bun ", `bun --preload ${join(root, "fetch.js")} `) ?? ""], {
 				cwd: out,
-				env: { ...process.env, MODE: "live", BROKEN: broken, DEMOS: JSON.stringify(demos) },
+				env: { ...process.env, MODE: mode, BROKEN: broken, DEMOS: JSON.stringify(demos) },
 			});
 		const passed = probe();
 		expect(passed.exitCode, passed.stderr.toString()).toBe(0);
@@ -67,7 +67,12 @@ test("the link probe artifact finds the same links without a checkout", async ()
 		expect(failed.stderr.toString()).toContain("demo link https://demo.moq.dev/nested failed via HEAD: HTTP 500");
 
 		const boy = { title: "MoQ Boy", url: "https://demo.moq.dev/boy" };
+		// The real _redirects retires /carla, which the feed may list until the release.
+		const carla = { title: "CARLA", url: "https://moq.dev/carla/" };
+		const staged = probe({ demos: [fleet, carla], mode: "staging" });
+		expect(staged.exitCode, staged.stderr.toString()).toBe(0);
 		for (const [options, error] of [
+			[{ demos: [fleet, carla] }, "::error::CARLA (https://moq.dev/carla/) is missing from /demo"],
 			[{ demos: [fleet, boy] }, "::error::MoQ Boy (https://demo.moq.dev/boy) is missing from /demo"],
 			[{ demos: [boy] }, "::error::/demo links to https://moq.dev/fleet, retired from demo.moq.dev"],
 			[{ broken: "/demos.json" }, "::error::cannot compare /demo with https://demo.moq.dev/demos.json: HTTP 500"],
