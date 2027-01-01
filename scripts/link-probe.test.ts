@@ -15,6 +15,7 @@ test("the link probe artifact finds the same links without a checkout", async ()
 			// Escaped, so the bundle fails without the entities package.
 			"index.html": '<a href="https:&#47;&#47;doc.moq.dev/home?a=1&amp;b=2">docs</a>',
 			"index.md": "https://doc.moq.dev/under\\_score",
+			"demo/index.html": '<div data-demo-list><a href="/fleet">Fleet</a></div>',
 			"huh/a b/index.html": "https://demo.moq.dev/nested",
 			"blog/index.html": "https://bench.moq.dev/blog",
 			"blog/old/index.html": "https://doc.moq.dev/frozen",
@@ -35,7 +36,9 @@ test("the link probe artifact finds the same links without a checkout", async ()
 			`import { appendFileSync } from "node:fs";
 			globalThis.fetch = async (url) => {
 				appendFileSync(${JSON.stringify(log)}, url + "\\n");
-				return new Response(null, { status: url.pathname === process.env.BROKEN ? 500 : 200 });
+				if (url.pathname === process.env.BROKEN) return new Response(null, { status: 500 });
+				if (url.pathname === "/demos.json") return new Response(process.env.DEMOS);
+				return new Response(null);
 			};`,
 		);
 		// The workflow's own command, run where no node_modules is in reach.
@@ -44,22 +47,35 @@ test("the link probe artifact finds the same links without a checkout", async ()
 		};
 		const command = workflow.jobs["external-links"].steps.at(-1)?.run;
 		expect(command).toStartWith("bun --no-install ");
-		const probe = (broken = "") =>
+		const fleet = { title: "Fleet", url: "https://demo.moq.dev/fleet" };
+		const probe = ({ broken = "", demos = [fleet] } = {}) =>
 			Bun.spawnSync(["sh", "-c", command?.replace("bun ", `bun --preload ${join(root, "fetch.js")} `) ?? ""], {
 				cwd: out,
-				env: { ...process.env, MODE: "live", BROKEN: broken },
+				env: { ...process.env, MODE: "live", BROKEN: broken, DEMOS: JSON.stringify(demos) },
 			});
 		const passed = probe();
 		expect(passed.exitCode, passed.stderr.toString()).toBe(0);
 
 		const expected = targetsFor("live", await readInputs(dist, join(ROOT, "public"))).map(({ url }) => url.toString());
+		expected.push("https://demo.moq.dev/demos.json");
 		expect(expected).toContain("https://doc.moq.dev/home?a=1&b=2");
 		expect(expected).toContain("https://demo.moq.dev/nested");
 		expect((await readFile(log, "utf8")).trim().split("\n").sort()).toEqual(expected.sort());
 
-		const failed = probe("/nested");
+		const failed = probe({ broken: "/nested" });
 		expect(failed.exitCode).toBe(1);
 		expect(failed.stderr.toString()).toContain("demo link https://demo.moq.dev/nested failed via HEAD: HTTP 500");
+
+		const boy = { title: "MoQ Boy", url: "https://demo.moq.dev/boy" };
+		for (const [options, error] of [
+			[{ demos: [fleet, boy] }, "::error::MoQ Boy (https://demo.moq.dev/boy) is missing from /demo"],
+			[{ demos: [boy] }, "::error::/demo links to https://moq.dev/fleet, retired from demo.moq.dev"],
+			[{ broken: "/demos.json" }, "::error::cannot compare /demo with https://demo.moq.dev/demos.json: HTTP 500"],
+		] satisfies [Parameters<typeof probe>[0], string][]) {
+			const mismatch = probe(options);
+			expect(mismatch.exitCode, error).toBe(1);
+			expect(mismatch.stderr.toString()).toContain(error);
+		}
 	} finally {
 		await rm(root, { recursive: true, force: true });
 	}

@@ -2,7 +2,16 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { extractLinks, probeTargets, readInputs, runProbe, targetsFor } from "./check-external-links";
+import {
+	checkDemos,
+	demoCards,
+	extractLinks,
+	type Fetcher,
+	probeTargets,
+	readInputs,
+	runProbe,
+	targetsFor,
+} from "./check-external-links";
 
 describe("external link targets", () => {
 	test("deduplicates documentation URLs and expands redirect splats", () => {
@@ -157,4 +166,159 @@ test("probes with bounded concurrency and falls back from HEAD to GET", async ()
 	expect(methods.filter((method) => method === "HEAD")).toHaveLength(5);
 	expect(methods.filter((method) => method === "GET")).toHaveLength(5);
 	expect(results.every(({ status }) => status === 200)).toBe(true);
+});
+
+describe("demo list parity", () => {
+	// Every link /demo may use for a feed entry, and lookalikes it may not.
+	const pages = [
+		{
+			url: "https://demo.moq.dev/fleet",
+			links: [
+				"/fleet",
+				"/fleet/",
+				"https://moq.dev/fleet",
+				"https://demo.moq.dev/fleet",
+				"https://demo.moq.dev/fleet/",
+			],
+			wrong: ["/fleets", "/demo/fleet", "https://new.moq.dev/fleet", "http://demo.moq.dev/fleet"],
+		},
+		{
+			url: "https://moq.dev/carla/",
+			links: ["/carla", "/carla/", "/carla#drive", "https://moq.dev/carla"],
+			wrong: ["https://demo.moq.dev/carla", "/Carla", "/"],
+		},
+		{
+			url: "https://moq.watch/demo/tos.hang",
+			links: [
+				"/watch?project=demo&name=tos.hang",
+				"/watch/?name=tos.hang&project=demo",
+				"https://moq.watch/demo/tos.hang",
+			],
+			wrong: [
+				"/watch",
+				"/watch?name=tos.hang",
+				"/watch?project=demo&name=bbb.hang",
+				"/demo/tos.hang",
+				"https://moq.watch/",
+			],
+		},
+		{
+			url: "https://moq.watch/demo/room%201/@me.hang",
+			links: ["/watch?project=demo&name=room+1/%40me.hang", "https://moq.watch/demo/room%201/%40me.hang"],
+			wrong: ["/watch?project=demo&name=room", "https://moq.watch/demo/room%201%2F@me.hang"],
+		},
+		{
+			url: "https://moq.pub/",
+			links: ["/publish", "/publish/", "https://moq.pub", "https://moq.pub/"],
+			wrong: ["https://moq.pub/other", "https://new.moq.pub/"],
+		},
+		{
+			url: "https://hang.live/",
+			links: ["https://hang.live", "https://hang.live/", "https://hang.live/?from=moq.dev"],
+			wrong: ["https://hang.live/room", "https://hang.live.example/", "/hang"],
+		},
+	].map((page, index) => ({ ...page, title: `Demo ${index}` }));
+	const encode = (text: string) => text.replaceAll("&", "&amp;");
+	const card = (href: string, attributes = "") => `<a class="card" href="${encode(href)}"${attributes}><b>Demo</b></a>`;
+	const list = (...cards: string[]) =>
+		`<main><a href="https://demo.moq.dev">all</a><div data-demo-list>${cards.join("")}</div><a href="#cli">CLI</a></main>`;
+	const check = async (html: string, body: unknown, status = 200) => {
+		const errors = spyOn(console, "error").mockImplementation(() => {});
+		const fetcher: Fetcher = async (url) => {
+			expect(String(url)).toBe("https://demo.moq.dev/demos.json");
+			return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
+		};
+		try {
+			const failed = await checkDemos(html, { fetcher }).then(
+				() => false,
+				() => true,
+			);
+			const messages = errors.mock.calls.flat() as string[];
+			expect(failed).toBe(messages.length > 0);
+			return messages;
+		} finally {
+			errors.mockRestore();
+		}
+	};
+	const missing = ({ title, url }: { title: string; url: string }) =>
+		`::error::${title} (${url}) is missing from /demo`;
+	const retired = (href: string) =>
+		`::error::/demo links to ${new URL(href, "https://moq.dev/demo")}, retired from demo.moq.dev`;
+
+	test("reads only the links in the demo list", () => {
+		const html = list(card("/watch?project=demo&name=a"), card("/lab", " data-demo-local"));
+		expect(demoCards(html).map(({ url, local }) => [url.href, local])).toEqual([
+			["https://moq.dev/watch?project=demo&name=a", false],
+			["https://moq.dev/lab", true],
+		]);
+	});
+
+	test("accepts every form of each link and no lookalike", async () => {
+		for (const page of pages) {
+			for (const href of page.links) expect(await check(list(card(href)), [page]), href).toEqual([]);
+			for (const href of page.wrong)
+				expect(await check(list(card(href)), [page]), href).toEqual([missing(page), retired(href)]);
+		}
+	});
+
+	test("names exactly the demos missing from either side", async () => {
+		// Each demo is on both sides, only in the feed, only on /demo, or on neither.
+		for (let state = 0; state < 4 ** pages.length; state++) {
+			const side = pages.map((_, index) => Math.floor(state / 4 ** index) % 4);
+			const feed = pages.filter((_, index) => side[index] < 2);
+			if (!feed.length) continue;
+			const cards = pages.filter((_, index) => side[index] % 2 === 0);
+			expect(await check(list(...cards.map(({ links }) => card(links[0]))), feed)).toEqual([
+				...pages.filter((_, index) => side[index] === 1).map(missing),
+				...pages.filter((_, index) => side[index] === 2).map(({ links }) => retired(links[0])),
+			]);
+		}
+	});
+
+	test("lets a local demo skip the feed", async () => {
+		const [fleet] = pages;
+		expect(await check(list(card("/fleet"), card("/lab", " data-demo-local")), [fleet])).toEqual([]);
+		expect(await check(list(card("/fleet"), card("/lab")), [fleet])).toEqual([retired("/lab")]);
+		// Joining the feed later must not turn the marked card into a missing one.
+		expect(await check(list(card("/fleet", " data-demo-local")), [fleet])).toEqual([]);
+	});
+
+	test("rejects two feed entries that one card would satisfy", async () => {
+		const [fleet] = pages;
+		expect(await check(list(card("/fleet")), [fleet, { title: "Twin", url: "https://moq.dev/fleet/" }])).toEqual([
+			"::error::https://demo.moq.dev/demos.json lists one page as both Demo 0 and Twin",
+		]);
+	});
+
+	test("fails closed on a broken feed or a page without a list", async () => {
+		const [fleet] = pages;
+		const html = list(card("/fleet"));
+		for (const [body, status, reason] of [
+			[[fleet], 404, "HTTP 404"],
+			[[fleet], 500, "HTTP 500"],
+			["<!doctype html>", 200, "JSON"],
+			["", 200, "JSON"],
+			[[], 200, "nonempty array"],
+			[{ demos: [fleet] }, 200, "nonempty array"],
+			[[fleet, null], 200, "entry 1 has no title"],
+			[[{ url: fleet.url }], 200, "entry 0 has no title"],
+			[[{ title: "Fleet" }], 200, "entry 0 (Fleet) has no https URL"],
+			[[{ title: "Fleet", url: "/fleet" }], 200, "entry 0 (Fleet) has no https URL"],
+			[[{ title: "Fleet", url: "http://demo.moq.dev/fleet" }], 200, "entry 0 (Fleet) has no https URL"],
+		] as const) {
+			const errors = await check(html, body, status);
+			expect(errors).toHaveLength(1);
+			expect(errors[0]).toStartWith("::error::cannot compare /demo with https://demo.moq.dev/demos.json: ");
+			expect(errors[0]).toContain(reason);
+		}
+		expect(await check(card("/fleet"), [fleet])).toEqual([missing(fleet)]);
+	});
+
+	test("keeps a hostile title on one line", async () => {
+		const demo = { title: "Fleet\r\n::stop-commands::x", url: "https://demo.moq.dev/boy" };
+		expect(await check(list(card("/boy")), [pages[0], demo])).toEqual([missing(pages[0])]);
+		expect(await check(list(), [demo])).toEqual([
+			"::error::Fleet ::stop-commands::x (https://demo.moq.dev/boy) is missing from /demo",
+		]);
+	});
 });

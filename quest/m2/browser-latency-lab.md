@@ -44,11 +44,9 @@ Steps:
     and name.
   - **Stop**, leaving the page, or token expiry (one hour) removes
     the element and returns to **Start**. A refused mint shows its error.
-- Link `/lab` from `src/pages/demo.mdx` (marked `data-demo-local` if the
-  `demos.json` parity check from
-  [/quest/m0/check-demos-json-parity.md](/quest/m0/check-demos-json-parity.md)
-  has landed, since `/lab` comes from `moq-dev/moq` rather than
-  `demo.moq.dev/demos.json`), add `"/lab"` to `DEMOS` in `src/pages/llms.txt.ts`,
+- Link `/lab` from `src/pages/demo.mdx` (marked `data-demo-local` for the
+  parity check in `scripts/check-external-links.ts`, since `/lab` comes from
+  `moq-dev/moq` rather than `demo.moq.dev/demos.json`), add `"/lab"` to `DEMOS` in `src/pages/llms.txt.ts`,
   add `"/lab"` to `PAGES` and `NO_TRANSPORT_PAGES` in `scripts/smoke.ts` (so
   zero connections before **Start** is mechanically enforced in CI), and add
   its OG card with existing art to `PAGES` in

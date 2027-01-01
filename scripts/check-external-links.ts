@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 
 /**
- * Probe links to our other sites after a deploy. This is intentionally separate from
+ * Probe links to our other sites after a deploy, and check that /demo lists the same
+ * demos as demo.moq.dev. This is intentionally separate from
  * deploy-smoke.ts. An outage on one of them should alert maintainers,
  * while leaving the already smoke-verified moq.dev Worker in place.
  */
@@ -9,11 +10,14 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { decodeHTMLAttribute } from "entities";
+import { SITE } from "../src/lib/site";
 
 export type Mode = "staging" | "live";
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 const DEFAULT_CONCURRENCY = 4;
+const DEMO_ORIGIN = "https://demo.moq.dev";
+const DEMOS_URL = `${DEMO_ORIGIN}/demos.json`;
 // Stops at the delimiters HTML and Markdown put around a URL.
 const LINK_URL = /https:\/\/(?:doc|demo|bench)\.moq\.dev[^\s"'<>()[\]`|\\]*/gi;
 const LINK_KINDS = { "doc.moq.dev": "doc", "demo.moq.dev": "demo", "bench.moq.dev": "bench" } as const;
@@ -212,12 +216,119 @@ export async function runProbe(
 	return results;
 }
 
+/** A demo in demo.moq.dev's feed. */
+export type Demo = { title: string; url: URL };
+
+/** A link in /demo's list. `local` marks a demo that only this site hosts, which the feed need not list. */
+export type DemoCard = { url: URL; local: boolean };
+
+/** Read the `data-demo-list` links from the built /demo page. */
+export function demoCards(html: string): DemoCard[] {
+	const cards: DemoCard[] = [];
+	new HTMLRewriter()
+		.on("[data-demo-list] a[href]", {
+			element(el) {
+				const href = decodeHTMLAttribute(el.getAttribute("href") ?? "");
+				cards.push({ url: new URL(href, `${SITE}/demo`), local: el.hasAttribute("data-demo-local") });
+			},
+		})
+		.transform(html);
+	return cards;
+}
+
+/** Fetch the feed, rejecting it whole if any entry is malformed. */
+export async function fetchDemos({ fetcher = fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: ProbeOptions): Promise<Demo[]> {
+	const response = await fetcher(new URL(DEMOS_URL), { signal: AbortSignal.timeout(timeoutMs) });
+	if (!response.ok) {
+		await response.body?.cancel();
+		throw new Error(`HTTP ${response.status}`);
+	}
+	const entries: unknown = await response.json();
+	if (!Array.isArray(entries) || !entries.length) throw new Error("expected a nonempty array");
+	return entries.map((entry, index) => {
+		const { title, url } = (entry ?? {}) as Record<string, unknown>;
+		if (typeof title !== "string" || !title.trim()) throw new Error(`entry ${index} has no title`);
+		if (typeof url !== "string" || !URL.canParse(url) || new URL(url).protocol !== "https:")
+			throw new Error(`entry ${index} (${title}) has no https URL`);
+		return { title, url: new URL(url) };
+	});
+}
+
+/** One name per page, so our embeds of moq.watch and moq.pub compare equal to the sites themselves. */
+function pageKey({ origin, pathname, searchParams }: URL): string {
+	const key = (base: string, path: string) =>
+		base +
+		path
+			.replace(/\/+$/, "")
+			.split("/")
+			.map((segment) => encodeURIComponent(decodeURIComponent(segment)))
+			.join("/");
+	const page = key(origin, pathname);
+	if (page === "https://moq.pub") return `${SITE}/publish`;
+	const project = searchParams.get("project");
+	const name = searchParams.get("name");
+	if (page === `${SITE}/watch` && project && name)
+		return ["https://moq.watch", project, ...name.split("/")]
+			.map((part, index) => (index ? encodeURIComponent(part) : part))
+			.join("/");
+	return page;
+}
+
+/** Every difference between the feed and /demo's list, in both directions. */
+export function compareDemos(demos: Demo[], cards: DemoCard[]): string[] {
+	const errors: string[] = [];
+	const linked = new Set(cards.map(({ url }) => pageKey(url)));
+	const listed = new Map<string, Demo>();
+	for (const demo of demos) {
+		const keys = [pageKey(demo.url)];
+		// This site may host a demo.moq.dev page under the same path.
+		if (demo.url.origin === DEMO_ORIGIN && demo.url.pathname !== "/") keys.push(keys[0].replace(DEMO_ORIGIN, SITE));
+		// One card would satisfy both entries, hiding that the other has none.
+		const twin = keys.map((key) => listed.get(key)).find(Boolean);
+		if (twin) errors.push(`${DEMOS_URL} lists one page as both ${twin.title} and ${demo.title}`);
+		for (const key of keys) listed.set(key, demo);
+		if (!keys.some((key) => linked.has(key))) errors.push(`${demo.title} (${demo.url}) is missing from /demo`);
+	}
+	for (const { url, local } of cards) {
+		if (!local && !listed.has(pageKey(url))) errors.push(`/demo links to ${url}, retired from demo.moq.dev`);
+	}
+	return errors;
+}
+
+/** Fail unless the built /demo page lists exactly the demos that demo.moq.dev does. */
+export async function checkDemos(html: string, options: ProbeOptions = {}): Promise<Demo[]> {
+	let demos: Demo[] = [];
+	let errors: string[];
+	try {
+		demos = await fetchDemos(options);
+		errors = compareDemos(demos, demoCards(html));
+	} catch (error) {
+		errors = [`cannot compare /demo with ${DEMOS_URL}: ${error instanceof Error ? error.message : String(error)}`];
+	}
+	// Titles come from the network. A line break in one could start another workflow command.
+	for (const error of errors) console.error(`::error::${error.replace(/\s+/g, " ")}`);
+	if (errors.length) throw new Error(`${errors.length} demo list error(s)`);
+	return demos;
+}
+
 if (import.meta.main) {
 	try {
 		const { mode, dist, publicDir, options } = parseArgs(process.argv.slice(2));
 		const contents = await readInputs(dist, publicDir);
-		const results = await runProbe(mode, contents, options);
-		console.log(`Checked ${results.length} external ${mode} link(s).`);
+		const demoPage = await readFile(join(dist, "demo/index.html"), "utf8");
+		// Settle both, so a dead link cannot hide a wrong demo list.
+		const checks = await Promise.allSettled([
+			runProbe(mode, contents, options).then(({ length }) => `Checked ${length} external ${mode} link(s).`),
+			checkDemos(demoPage, options).then(({ length }) => `/demo lists the same ${length} demo(s) as ${DEMOS_URL}.`),
+		]);
+		for (const check of checks) {
+			if (check.status === "fulfilled") {
+				console.log(check.value);
+				continue;
+			}
+			console.error(check.reason instanceof Error ? check.reason.message : check.reason);
+			process.exitCode = 1;
+		}
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : error);
 		process.exitCode = 1;
