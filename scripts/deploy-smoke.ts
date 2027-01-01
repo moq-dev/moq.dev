@@ -8,32 +8,18 @@
  * outage there must never roll back a healthy moq.dev deployment.
  */
 
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { workerFirst } from "../src/lib/site";
+import { markdownPath, SITE, workerFirst } from "../src/lib/site";
+import { route } from "./check-links";
 
 export type Mode = "staging" | "live";
 
-const CRITICAL_ROUTES = [
-	"/",
-	"/demo",
-	"/huh",
-	"/boy",
-	"/carla",
-	"/voice",
-	"/watch",
-	"/publish",
-	"/robotics",
-	"/ai",
-	"/blog",
-	"/blog/rind",
-	"/llms.txt",
-	"/llms-full.txt",
-	"/blog.json",
-	"/sitemap.xml",
-	"/rss.xml",
-	"/layout/og.png",
-] as const;
+/** Every build must produce these, so they are checked even when the build lacks them. */
+const METADATA_ROUTES = ["/llms.txt", "/llms-full.txt", "/blog.json", "/sitemap.xml", "/rss.xml", "/layout/og.png"];
+
+/** The pages to check without a build to list them. */
+const CRITICAL_ROUTES = ["/", "/blog/"];
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const HTML_CONTENT_TYPE = "text/html";
@@ -162,7 +148,7 @@ async function get(
 
 function expectedLinkHeaders(path: string): string[] {
 	return [
-		`<${path.replace(/\/$/, "") || "/index"}.md>; rel="alternate"; type="text/markdown"`,
+		`<${markdownPath(path)}>; rel="alternate"; type="text/markdown"`,
 		'</llms.txt>; rel="index"; type="text/plain"',
 		'<https://doc.moq.dev/.well-known/agent-skills/index.json>; rel="related"; type="application/json"',
 	];
@@ -202,9 +188,45 @@ function assetPaths(html: string): string[] {
 	return [...paths];
 }
 
-async function checkCriticalRoutes(options: SmokeOptions, errors: string[]): Promise<string[]> {
+type Routes = {
+	/** Requested once each: pages and metadata endpoints. */
+	all: string[];
+	/** Pages whose HTML and Markdown representations are both checked. */
+	negotiated: string[];
+};
+
+/** The newest post in the built feed, as its route. */
+function latestPost(dist: string): string {
+	const posts = Array.from(readFileSync(join(dist, "rss.xml"), "utf8").matchAll(/<item>.*?<\/item>/gs), ([item]) => ({
+		url: URL.parse(/<link>([^<]+)<\/link>/.exec(item)?.[1] ?? ""),
+		date: Date.parse(/<pubDate>([^<]+)<\/pubDate>/.exec(item)?.[1] ?? ""),
+	}));
+	const broken = posts.some(({ url, date }) => url?.origin !== SITE || Number.isNaN(date));
+	const [latest] = posts.sort((a, b) => b.date - a.date);
+	if (broken || !latest?.url) throw new Error(`${join(dist, "rss.xml")}: cannot find the latest blog post`);
+	return latest.url.pathname;
+}
+
+/** Every built page except older blog posts, plus the metadata endpoints. */
+export function discoverRoutes(dist: string | undefined): Routes {
+	const pages = dist
+		? readdirSync(dist, { recursive: true, encoding: "utf8" })
+				.map((name) => `/${name.replaceAll("\\", "/")}`)
+				.filter((file) => file.endsWith(".html") && file !== "/404.html")
+				.map(route)
+				.sort()
+		: [];
+	if (!dist || !pages.length) return { all: [...CRITICAL_ROUTES, ...METADATA_ROUTES], negotiated: ["/"] };
+	const latest = latestPost(dist);
+	if (!pages.includes(latest)) throw new Error(`${dist}: the feed's latest post ${latest} was not built`);
+	const checked = pages.filter((path) => path === "/blog/" || path === latest || !path.startsWith("/blog/"));
+	// Ask for the post without its trailing slash, the other way readers link to it.
+	return { all: [...checked, ...METADATA_ROUTES], negotiated: ["/", latest.replace(/\/$/, "")] };
+}
+
+async function checkRoutes(options: SmokeOptions, routes: string[], errors: string[]): Promise<string[]> {
 	const assets = new Set<string>();
-	for (const path of CRITICAL_ROUTES) {
+	for (const path of routes) {
 		const response = await get(
 			options.base,
 			options.mode,
@@ -225,9 +247,9 @@ async function checkCriticalRoutes(options: SmokeOptions, errors: string[]): Pro
 	return [...assets];
 }
 
-async function checkRepresentations(options: SmokeOptions, errors: string[]): Promise<string[]> {
+async function checkRepresentations(options: SmokeOptions, routes: string[], errors: string[]): Promise<string[]> {
 	const assets = new Set<string>();
-	for (const path of ["/", "/blog/rind"]) {
+	for (const path of routes) {
 		const markdown = await get(
 			options.base,
 			options.mode,
@@ -318,6 +340,38 @@ async function checkMissing(options: SmokeOptions, errors: string[]) {
 	}
 }
 
+/** Refusals the endpoint makes before charging VOICE_RATE_LIMIT, so retries can't lock out a caller. */
+async function checkVoiceToken(options: SmokeOptions, errors: string[]) {
+	const path = "/voice/token";
+	const post = (type: string, body: string) => ({ method: "POST", headers: { "Content-Type": type }, body });
+	const probes: { status: number; init: RequestInit }[] = [
+		{ status: 405, init: {} },
+		{ status: 415, init: post("text/plain", "smoke") },
+	];
+	// Staging has no voice project. Live does, and would charge this address's quota for any JSON.
+	if (options.mode === "staging") probes.push({ status: 503, init: post("application/json", "{}") });
+	for (const { status, init } of probes) {
+		const label = `${init.method ?? "GET"} ${path}`;
+		const response = await get(
+			options.base,
+			options.mode,
+			path,
+			options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+			errors,
+			init,
+			options.preview,
+		);
+		if (!response) continue;
+		checkVersion(response, path, options, errors);
+		const body = await response.text();
+		if (response.status !== status) errors.push(`${label}: expected HTTP ${status}, got ${response.status}`);
+		else if (status === 405 && response.headers.get("allow") !== "POST")
+			errors.push(`${label}: expected Allow: POST, got ${response.headers.get("allow") ?? "<missing>"}`);
+		else if (status === 503 && body !== '{"error":"unconfigured"}')
+			errors.push(`${label}: expected {"error":"unconfigured"}, got ${body}`);
+	}
+}
+
 async function checkAssets(options: SmokeOptions, paths: string[], errors: string[]) {
 	for (const path of paths) {
 		const response = await get(
@@ -330,7 +384,7 @@ async function checkAssets(options: SmokeOptions, paths: string[], errors: strin
 			options.preview,
 		);
 		if (response?.status !== 200) errors.push(`${path}: expected HTTP 200, got ${response?.status ?? "no response"}`);
-		const expected = path.endsWith(".wasm") ? "application/wasm" : "text/javascript";
+		const expected = /\.wasm$/i.test(path) ? "application/wasm" : "text/javascript";
 		if (response && contentType(response) !== expected)
 			errors.push(`${path}: expected ${expected}, got ${contentType(response) || "<missing>"}`);
 		if (response) await response.body?.cancel();
@@ -348,7 +402,7 @@ function builtAssetPaths(dist: string | undefined, errors: string[]): string[] {
 		try {
 			names = readdirSync(directory, { recursive: true, encoding: "utf8" })
 				.filter((name) => /\.(?:js|mjs|wasm)$/i.test(name))
-				.map(String);
+				.map((name) => name.replaceAll("\\", "/"));
 		} catch (error) {
 			if (!optional)
 				errors.push(
@@ -371,12 +425,13 @@ function builtAssetPaths(dist: string | undefined, errors: string[]): string[] {
 	return paths;
 }
 
-async function runPass(options: SmokeOptions): Promise<void> {
+async function runPass(options: SmokeOptions, routes: Routes): Promise<void> {
 	const errors: string[] = [];
-	const assets = new Set(await checkCriticalRoutes(options, errors));
-	for (const asset of await checkRepresentations(options, errors)) assets.add(asset);
+	const assets = new Set(await checkRoutes(options, routes.all, errors));
+	for (const asset of await checkRepresentations(options, routes.negotiated, errors)) assets.add(asset);
 	await checkVanity(options, errors);
 	await checkMissing(options, errors);
+	await checkVoiceToken(options, errors);
 	for (const asset of builtAssetPaths(options.dist, errors)) assets.add(asset);
 	await checkAssets(options, [...assets], errors);
 	if (errors.length)
@@ -406,13 +461,15 @@ async function waitForVersion(options: SmokeOptions, deadline: number): Promise<
 
 export async function runSmoke(options: SmokeOptions): Promise<void> {
 	const waitMs = options.waitMs ?? 0;
-	if (waitMs === 0) return runPass(options);
+	// A broken build can't converge, so read it once, before any request.
+	const routes = discoverRoutes(options.dist);
+	if (waitMs === 0) return runPass(options, routes);
 	const deadline = Date.now() + waitMs;
 	await waitForVersion(options, deadline);
 	let lastError: unknown;
 	do {
 		try {
-			await runPass(options);
+			await runPass(options, routes);
 			return;
 		} catch (error) {
 			lastError = error;

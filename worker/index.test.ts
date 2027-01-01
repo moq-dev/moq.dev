@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { workerFirst } from "../src/lib/site";
+import { markdownPath, workerFirst } from "../src/lib/site";
 import worker, { prefersMarkdown } from "./index";
 
 /** A stand-in for the static assets: the pages and Markdown versions below, recording what the Worker asked for. */
@@ -21,7 +21,7 @@ const assets = () => {
 				seen.push(pathname);
 				const file = files[pathname];
 				if (!file) return new Response("not found", { status: 404 });
-				return new Response(file[0], { headers: { "content-type": file[1] } });
+				return new Response(request.method === "HEAD" ? null : file[0], { headers: { "content-type": file[1] } });
 			},
 		},
 	};
@@ -84,6 +84,34 @@ describe("fetch", () => {
 		expect(res.headers.get("link")).toBeNull();
 		expect(await res.text()).toBe("missing");
 		expect(env.seen).toEqual(["/missing", "/404"]);
+	});
+
+	test("answers HEAD for a missing page without a body", async () => {
+		for (const init of [{ method: "HEAD" }, { method: "HEAD", ...markdown }]) {
+			const res = await send("https://moq.dev/missing", assets(), init);
+			expect(res.status).toBe(404);
+			expect(res.headers.get("content-type")).toBe("text/html");
+			expect(await res.text()).toBe("");
+		}
+	});
+
+	test("finalizes every voice token refusal", async () => {
+		const json = { "Content-Type": "application/json" };
+		const requests: [number, RequestInit][] = [
+			[405, {}],
+			[415, { method: "POST", body: "challenge" }],
+			[503, { method: "POST", headers: json, body: "{}" }],
+		];
+		for (const [status, init] of requests) {
+			for (const NOINDEX of [false, true]) {
+				const env = { ...assets(), NOINDEX, CF_VERSION_METADATA: { id: "version-123" } };
+				const res = await send("https://moq.dev/voice/token", env, init);
+				expect(res.status).toBe(status);
+				expect(res.headers.get("allow")).toBe(status === 405 ? "POST" : null);
+				expect(res.headers.get("x-worker-version")).toBe("version-123");
+				expect(res.headers.get("x-robots-tag")).toBe(NOINDEX ? "noindex" : null);
+			}
+		}
 	});
 
 	test("serves HTML by default", async () => {
@@ -162,6 +190,15 @@ describe("prefersMarkdown", () => {
 		expect(prefersMarkdown("text/*")).toBe(false);
 		expect(prefersMarkdown("*/*")).toBe(false);
 		expect(prefersMarkdown("")).toBe(false);
+		expect(prefersMarkdown("text/html")).toBe(false);
+		expect(prefersMarkdown("application/json")).toBe(false);
+	});
+
+	test("counts a repeated range at its highest quality", () => {
+		expect(prefersMarkdown("text/markdown;q=0, text/markdown")).toBe(true);
+		expect(prefersMarkdown("text/markdown, text/markdown;q=0")).toBe(true);
+		expect(prefersMarkdown("text/markdown;q=0.5, text/html;q=0.1, text/html")).toBe(false);
+		expect(prefersMarkdown("text/markdown;q=0.5, */*;q=0.1, */*")).toBe(false);
 	});
 
 	test("honors qvalues outside quoted parameters and counts malformed weights as zero", () => {
@@ -212,12 +249,48 @@ describe("prefersMarkdown", () => {
 				return { type, q, header: range + param + suffix };
 			});
 
-			// Exact matches override text/* and then */*. Keep the first of equal specificity.
-			const first = (type: string) => entries.find((entry) => entry.type === type)?.q;
-			const md = first("text/markdown") ?? 0;
-			const html = first("text/html") ?? first("text/*") ?? first("*/*") ?? 0;
+			// Exact matches override text/* and then */*. Keep the highest of equal specificity.
+			const highest = (type: string) =>
+				entries
+					.filter((entry) => entry.type === type)
+					.map((entry) => entry.q)
+					.sort((a, b) => b - a)
+					.at(0);
+			const md = highest("text/markdown") ?? 0;
+			const html = highest("text/html") ?? highest("text/*") ?? highest("*/*") ?? 0;
 			const accept = entries.map((entry) => entry.header).join(choose([",", ", ", " , ", "\t,\t"]));
 			expect(prefersMarkdown(accept), accept).toBe(md > 0 && md >= html);
+		}
+	});
+});
+
+describe("markdownPath", () => {
+	test("names a page's Markdown version", () => {
+		for (const [path, md] of [
+			["/", "/index.md"],
+			["/blog", "/blog.md"],
+			["/blog/rind/", "/blog/rind.md"],
+			["///", "/index.md"],
+			["//blog//", "/blog.md"],
+		]) {
+			expect(markdownPath(path), path).toBe(md);
+		}
+	});
+
+	test("stays on this host and ignores repeated slashes across seeded paths", () => {
+		let seed = 0x5eed_0a11;
+		const below = (limit: number) => {
+			seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+			return Math.floor((seed / 2 ** 32) * limit);
+		};
+		const names = ["blog", "rind", "evil.example", "a%2Fb", "%5C", "%C3%A9", "x:y", "@"];
+		for (let round = 0; round < 1000; round++) {
+			const parts = Array.from({ length: below(5) }, () => names[below(names.length)]);
+			const slashes = () => "/".repeat(1 + below(4));
+			const path = parts.map((part) => slashes() + part).join("") + (parts.length && below(2) ? "" : slashes());
+			const md = markdownPath(path);
+			expect(md, path).toBe(parts.length ? `/${parts.join("/")}.md` : "/index.md");
+			expect(new URL(md, "https://moq.dev").href, path).toBe(`https://moq.dev${md}`);
 		}
 	});
 });

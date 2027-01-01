@@ -8,12 +8,14 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { decodeHTMLAttribute } from "entities";
 
 export type Mode = "staging" | "live";
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 const DEFAULT_CONCURRENCY = 4;
-const DOC_URL = /https:\/\/doc\.moq\.dev[^\s"'<>)]*/gi;
+// Stops at the delimiters HTML and Markdown put around a URL.
+const DOC_URL = /https:\/\/doc\.moq\.dev[^\s"'<>()[\]`|\\]*/gi;
 
 export type ProbeTarget = {
 	url: URL;
@@ -53,6 +55,8 @@ export function extractDocUrls(contents: Iterable<string>): URL[] {
 			const raw = match[0];
 			try {
 				const url = expandSplat(new URL(cleanUrl(raw)));
+				// Never sent, so links to several anchors need only one probe.
+				url.hash = "";
 				if (url.protocol === "https:" && url.hostname === "doc.moq.dev") urls.set(url.toString(), url);
 			} catch {
 				// A malformed string embedded in a page is ignored. The build's own
@@ -119,6 +123,7 @@ async function probe(target: ProbeTarget, options: Required<ProbeOptions>): Prom
 			method: "HEAD",
 			signal: AbortSignal.timeout(options.timeoutMs),
 		});
+		await response.body?.cancel();
 		if (response.status >= 200 && response.status < 400) return { ...target, method: "HEAD", status: response.status };
 		if (response.status !== 405 && response.status !== 501)
 			return { ...target, method: "HEAD", status: response.status };
@@ -131,6 +136,7 @@ async function probe(target: ProbeTarget, options: Required<ProbeOptions>): Prom
 			method: "GET",
 			signal: AbortSignal.timeout(options.timeoutMs),
 		});
+		await response.body?.cancel();
 		return { ...target, method: "GET", status: response.status };
 	} catch (error) {
 		return {
@@ -164,12 +170,20 @@ export async function probeTargets(targets: ProbeTarget[], options: ProbeOptions
 	return results;
 }
 
-async function readInputs(dist: string, publicDir: string): Promise<string[]> {
-	const files = [join(dist, "llms.txt"), join(dist, "index.html"), join(publicDir, "_redirects")];
+/** Every built page and Markdown version except the frozen blog posts, plus llms.txt and the redirects. */
+export async function readInputs(dist: string, publicDir: string): Promise<string[]> {
+	const pages = Array.from(new Bun.Glob("**/*.{html,md}").scanSync({ cwd: dist }), (path) => path.replaceAll("\\", "/"))
+		.filter((path) => path === "blog/index.html" || !path.startsWith("blog/"))
+		.sort();
+	if (!pages.includes("index.html")) throw new Error(`no index.html in ${dist}`);
+	const files = [join(dist, "llms.txt"), join(publicDir, "_redirects"), ...pages.map((path) => join(dist, path))];
 	return Promise.all(
 		files.map(async (file) => {
 			try {
-				return await readFile(file, "utf8");
+				const text = await readFile(file, "utf8");
+				if (file.endsWith(".html")) return decodeHTMLAttribute(text);
+				// Markdown may escape punctuation in a visible URL, such as `foo\_bar`.
+				return file.endsWith(".md") ? text.replace(/\\([!-/:-@[-`{-~])/g, "$1") : text;
 			} catch (error) {
 				throw new Error(`cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`);
 			}

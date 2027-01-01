@@ -24,9 +24,7 @@ async function check(env, dir) {
 		const res = await server.fetch(path, { redirect: "manual", ...init });
 		const label = `${env} ${init?.method ?? "GET"} ${path} ${init?.headers?.Accept ?? ""}`;
 		assert.equal(res.status, status, label);
-		if (path !== "/voice/token") {
-			assert.equal(res.headers.get("X-Robots-Tag"), env === "staging" ? "noindex" : null, `${label} robots`);
-		}
+		assert.equal(res.headers.get("X-Robots-Tag"), env === "staging" ? "noindex" : null, `${label} robots`);
 		return res;
 	}
 	try {
@@ -84,6 +82,9 @@ async function check(env, dir) {
 		assert.doesNotMatch(missing.headers.get("Cache-Control") ?? "", /\bimmutable\b/i);
 		assert.equal(missing.headers.get("Link"), null);
 		assert.equal(await missing.text(), read("404.html"));
+		const head = await request("/missing", 404, { method: "HEAD" });
+		assert.match(head.headers.get("Content-Type") ?? "", /^text\/html\b/);
+		assert.equal(await head.text(), "");
 
 		for (const [path, repo] of [
 			["moq", "git https://github.com/moq-dev/moq-go"],

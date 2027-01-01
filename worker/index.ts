@@ -26,7 +26,7 @@ function finalize(response: Response, env: Env): Response {
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
-		if (url.pathname === "/voice/token") return ticket(request, env);
+		if (url.pathname === "/voice/token") return finalize(await ticket(request, env), env);
 
 		// `go get moq.dev/moq` and friends, served from a mirror repo rather than
 		// by this site.
@@ -65,7 +65,8 @@ async function page(request: Request, env: Env): Promise<Response> {
 
 	// Not `not_found_handling`, because public/_headers would apply to its response
 	// and cache a missing /_astro/ file as immutable. Worker responses skip _headers.
-	const missing = await env.ASSETS.fetch(new Request(new URL("/404", request.url)));
+	const method = request.method === "HEAD" ? "HEAD" : "GET";
+	const missing = await env.ASSETS.fetch(new Request(new URL("/404", request.url), { method }));
 	return new Response(missing.body, { status: 404, headers: missing.headers });
 }
 
@@ -77,16 +78,18 @@ export function prefersMarkdown(accept: string): boolean {
 }
 
 // The quality an `Accept` header gives a media type: the most specific range that matches, as
-// RFC 9110 orders them, or 0 when none does. Wildcards count only when `wildcards` is set.
+// RFC 9110 orders them, or 0 when none does. Repeats of a range count at their highest. Wildcards
+// count only when `wildcards` is set.
 function quality(accept: string, type: string, wildcards: boolean): number {
 	const [group] = type.split("/");
 	let best = { rank: -1, q: 0 };
 	for (const item of splitOutsideQuotes(accept, ",")) {
 		const [range, ...params] = splitOutsideQuotes(item.toLowerCase(), ";").map((part) => part.trim());
 		const rank = range === type ? 2 : !wildcards ? -1 : range === `${group}/*` ? 1 : range === "*/*" ? 0 : -1;
-		if (rank <= best.rank) continue;
+		if (rank < 0 || rank < best.rank) continue;
 		const weight = params.find((p) => /^q(?:\s*=|$)/.test(p));
-		best = { rank, q: weight === undefined ? 1 : qualityValue(weight) };
+		const q = weight === undefined ? 1 : qualityValue(weight);
+		if (rank > best.rank || q > best.q) best = { rank, q };
 	}
 	return best.q;
 }
