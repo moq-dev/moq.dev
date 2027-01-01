@@ -113,9 +113,8 @@ Steps:
      `https://github.com/moq-dev/demos/tree/main/stage`, with no marketing
      taglines or nominal bitrate-savings percentages.
 3. **Update site surfaces, docs, and open sibling quests**:
-   - `src/pages/demo.mdx:4,14-66` — add Stage card using
-     `/icons/use-case/interactive.svg` (`alt="Stage"`, heading `"Stage"`) and
-     update page `description`.
+   - `src/pages/demo.mdx` — repoint the existing Stage card from
+     `https://demo.moq.dev/stage` to `/stage`.
    - `src/pages/index.astro:24-61,182-211` — add Stage as the 7th demo card
      using `/icons/use-case/interactive.svg`, spanning an odd trailing card
      full-width on `md:` (`md:col-span-2 md:px-2` when

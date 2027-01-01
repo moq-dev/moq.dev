@@ -74,9 +74,8 @@ Steps:
 4. Update site surfaces, redirects, and docs:
    - `src/pages/index.astro:31-36` — demo card: `title: "Fleet"`,
      `icon: "/icons/use-case/robotics.svg"`, `href: "/fleet"`, plain factual body.
-   - `src/pages/demo.mdx:4,24-30` — page description and Fleet card with
-     `/icons/use-case/robotics.svg`, `alt="Fleet"`, heading `"Fleet"`, and plain
-     factual copy.
+   - `src/pages/demo.mdx` — repoint the existing Fleet card from
+     `https://demo.moq.dev/fleet` to `/fleet`, and delete the CARLA card.
    - `src/pages/interactive.astro:84` — update `"/carla"` to `"/fleet"` with a
      plain label (such as `"Drive Fleet"`).
    - `src/pages/robotics.astro:82-86` — add `/fleet` to the `reading` list (or
