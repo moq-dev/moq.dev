@@ -31,22 +31,29 @@ Steps:
 
 - Add the published lab package from npm to `package.json` and regenerate
   `bun.lock`.
-- Use a small `POST /v1/try/token` helper against `PUBLIC_API_URL` or a shared
-  import from `moq-dev/demos`. Return the name, separate publish and watch URLs
-  using their respective tokens, and the expiry as a `Date`. The publish token
-  cannot subscribe. All environments use the v1 API with an ISO date string
-  for `expiresAt`.
-- Add `src/pages/lab.mdx` and a client-only component like
-  `src/components/carla.astro` (`assets("/assets/")` and the publish and watch
-  support elements):
+- Use a small `POST /v1/try/token` helper against `PUBLIC_API_URL` (or an
+  exported helper from published `@moq/demo-ui`, never a git submodule). Return
+  the name, separate publish and watch URLs using their respective tokens, and
+  the expiry as a `Date`. The publish token cannot subscribe. All environments
+  use the v1 API with an ISO date string for `expiresAt`.
+- Add `src/pages/lab.mdx` and a client-only component matching
+  `src/components/boy.astro` / `src/components/fleet.astro` (`assets("/assets/")`
+  and the publish and watch support elements):
   - Loading the page mints nothing and opens no connection. A **Start** button
     mints the broadcast and mounts the element with its publish URL, watch URL,
     and name.
   - **Stop**, leaving the page, or token expiry (one hour) removes
     the element and returns to **Start**. A refused mint shows its error.
-- Link `/lab` from `src/pages/demo.mdx`, and add its OG card with existing
-  art to `PAGES` in `src/pages/og/[kind]/[slug].png.ts`. Keep the copy factual,
-  with no taglines or latency numbers.
+- Link `/lab` from `src/pages/demo.mdx` (marked `data-demo-local` if the
+  `demos.json` parity check from
+  [/quest/m0/check-demos-json-parity.md](/quest/m0/check-demos-json-parity.md)
+  has landed, since `/lab` comes from `moq-dev/moq` rather than
+  `demo.moq.dev/demos.json`), add `"/lab"` to `DEMOS` in `src/pages/llms.txt.ts`,
+  add `"/lab"` to `PAGES` and `NO_TRANSPORT_PAGES` in `scripts/smoke.ts` (so
+  zero connections before **Start** is mechanically enforced in CI), and add
+  its OG card with existing art to `PAGES` in
+  `src/pages/og/[kind]/[slug].png.ts`. Keep the copy factual, with no taglines
+  or latency numbers.
 - Verify in a real browser with `just dev --mode staging` (default dev mode
   expects a local API and relay): nothing connects before **Start**,
   both viewers show a measured latency, raising one viewer's delay raises only

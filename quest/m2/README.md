@@ -1,5 +1,6 @@
-# m2: later mounts, promotions, and upstream-gated cutovers
+# m2: upstream-gated mounts and cutovers
 
 ## Goal
 
-Upstream-gated demo/toolchain cutovers and maintainer launch promotions once m0 is clear.
+Demo swaps, zero-submodule npm cutovers, new upstream demo/lab mounts, and
+toolchain upgrades gated on upstream repositories or services.
