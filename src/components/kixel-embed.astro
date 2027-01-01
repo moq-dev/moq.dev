@@ -20,7 +20,7 @@ const { name, title, fit = false, class: className } = Astro.props;
 </div>
 
 <script>
-	import { isStill } from "@/lib/motion";
+	import { isStill, onMotion } from "@/lib/motion";
 
 	for (const embed of document.querySelectorAll<HTMLElement>(".kixel-embed")) {
 		const frame = embed.querySelector("iframe");
@@ -43,10 +43,7 @@ const { name, title, fit = false, class: className } = Astro.props;
 		});
 		// Only now: it sends its height once, and a cached one can beat this script.
 		frame.src = src;
-		document.addEventListener("motion", () => {
-			if (embed.classList.contains("live")) sendMotion();
-		});
-		matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => {
+		onMotion(() => {
 			if (embed.classList.contains("live")) sendMotion();
 		});
 	}

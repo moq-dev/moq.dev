@@ -60,7 +60,9 @@ export function isRasterAsset(path: string): boolean {
 // Why a source file's animation would ignore the site's motion toggle, if it would.
 export function findMotionBypass(path: string, source: string): string | undefined {
 	if (path === "src/lib/motion.ts" || path.endsWith(".test.ts")) return;
-	if (/\.tsx?$/.test(path) && source.includes("prefers-reduced-motion")) return `${path}: reads prefers-reduced-motion`;
+	// An .astro file's styles pass by using the `still` variant, which also follows the toggle.
+	if (source.includes("prefers-reduced-motion")) return `${path}: reads prefers-reduced-motion`;
+	if (/\baddEventListener\(\s*["']motion["']/.test(source)) return `${path}: listens for "motion" without onMotion()`;
 	if (
 		path.startsWith("src/components/") &&
 		/\brequestAnimationFrame\b/.test(source) &&
@@ -123,7 +125,10 @@ test("motion toggle: every animation goes through src/lib/motion.ts", async () =
 		const offender = findMotionBypass(file, await Bun.file(resolve(ROOT, file)).text());
 		if (offender) offenders.push(offender);
 	}
-	expect(offenders, "Animate with createPlayer() or whileLive(), and check isStill(), from @/lib/motion.").toEqual([]);
+	expect(
+		offenders,
+		"Animate with createPlayer() or whileLive(), and read motion with isStill() and onMotion(), from @/lib/motion.",
+	).toEqual([]);
 });
 
 test("invariant detectors reject injected violations", () => {
@@ -156,6 +161,15 @@ test("invariant detectors reject injected violations", () => {
 	const imports = 'import { whileLive } from "@/lib/motion";\n';
 	expect(findMotionBypass("src/components/a.tsx", reads)).toContain("prefers-reduced-motion");
 	expect(findMotionBypass("src/components/a.tsx", imports + reads)).toContain("prefers-reduced-motion");
+	expect(findMotionBypass("src/layouts/a.astro", `<script>\n${imports}${reads};\n</script>`)).toContain(
+		"prefers-reduced-motion",
+	);
+	expect(
+		findMotionBypass("src/layouts/a.astro", "<style>.a { @variant still { opacity: 1; } }</style>"),
+	).toBeUndefined();
+	expect(
+		findMotionBypass("src/layouts/a.astro", `<script>\n${imports}document.addEventListener("motion", run);\n</script>`),
+	).toContain("onMotion");
 	expect(findMotionBypass("src/lib/motion.ts", reads)).toBeUndefined();
 	expect(findMotionBypass("src/components/a.tsx", loops)).toContain("requestAnimationFrame");
 	expect(findMotionBypass("src/components/a.astro", loops)).toContain("requestAnimationFrame");

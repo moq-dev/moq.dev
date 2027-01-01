@@ -30,6 +30,7 @@ const PAGES = [
 	"/conferencing",
 	"/blog",
 	"/blog/rind",
+	"/blog/2027",
 	"/blog/webrtc-is-still-the-problem",
 ] as const;
 const DEMOS: Partial<Record<(typeof PAGES)[number], string>> = {
@@ -52,6 +53,7 @@ const NO_TRANSPORT_PAGES = new Set([
 	"/conferencing",
 	"/blog",
 	"/blog/rind",
+	"/blog/2027",
 ]);
 const VIEWPORTS = [
 	{ name: "desktop", width: 1280, height: 800 },
@@ -61,10 +63,14 @@ const EXTERNAL_HOSTS = new Set([
 	"api.github.com",
 	"discord.com",
 	"cdn.kixel.ai",
+	"kixel.ai",
 	"moq.pub",
 	"moq.watch",
 	"challenges.cloudflare.com",
 ]);
+// The demos <KixelEmbed> frames in /blog/2027, and the height their stand-ins report.
+const KIXEL_EMBEDS = ["https://kixel.ai/embed/globe", "https://kixel.ai/embed/simulator"];
+const KIXEL_HEIGHT = 777;
 const RELAY_HOSTS = new Set(["cdn.kixel.ai"]);
 
 type SmokeState = {
@@ -78,6 +84,11 @@ type ConsoleMessage = { type(): string; text(): string };
 type RequestFailure = { errorText?: string } | null;
 type PageRequest = { url(): string; failure(): RequestFailure };
 type PageResponse = { url(): string; status(): number };
+type EmbedFrame = {
+	url(): string;
+	evaluate(run: () => unknown): Promise<unknown>;
+	waitForFunction(run: (count: number) => boolean, count: number, options: { polling: number }): Promise<unknown>;
+};
 type Route = { request(): PageRequest; continue(): Promise<void>; fulfill(options: unknown): Promise<void> };
 
 const stateScript = () => {
@@ -194,6 +205,7 @@ const stateScript = () => {
 declare global {
 	interface Window {
 		__moqSmoke: SmokeState;
+		received: unknown[]; // in a KIXEL_EMBEDS stand-in
 	}
 }
 
@@ -267,6 +279,16 @@ function externalResponse(url: URL): { body: string; contentType: string } {
 				contentType: "text/javascript",
 			};
 		}
+		if (KIXEL_EMBEDS.includes(url.href)) {
+			return {
+				body: `<!doctype html><title>smoke embed</title><script>
+					window.received = [];
+					addEventListener("message", ({ source, data }) => source === parent && received.push(data));
+					parent.postMessage({ kixel: { height: ${KIXEL_HEIGHT} } }, "*");
+				</script>`,
+				contentType: "text/html",
+			};
+		}
 		return { body: "<!doctype html><title>smoke iframe</title>", contentType: "text/html" };
 	}
 	if (url.pathname.endsWith(".css") || url.hostname === "fonts.googleapis.com")
@@ -326,44 +348,47 @@ try {
 				}
 				await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 
-				const layout = await page.evaluate(() => {
-					const rect = (element: Element) => element.getBoundingClientRect();
-					const intersects = (a: DOMRect, b: DOMRect) =>
-						a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-					const cat = document.querySelector("footer .cat");
-					const catRect = cat ? rect(cat) : undefined;
-					const navOverlap = catRect
-						? [...document.querySelectorAll("nav")].some((nav) => {
-								const navRect = rect(nav);
-								return navRect.width > 0 && navRect.height > 0 && intersects(catRect, navRect);
-							})
-						: false;
-					return {
-						horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-						navOverlap,
-					};
-				});
-				if (layout.horizontalOverflow) failure(name, "horizontal overflow");
-				if (layout.navOverlap) failure(name, "footer cat overlaps navigation");
+				const checkQuiet = async () => {
+					const layout = await page.evaluate(() => {
+						const rect = (element: Element) => element.getBoundingClientRect();
+						const intersects = (a: DOMRect, b: DOMRect) =>
+							a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+						const cat = document.querySelector("footer .cat");
+						const catRect = cat ? rect(cat) : undefined;
+						const navOverlap = catRect
+							? [...document.querySelectorAll("nav")].some((nav) => {
+									const navRect = rect(nav);
+									return navRect.width > 0 && navRect.height > 0 && intersects(catRect, navRect);
+								})
+							: false;
+						return {
+							horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+							navOverlap,
+						};
+					});
+					if (layout.horizontalOverflow) failure(name, "horizontal overflow");
+					if (layout.navOverlap) failure(name, "footer cat overlaps navigation");
 
-				if (NO_TRANSPORT_PAGES.has(path)) {
-					const transport = await page.evaluate(() => ({
-						webSockets: window.__moqSmoke.webSockets,
-						webSocketStreams: window.__moqSmoke.webSocketStreams,
-						webTransports: window.__moqSmoke.webTransports,
-					}));
-					if (
-						transport.webSockets.length ||
-						transport.webSocketStreams.length ||
-						transport.webTransports.length ||
-						relayRequests.length
-					) {
-						failure(name, `opened transport on non-player page ${JSON.stringify({ transport, relayRequests })}`);
+					if (NO_TRANSPORT_PAGES.has(path)) {
+						const transport = await page.evaluate(() => ({
+							webSockets: window.__moqSmoke.webSockets,
+							webSocketStreams: window.__moqSmoke.webSocketStreams,
+							webTransports: window.__moqSmoke.webTransports,
+						}));
+						if (
+							transport.webSockets.length ||
+							transport.webSocketStreams.length ||
+							transport.webTransports.length ||
+							relayRequests.length
+						) {
+							failure(name, `opened transport on non-player page ${JSON.stringify({ transport, relayRequests })}`);
+						}
 					}
-				}
 
-				const capture = await page.evaluate(() => window.__moqSmoke.media);
-				if (capture.length) failure(name, `capture before click ${capture.join(", ")}`);
+					const capture = await page.evaluate(() => window.__moqSmoke.media);
+					if (capture.length) failure(name, `capture before click ${capture.join(", ")}`);
+				};
+				await checkQuiet();
 
 				if (path === "/publish") {
 					const iframe = page.locator('iframe[title="MoQ publisher"]');
@@ -442,6 +467,54 @@ try {
 							document.querySelector<HTMLVideoElement>("button.meme video")?.paused === false,
 					);
 					await pauseMotion("the meme video");
+				}
+
+				if (path === "/blog/2027") {
+					const frames: EmbedFrame[] = [];
+					for (const [i, src] of KIXEL_EMBEDS.entries()) {
+						await center(".kixel-embed", i);
+						const embed = page.locator(".kixel-embed").nth(i);
+						await embed.and(page.locator(".live")).waitFor();
+						const frame: EmbedFrame = await (await embed.locator("iframe").elementHandle()).contentFrame();
+						if (frame.url() !== src) failure(name, `embed ${i + 1} framed ${frame.url()}, not ${src}`);
+						if (await embed.locator("iframe").evaluate((iframe: HTMLIFrameElement) => iframe.inert))
+							failure(name, `${src} is live but still inert`);
+						const height = await embed.evaluate((element: HTMLElement) =>
+							element.dataset.fit === "true" ? element.offsetHeight : undefined,
+						);
+						if (height !== undefined && height !== KIXEL_HEIGHT)
+							failure(name, `${src} asked for ${KIXEL_HEIGHT}px and got ${height}px`);
+						frames.push(frame);
+					}
+					if ((await page.locator(".kixel-embed").count()) !== frames.length)
+						failure(name, `expected ${frames.length} embeds`);
+
+					// Each hears its state once live, then each change to the OS setting or the site's toggle.
+					const expected: unknown[] = [];
+					const hears = async (paused: boolean) => {
+						expected.push({ kixel: { paused } });
+						for (const frame of frames) {
+							// On a timer, as an offscreen frame gets no animation frames. A timeout fails below with what it heard.
+							await frame
+								.waitForFunction((count: number) => window.received.length >= count, expected.length, { polling: 50 })
+								.catch(() => {});
+							const received = JSON.stringify(await frame.evaluate(() => window.received));
+							if (received !== JSON.stringify(expected))
+								failure(name, `${frame.url()} heard ${received}, not ${JSON.stringify(expected)}`);
+						}
+					};
+					await hears(false);
+					await page.emulateMedia({ reducedMotion: "reduce" });
+					await hears(true);
+					await page.emulateMedia({ reducedMotion: "no-preference" });
+					await hears(false);
+					await pauseMotion("the embeds");
+					await hears(true);
+					await toggleMotion();
+					await hears(false);
+
+					// Again, now that both are live and resized.
+					await checkQuiet();
 				}
 
 				if (path === "/blog/webrtc-is-still-the-problem") {

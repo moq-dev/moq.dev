@@ -21,7 +21,6 @@ Decided 2027-01-01 (maintainer): ✅ wait for the live embeds (rejected: releasi
 ## Required
 
 - [/quest/m0/harden-deploy-pipeline.md](/quest/m0/harden-deploy-pipeline.md) - fixes the 30s deploy-smoke propagation-lag rollback before releasing `#505` to `moq.dev`
-- [/quest/m0/harden-2027-post-and-motion-gate.md](/quest/m0/harden-2027-post-and-motion-gate.md) - deletes unused `kixel-ai` assets and adds Chromium smoke coverage for `/blog/2027` before release
 
 ## Waiting
 

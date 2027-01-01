@@ -5,7 +5,7 @@ import KixelEmbed from "@/components/kixel-embed.astro";
 ---
 
 <div class="kixel-hero not-prose" data-md-ignore>
-	<a href="https://kixel.ai" aria-label="Kixel" data-loop><Fragment set:html={logo} /></a>
+	<a href={import.meta.env.PUBLIC_KIXEL_URL ?? "https://kixel.ai"} aria-label="Kixel" data-loop><Fragment set:html={logo} /></a>
 	<KixelEmbed name="globe" title="Agents streaming to each other across a planet" class="globe">
 		<img src="/blog/kixel-ai/globe.webp" alt="" />
 	</KixelEmbed>
