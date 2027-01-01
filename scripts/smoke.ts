@@ -380,11 +380,6 @@ try {
 						toggle.click();
 						return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 					});
-				// The plain-DOM voice cat keeps one requestAnimationFrame alive while its
-				// shadow root is connected, even when motion is paused. Site-owned canvas
-				// loops and videos must still stop completely.
-				// Keep the temporary moq-cat allowance until moq-dev/demos#126 lands.
-				const maxFrames = demo === "moq-cat" || demo === "moq-voice" ? 1 : 0;
 				const pauseMotion = async (what: string) => {
 					await toggleMotion();
 					const paused = await page.evaluate(() => ({
@@ -392,7 +387,7 @@ try {
 						frames: window.__moqSmoke.activeAnimationFrames.size,
 						videos: [...document.querySelectorAll("video")].filter((video) => !video.paused).length,
 					}));
-					if (!paused.still || paused.frames > maxFrames || paused.videos)
+					if (!paused.still || paused.frames || paused.videos)
 						failure(name, `motion did not pause ${what} cleanly ${JSON.stringify(paused)}`);
 				};
 
@@ -465,9 +460,9 @@ try {
 					// A diagram's own play button still works with motion off, until it leaves the screen.
 					await button(count - 1, "Play").click();
 					await button(count - 1, "Pause").waitFor();
-					await page.waitForFunction((max: number) => window.__moqSmoke.activeAnimationFrames.size > max, maxFrames);
+					await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size > 0);
 					await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-					await page.waitForFunction((max: number) => window.__moqSmoke.activeAnimationFrames.size <= max, maxFrames);
+					await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size === 0);
 				}
 
 				await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
