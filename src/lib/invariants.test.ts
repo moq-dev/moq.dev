@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -71,6 +71,27 @@ export function findMotionBypass(path: string, source: string): string | undefin
 		return `${path}: calls requestAnimationFrame without @/lib/motion`;
 }
 
+// Ways a stylesheet would make Tailwind scan files outside src/, which can change the CSS without a deploy.
+export function findUnscopedTailwind(path: string, source: string): string[] {
+	const css = source.replace(/\/\*[\s\S]*?\*\//g, "");
+	const src = resolve(ROOT, "src");
+	const outside = (spec: string) => {
+		const target = resolve(ROOT, dirname(path), spec);
+		return target !== src && !target.startsWith(`${src}/`);
+	};
+
+	const offenders: string[] = [];
+	for (const [rule, options] of css.matchAll(/@import\s+(?:url\(\s*)?["']?tailwindcss\b([^;]*)(?:;|$)/g)) {
+		const base = options.match(/\bsource\(\s*(["'])(.*?)\1\s*\)/)?.[2];
+		if (base === undefined || outside(base)) offenders.push(`${path}: ${rule}`);
+	}
+	// `@source not` and `@source inline()` scan no files.
+	for (const [rule, , spec] of css.matchAll(/@source\s+(["'])(.*?)\1/g)) {
+		if (outside(spec)) offenders.push(`${path}: ${rule}`);
+	}
+	return offenders;
+}
+
 test("thin shell: .gitmodules never re-adds a moq submodule", async () => {
 	const gitmodulesPath = resolve(ROOT, ".gitmodules");
 	if (!existsSync(gitmodulesPath)) return;
@@ -131,6 +152,21 @@ test("motion toggle: every animation goes through src/lib/motion.ts", async () =
 	).toEqual([]);
 });
 
+test("Tailwind scans only src/", async () => {
+	const entry = await Bun.file(resolve(ROOT, "src/layouts/global.css")).text();
+	expect(entry).toContain('@import "tailwindcss" source(');
+
+	const offenders: string[] = [];
+	const glob = new Bun.Glob("src/**/*.{css,astro}");
+	for await (const file of glob.scan({ cwd: ROOT })) {
+		offenders.push(...findUnscopedTailwind(file, await Bun.file(resolve(ROOT, file)).text()));
+	}
+	expect(
+		offenders,
+		'Import Tailwind with source("../") so quest/, docs, and tools/ edits never change the built CSS (#513).',
+	).toEqual([]);
+});
+
 test("invariant detectors reject injected violations", () => {
 	expect(findDisallowedSubmodules('[submodule "moq"]\n\tpath = moq\n[submodule "demos"]\n\tpath = demos\n')).toEqual([
 		"moq",
@@ -174,4 +210,21 @@ test("invariant detectors reject injected violations", () => {
 	expect(findMotionBypass("src/components/a.tsx", loops)).toContain("requestAnimationFrame");
 	expect(findMotionBypass("src/components/a.astro", loops)).toContain("requestAnimationFrame");
 	expect(findMotionBypass("src/components/a.tsx", imports + loops)).toBeUndefined();
+
+	const tailwind = (css: string) => findUnscopedTailwind("src/layouts/a.css", css);
+	expect(tailwind('@import "tailwindcss" source("../");')).toEqual([]);
+	expect(tailwind('@import "tailwindcss" source("../"); @source "../pages"; @source not "../../quest";')).toEqual([]);
+	for (const css of [
+		'@import "tailwindcss";',
+		"@import 'tailwindcss'",
+		'@import url("tailwindcss");',
+		'@import "tailwindcss/utilities" layer(utilities);',
+		'@import "tailwindcss" /* source("../") */;',
+		'@import "tailwindcss" source(none);',
+		'@import "tailwindcss" source("../../");',
+		'@import "tailwindcss" source("../../src-old");',
+		'@import "tailwindcss" source("../"); @source "../../quest";',
+	]) {
+		expect(tailwind(css), css).toHaveLength(1);
+	}
 });
