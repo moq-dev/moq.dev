@@ -35,4 +35,4 @@ After tracing a drawn PNG, visually compare the PNG and SVG, then delete the PNG
 
 ## Cross-repo copies
 
-`moq.dev` owns the originals. The homepage library row links eight languages using seven SVGs from `public/icons/cards/` (C and C++ share `c.svg`), and `moq-dev/moq` keeps copies of those seven files in `doc/public/icons/languages/` so each site builds independently. `doc.moq.dev` has its own feature icons and player/publisher control icons.
+`moq.dev` owns the originals. The homepage library row links eight languages using eight SVGs from `public/icons/cards/`. `moq-dev/moq` currently keeps the seven documentation language icons used by its table in `doc/public/icons/languages/`; C++ remains text-only there until its docs icon is added. `doc.moq.dev` has its own feature icons and player/publisher control icons.

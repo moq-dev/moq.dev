@@ -80,7 +80,7 @@ const languages = [
 	{ name: "Python", icon: "python", href: "https://doc.moq.dev/lib/py/" },
 	{ name: "Go", icon: "go", href: "https://doc.moq.dev/lib/go/" },
 	{ name: "C", icon: "c", href: "https://doc.moq.dev/lib/c/" },
-	{ name: "C++", icon: "c", href: "https://doc.moq.dev/lib/cpp/" },
+	{ name: "C++", icon: "cpp", href: "https://doc.moq.dev/lib/cpp/" },
 ];
 
 // What visitors and coding agents check before adopting MoQ; doc.moq.dev holds the answers.
@@ -259,14 +259,15 @@ const useCases = [
 						languages.map((language) => (
 							<a
 								href={language.href}
-								class="group inline-flex items-center gap-2 text-[0.92rem] text-ink-2 transition-colors hover:text-ink"
+								aria-label={language.name}
+								title={language.name}
+								class="group inline-flex size-8 items-center justify-center rounded-md text-ink-2 transition-colors hover:text-ink"
 							>
 								<img
 									src={`/icons/cards/${language.icon}.svg`}
-									class="boil h-6 w-6 object-contain"
-									alt=""
+									class="boil size-6 object-contain"
+									alt={language.name}
 								/>
-								<span>{language.name}</span>
 							</a>
 						))
 					}
