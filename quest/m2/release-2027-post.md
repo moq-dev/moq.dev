@@ -16,6 +16,12 @@ Non-goals: editing frozen/landed `src/pages/blog/2027.mdx` prose, building `kixe
 2. Use the draft release PR, [#505](https://github.com/moq-dev/moq.dev/pull/505). `release` took backports (#481, #502) that conflict with `main` but are all on `main` already, so its branch `release-2027` merges `release` back in with `main`'s side. Before handing it over, merge the latest `main` into that branch, confirm its tree equals `main` (`git diff origin/main release-2027` is empty), and add the validation receipts. The maintainer approves the merge; land it as a merge commit, never a squash.
 3. After `release`'s `.github/workflows/deploy.yml` finishes (preview smoke -> 100% promotion -> public smoke) and `https://moq.dev/blog/2027` serves both live embeds, open a cleanup PR on `main` deleting `quest/m2/release-2027-post.md` with `Closes #493`.
 
+## Required
+
+- [/quest/m0/fix-demo-stage-link-and-external-probes.md](/quest/m0/fix-demo-stage-link-and-external-probes.md) - removes the broken `demo.moq.dev/stage` 404 link on `/demo` before release
+- [/quest/m0/harden-deploy-pipeline.md](/quest/m0/harden-deploy-pipeline.md) - fixes the 30s deploy-smoke propagation-lag rollback before releasing `#505` to `moq.dev`
+- [/quest/m0/harden-2027-post-and-motion-gate.md](/quest/m0/harden-2027-post-and-motion-gate.md) - deletes unused `kixel-ai` assets and adds Chromium smoke coverage for `/blog/2027` before release
+
 ## Waiting
 
 - kixel.ai: https://kixel.ai/embed/globe and https://kixel.ai/embed/simulator are live (HTTP 200, CSP `frame-ancestors` allows `https://moq.dev`, no `X-Frame-Options: DENY`) and post `{ kixel: { height } }` so `KixelEmbed` activates `.live` on `/blog/2027`. Check: `curl -fsSI https://kixel.ai/embed/globe` and `curl -fsSI https://kixel.ai/embed/simulator` return HTTP 200 with `frame-ancestors` allowing `https://moq.dev`, and a live-build Chromium check (routing `https://moq.dev` to `just prod live --port 0` if `http://localhost:*` is not in `frame-ancestors`) confirms both `.kixel-embed` elements gain `.live`.
