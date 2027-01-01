@@ -2,11 +2,13 @@
 
 ## Goal
 
-Ship `/blog/2027` and the restored live `kixel.ai` site branding to production `moq.dev` via a merge-commit PR from `main` to `release` once `kixel.ai`'s embeds, `doc.kixel.ai/upgrade`, and PR #487 are verified ready, then confirm live deploy and embeds before deleting this quest.
+Ship `/blog/2027` and the restored live `kixel.ai` site branding to production `moq.dev` via a merge-commit PR from `main` to `release` once `kixel.ai`'s embeds are verified ready, then confirm live deploy and embeds before deleting this quest.
 
-Non-goals: editing frozen/landed `src/pages/blog/2027.mdx` prose, building `kixel.ai` embeds or `doc.kixel.ai/upgrade` in this repo, or merging/pushing to `release` or running manual `just deploy live` without explicit maintainer approval.
+Non-goals: editing frozen/landed `src/pages/blog/2027.mdx` prose, building `kixel.ai` embeds in this repo, or merging/pushing to `release` or running manual `just deploy live` without explicit maintainer approval.
 
 ## Plan
+
+Decided 2027-01-01 (maintainer): ✅ wait for the live embeds (rejected: releasing with still images; releasing without the post). ✅ No migration notes gate: the maintainer chose to delete `doc.kixel.ai/upgrade` instead of publishing a trimmed version.
 
 1. Run pre-release checks on `main`:
    - Confirm `just ci` passes on `main`.
@@ -25,7 +27,6 @@ Non-goals: editing frozen/landed `src/pages/blog/2027.mdx` prose, building `kixe
 ## Waiting
 
 - kixel.ai: https://kixel.ai/embed/globe and https://kixel.ai/embed/simulator are live (HTTP 200, CSP `frame-ancestors` allows `https://moq.dev`, no `X-Frame-Options: DENY`) and post `{ kixel: { height } }` so `KixelEmbed` activates `.live` on `/blog/2027`. Check: `curl -fsSI https://kixel.ai/embed/globe` and `curl -fsSI https://kixel.ai/embed/simulator` return HTTP 200 with `frame-ancestors` allowing `https://moq.dev`, and a live-build Chromium check (routing `https://moq.dev` to `just prod live --port 0` if `http://localhost:*` is not in `frame-ancestors`) confirms both `.kixel-embed` elements gain `.live`.
-- Maintainer (action): confirm the trimmed `moq.pro` -> `kixel.ai` migration notes are published at https://doc.kixel.ai/upgrade. On 2027-01-01 the live page was far too long and covered a management API that was never released; the trimmed page starts with "Switch over" and has no `/v1` section (HTTP 200 alone cannot confirm it is live).
 
 ## Closes
 
