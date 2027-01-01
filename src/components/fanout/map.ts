@@ -11,7 +11,7 @@
 // - Drag any relay or endpoint to rewire the mesh in real time (not by touch, which scrolls the page).
 import { createCanvasLoop } from "@/components/home/canvas";
 import { drawIcon, loadIcon } from "@/components/home/icons";
-import { bridgeRelays } from "@/components/home/relays";
+import { bfsTreeEdges, bridgeRelays, pairKey, shortestRelayPath } from "@/components/home/relays";
 
 export type Kind = "video" | "audio" | "data";
 
@@ -142,7 +142,6 @@ type HitTarget = { type: "relay"; node: RelayNode } | { type: "endpoint"; node: 
 
 const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
-const pairKey = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 
 function bowControl(a: { x: number; y: number }, b: { x: number; y: number }, seed: number) {
 	const mx = (a.x + b.x) / 2;
@@ -568,7 +567,7 @@ export function mount(root: HTMLElement) {
 		const src = pick(endpoints);
 		const dst = pick(endpoints);
 		if (src.id === dst.id || src.relay === dst.relay) return;
-		const path = shortestRelayPath(src.relay, dst.relay);
+		const path = shortestRelayPath(relays, src.relay, dst.relay);
 		if (!path || path.length < 2) return;
 		const firstRelay = relayById(path[0]);
 		if (!firstRelay) return;
@@ -589,29 +588,6 @@ export function mount(root: HTMLElement) {
 			hop: 0,
 			destEndpoint: dst.id,
 		});
-	}
-
-	function shortestRelayPath(startId: number, endId: number): number[] | null {
-		if (startId === endId) return [startId];
-		const prev = new Map<number, number>([[startId, -1]]);
-		const queue = [startId];
-		while (queue.length) {
-			const cur = queue.shift() as number;
-			if (cur === endId) break;
-			const r = relayById(cur);
-			if (!r?.online) continue;
-			for (const nxt of r.links) {
-				if (prev.has(nxt)) continue;
-				const nr = relayById(nxt);
-				if (!nr?.online) continue;
-				prev.set(nxt, cur);
-				queue.push(nxt);
-			}
-		}
-		if (!prev.has(endId)) return null;
-		const path: number[] = [];
-		for (let c: number | undefined = endId; c !== undefined && c !== -1; c = prev.get(c)) path.unshift(c);
-		return path;
 	}
 
 	function arrive(p: Packet) {
@@ -1003,27 +979,8 @@ export function mount(root: HTMLElement) {
 		ctx.fillRect(0, 0, w, h);
 
 		// Compute hovered shortest-path tree preview if hovering a node.
-		const previewRelayEdges = new Set<string>();
-		let previewRelayId = -1;
-		if (hovered) {
-			previewRelayId = hovered.type === "relay" ? hovered.node.id : hovered.node.relay;
-			const start = relayById(previewRelayId);
-			if (start?.online) {
-				const seen = new Set([start.id]);
-				const q = [start.id];
-				while (q.length) {
-					const cur = q.shift() as number;
-					const r = relayById(cur);
-					if (!r) continue;
-					for (const nxt of r.links) {
-						if (seen.has(nxt)) continue;
-						seen.add(nxt);
-						previewRelayEdges.add(pairKey(cur, nxt));
-						q.push(nxt);
-					}
-				}
-			}
-		}
+		const previewRelayId = hovered ? (hovered.type === "relay" ? hovered.node.id : hovered.node.relay) : -1;
+		const previewRelayEdges = bfsTreeEdges(relays, previewRelayId);
 
 		// 1. Endpoint access links.
 		for (const e of endpoints) {

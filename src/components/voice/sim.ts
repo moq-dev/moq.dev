@@ -80,12 +80,12 @@ export function head(segments: Segment[], t: number): number {
 	return pos;
 }
 
-// When consumption reaches media timestamp `ts`, the inverse of head().
+// When consumption reaches media timestamp `ts`, the inverse of head(). Past the last segment, when that one ends.
 export function reach(segments: Segment[], ts: number): number | undefined {
-	const s = segments.find((s) => ts < s.ts + FRAME);
+	const s = segments.find((s) => ts < s.ts + FRAME) ?? segments.at(-1);
 	if (s?.lost !== undefined) return s.lost;
 	if (s?.start === undefined || s.done === undefined) return undefined;
-	return s.start + ((s.done - s.start) * Math.max(0, ts - s.ts)) / FRAME;
+	return s.start + (s.done - s.start) * Math.min(1, Math.max(0, ts - s.ts) / FRAME);
 }
 
 function round(n: number): number {

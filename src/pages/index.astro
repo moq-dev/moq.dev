@@ -4,20 +4,9 @@ import FanoutMap from "@/components/fanout/map.astro";
 import EdgeBg from "@/components/home/edge-bg.astro";
 import StreamsBg from "@/components/home/streams-bg.astro";
 import Layout from "@/layouts/global.astro";
+import { posts, shortDate } from "@/lib/posts";
 
-interface Post {
-	frontmatter: { title: string; description: string; date: string; cover: string };
-	url: string;
-}
-
-const posts = Object.values(import.meta.glob<Post>("./blog/*.mdx", { eager: true }))
-	.sort((a, b) => Date.parse(b.frontmatter.date) - Date.parse(a.frontmatter.date))
-	.slice(0, 5);
-
-const [leadPost, ...recentPosts] = posts;
-
-const formatDate = (date: string) =>
-	new Date(date).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+const [leadPost, ...recentPosts] = posts.slice(0, 5);
 
 const proUrl = import.meta.env.MODE === "staging" ? "https://kixel.wtf" : "https://kixel.ai";
 
@@ -421,7 +410,7 @@ const useCases = [
 								/>
 							</div>
 							<div class="p-5 sm:p-6">
-								<span class="label">{formatDate(leadPost.frontmatter.date)}</span>
+								<span class="label">{shortDate(leadPost.frontmatter.date)}</span>
 								<h3 class="display mt-1.5 text-[1.45rem] transition-colors group-hover:text-accent-ink">
 									{leadPost.frontmatter.title}
 								</h3>
@@ -451,7 +440,7 @@ const useCases = [
 										<h3 class="font-semibold leading-snug text-ink transition-colors group-hover:text-accent-ink">
 											{post.frontmatter.title}
 										</h3>
-										<span class="label shrink-0">{formatDate(post.frontmatter.date)}</span>
+										<span class="label shrink-0">{shortDate(post.frontmatter.date)}</span>
 									</div>
 									<p class="mt-1 line-clamp-2 text-[0.86rem] leading-relaxed text-ink-3">
 										{post.frontmatter.description}

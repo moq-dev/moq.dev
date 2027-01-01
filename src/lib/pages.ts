@@ -2,6 +2,7 @@
 // pages and a new one lands in both without an edit here. URLs end in a slash, as the layout declares them canonical.
 
 import { parseFrontmatter } from "astro/markdown";
+import { layoutProps } from "./layout-props";
 import { SITE, SITE_DESCRIPTION } from "./site";
 
 const sources = import.meta.glob<string>("../pages/**/*.{astro,mdx}", {
@@ -30,12 +31,6 @@ function text(value: unknown): string | undefined {
 	return value;
 }
 
-// A page built from a component passes its title and description as props.
-function prop(source: string, key: string): string | undefined {
-	const value = source.match(new RegExp(`\\s${key}="((?:[^"\\\\]|\\\\.)*)"`, "m"))?.[1];
-	return value === undefined ? undefined : JSON.parse(`"${value}"`);
-}
-
 /** The home page, the other pages by path, then the blog posts newest first. */
 export function pages(): Page[] {
 	const found = Object.entries(sources).flatMap(([file, source]): Page[] => {
@@ -46,14 +41,16 @@ export function pages(): Page[] {
 		const data: Record<string, unknown> | undefined = file.endsWith(".mdx")
 			? parseFrontmatter(source).frontmatter
 			: undefined;
-		const title = data ? text(data.title) : prop(source, "title");
+		const { title, description } = data
+			? { title: text(data.title), description: text(data.description) }
+			: layoutProps(file, source);
 		if (!title) throw new Error(`pages: ${file} has no title`);
 
 		return [
 			{
 				url: `${SITE}${path.replace(/\/index$/, "")}/`,
 				title,
-				description: data ? text(data.description) : prop(source, "description") || undefined,
+				description: description || undefined,
 				date: text(data?.date),
 				updated: text(data?.updated),
 				blog: path.startsWith("/blog/") && path !== "/blog/index",
