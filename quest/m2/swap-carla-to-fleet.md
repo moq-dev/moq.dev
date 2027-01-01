@@ -46,6 +46,13 @@ Settled decisions:
   `fleet-worker.service` (rejected: folding `#455` into
   `quest/m1/bump-demos-submodule.md`).
 
+- Decided 2026-12-31 (maintainer, [moq-dev/demos#141](https://github.com/moq-dev/demos/pull/141)
+  and [#455](https://github.com/moq-dev/moq.dev/issues/455)): ✅ keep CARLA live
+  on `moq.dev` until the Fleet polish quests land, deploy, and ship a bumped
+  `@moq/demo-fleet` (rejected: swapping as soon as Fleet was live). The swap
+  itself is built and waiting in
+  [#497](https://github.com/moq-dev/moq.dev/pull/497).
+
 Steps:
 
 1. Swap `"demos/carla/web"` and `"@moq/demo-carla": "workspace:*"` in
@@ -116,7 +123,7 @@ Steps:
 
 ## Waiting
 
-- moq-dev/demos: live `moq-fleet-worker` (`fleet-worker.service`) is running and publishing `fleet/status` on `cdn.kixel.ai/demo`. Check: `curl -fsS https://cdn.kixel.ai/announced/demo | grep -qx 'fleet/status'` and `curl -fsS https://cdn.kixel.ai/fetch/demo/fleet/status/status` returns HTTP 200 Fleet status JSON.
+- moq-dev/demos: the Fleet polish quests (`fleet-remove-estop`, `fleet-physics-collision-and-autonomy`, `fleet-visual-overhaul`, `fleet-minimap-and-ui-redesign`) have landed, the updated worker and simulator are deployed to `nixos`, and a bumped `@moq/demo-fleet` is published. Check: none of those four files remain under `quest/m2/` on `moq-dev/demos@main`, `npm view @moq/demo-fleet version` reports `0.2.0` or newer, and `https://cdn.kixel.ai/announced/demo` lists `fleet/status`.
 
 ## Closes
 

@@ -24,6 +24,12 @@ dropped the `moq` submodule), gated on
 iframe-embedding `/boy`/`/carla`/`/voice` from hosted demo origins; keeping
 the `demos` git submodule).
 
+Decided 2027-01-01 (orchestrator, /quest-run): ✅ require the Fleet swap first.
+[moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) closed with
+`@moq/demo-boy`, `@moq/demo-fleet`, `@moq/demo-voice`, `@moq/demo-stage`, and
+`@moq/demo-ui` on npm, but it dropped `@moq/demo-carla`, which `/carla` still
+mounts (rejected: starting now, which would leave `/carla` without a package).
+
 Steps:
 
 - Remove `workspaces` from root `package.json` and replace `"workspace:*"`
@@ -62,10 +68,6 @@ Steps:
     `/blog/webrtc-is-still-the-problem` in `just dev` / `just smoke` and
     `wrangler dev` for `/voice/token`.
 
-## Waiting
+## Required
 
-- moq-dev/demos: [moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) publishes `@moq/demo-boy`, `@moq/demo-fleet` (or `@moq/demo-carla` if Fleet has not replaced it yet), `@moq/demo-voice`, and the shared UI package (`@moq-demos/ui` / `@moq/demo-ui`) to npm with built JS, `.d.ts`, CSS, `./worker`, and `./vite-plugin-moq-assets` exports. Check: `bun info` resolves published versions on npm for each mounted `@moq/demo-*` package and the UI package compatible with `package.json`'s `@moq/*` range.
-
-## Related
-
-- [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - swaps `@moq/demo-carla` for `@moq/demo-fleet`
+- [/quest/m2/swap-carla-to-fleet.md](/quest/m2/swap-carla-to-fleet.md) - swaps `@moq/demo-carla`, which will never be on npm, for the published `@moq/demo-fleet`
