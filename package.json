@@ -13,7 +13,7 @@
 		"@moq/demo-boy": "workspace:*",
 		"@moq/demo-carla": "workspace:*",
 		"@moq/demo-voice": "workspace:*",
-		"@moq/publish": "^0.22.1",
+		"@moq/publish": "^0.22.2",
 		"@moq/watch": "^0.22.1",
 		"astro": "^7.5.3",
 		"solid-js": "^1.9.21"
@@ -24,6 +24,8 @@
 		"@astrojs/solid-js": "7.1.6",
 		"@astrojs/ts-content-mapper": "^0.2.1",
 		"@biomejs/biome": "^2.6.12",
+		"@moq/auth": "^0.22.1",
+		"@moq/demo-ui": "workspace:*",
 		"@moq/hang": "^0.22.2",
 		"@tailwindcss/forms": "^0.5.11",
 		"@tailwindcss/typography": "^0.5.20",

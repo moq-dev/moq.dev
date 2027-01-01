@@ -1,5 +1,17 @@
 ---
-import VoiceDemo from "@moq/demo-voice";
+const relay = import.meta.env.PUBLIC_VOICE_RELAY_URL;
+const project = import.meta.env.PUBLIC_VOICE_PROJECT;
+const url = relay && project ? new URL(`/${project}`, relay).href : undefined;
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
 ---
 
-<VoiceDemo client:only="solid-js" />
+<moq-voice full url={url} site-key={siteKey}></moq-voice>
+
+<script>
+	import { assets as publishAssets } from "@moq/publish";
+	import { assets as watchAssets } from "@moq/watch";
+
+	publishAssets("/assets/");
+	watchAssets("/assets/");
+	await import("@moq/demo-voice/element");
+</script>

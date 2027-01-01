@@ -35,6 +35,25 @@ const send = (url: string, env: ReturnType<typeof assets> & { NOINDEX?: boolean 
 const markdown = { headers: { Accept: "text/markdown" } };
 
 describe("fetch", () => {
+	test("rejects non-JSON voice token requests", async () => {
+		const res = await send("https://moq.dev/voice/token", assets(), {
+			method: "POST",
+			headers: { "Content-Type": "text/plain" },
+			body: "challenge",
+		});
+		expect(res.status).toBe(415);
+	});
+
+	test("rejects an unconfigured voice token endpoint", async () => {
+		const res = await send("https://moq.dev/voice/token", assets(), {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: "{}",
+		});
+		expect(res.status).toBe(503);
+		expect(await res.json()).toEqual({ error: "unconfigured" });
+	});
+
 	test("serves a vanity import path", async () => {
 		const env = assets();
 		const res = await send("https://moq.dev/moq?go-get=1", env);

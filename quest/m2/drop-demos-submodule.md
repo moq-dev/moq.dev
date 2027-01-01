@@ -60,10 +60,6 @@ Steps:
     `/blog/webrtc-is-still-the-problem` in `just dev` / `just smoke` and
     `wrangler dev` for `/voice/token`.
 
-## Required
-
-- [/quest/m1/bump-demos-submodule.md](/quest/m1/bump-demos-submodule.md) - migrates `<VoiceDemo>`/`<Cat>`, `src/lib/media.ts`, and Turnstile config to `moq-dev/demos@main`'s plain-DOM exports before swapping to npm packages published from `main`
-
 ## Waiting
 
 - moq-dev/demos: [moq-dev/demos#89](https://github.com/moq-dev/demos/issues/89) publishes `@moq/demo-boy`, `@moq/demo-fleet` (or `@moq/demo-carla` if Fleet has not replaced it yet), `@moq/demo-voice`, and the shared UI package (`@moq-demos/ui` / `@moq/demo-ui`) to npm with built JS, `.d.ts`, CSS, `./worker`, and `./vite-plugin-moq-assets` exports. Check: `bun info` resolves published versions on npm for each mounted `@moq/demo-*` package and the UI package compatible with `package.json`'s `@moq/*` range.

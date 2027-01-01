@@ -5,7 +5,7 @@ description: Try Media over QUIC live—multiplayer Game Boy, CARLA teleoperatio
 cover: /og/page/demo.png
 ---
 
-import Cat from "@moq/demo-voice/cat";
+import Cat from "@/components/cat.astro";
 
 # Demos
 
@@ -41,7 +41,7 @@ Click on any of them. That's what they're here for. Everything is open source!
 
 	<a href="/voice" class="group grid grid-cols-[5.5rem_1fr_1.25rem] items-center gap-5 border-b border-line px-2 py-5 text-ink transition-colors hover:bg-tint sm:grid-cols-[7rem_1fr_1.5rem]">
 		<div class="flex justify-center">
-			<Cat client:visible babble class="h-20 w-20" />
+			<Cat class="h-20 w-20" />
 		</div>
 		<div>
 			<div class="text-lg font-semibold group-hover:text-accent-ink">Voice AI</div>
