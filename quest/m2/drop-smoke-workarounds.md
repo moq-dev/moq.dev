@@ -4,7 +4,7 @@
 
 `scripts/smoke.ts` enforces strict browser smoke invariants with zero upstream-bug shims:
 
-- The `<moq-cat>` `paused.frames <= 1` exemption is deleted, so toggling motion off (`html.still`) requires `paused.frames === 0` across every tested page (including `/` and `/huh`).
+- The `<moq-cat>` / `<moq-voice>` `maxFrames` exemption is deleted, so toggling motion off (`html.still`) requires `paused.frames === 0` across every tested page (including `/`, `/huh`, and `/blog/webrtc-is-still-the-problem`).
 - The `window.addEventListener("unload", ...)` suppression monkey-patch in `stateScript` is deleted, and Chromium reports zero Permissions Policy console errors from `@moq/*`.
 
 Non-goals: modifying `demos/voice/src/cat.ts` or `@moq/net` inside this repository, or changing other smoke assertions.
@@ -18,7 +18,7 @@ Steps:
 1. Update the `demos` submodule (or `@moq/demo-voice` npm range if [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) has landed) to include the fix for [moq-dev/demos#126](https://github.com/moq-dev/demos/issues/126), and update `bun.lock` so `@moq/net` resolves to `>= 0.22.4` (which removed `unload` in [moq-dev/moq#14737](https://github.com/moq-dev/moq/pull/14737)), keeping single-version `@moq/*` resolution in `src/lib/package-versions.test.ts`.
 2. In `scripts/smoke.ts`:
    - Delete the `window.addEventListener` `"unload"` filter in `stateScript`.
-   - Restore the strict `paused.frames !== 0` check (removing the `<moq-cat>` `<= 1` allowance and its comment).
+   - Restore the strict `paused.frames !== 0` check in `pauseMotion` (removing `maxFrames` and its comment), and compare against 0 in the voice diagram check.
 3. Run `just ci` cleanly to verify all Chromium smoke checks pass with zero console errors and zero leaked animation frames.
 
 ## Waiting

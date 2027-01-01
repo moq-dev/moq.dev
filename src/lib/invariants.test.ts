@@ -57,6 +57,18 @@ export function isRasterAsset(path: string): boolean {
 	return RASTER_EXT.test(path);
 }
 
+// Why a source file's animation would ignore the site's motion toggle, if it would.
+export function findMotionBypass(path: string, source: string): string | undefined {
+	if (path === "src/lib/motion.ts" || path.endsWith(".test.ts")) return;
+	if (/\.tsx?$/.test(path) && source.includes("prefers-reduced-motion")) return `${path}: reads prefers-reduced-motion`;
+	if (
+		path.startsWith("src/components/") &&
+		/\brequestAnimationFrame\b/.test(source) &&
+		!/from\s+["']@\/lib\/motion["']/.test(source)
+	)
+		return `${path}: calls requestAnimationFrame without @/lib/motion`;
+}
+
 test("thin shell: .gitmodules never re-adds a moq submodule", async () => {
 	const gitmodulesPath = resolve(ROOT, ".gitmodules");
 	if (!existsSync(gitmodulesPath)) return;
@@ -104,6 +116,16 @@ test("hand-drawn art: public/drawn and public/icons contain only traced SVGs", a
 	).toEqual([]);
 });
 
+test("motion toggle: every animation goes through src/lib/motion.ts", async () => {
+	const offenders: string[] = [];
+	const glob = new Bun.Glob("src/**/*.{ts,tsx,astro}");
+	for await (const file of glob.scan({ cwd: ROOT })) {
+		const offender = findMotionBypass(file, await Bun.file(resolve(ROOT, file)).text());
+		if (offender) offenders.push(offender);
+	}
+	expect(offenders, "Animate with createPlayer() or whileLive(), and check isStill(), from @/lib/motion.").toEqual([]);
+});
+
 test("invariant detectors reject injected violations", () => {
 	expect(findDisallowedSubmodules('[submodule "moq"]\n\tpath = moq\n[submodule "demos"]\n\tpath = demos\n')).toEqual([
 		"moq",
@@ -128,4 +150,14 @@ test("invariant detectors reject injected violations", () => {
 	expect(hasMoqImport('import { createSignal } from "solid-js";')).toBe(false);
 	expect(isRasterAsset("public/drawn/cat.png")).toBe(true);
 	expect(isRasterAsset("public/icons/use-case/voice.svg")).toBe(false);
+
+	const reads = 'matchMedia("(prefers-reduced-motion: reduce)")';
+	const loops = "requestAnimationFrame(tick)";
+	const imports = 'import { whileLive } from "@/lib/motion";\n';
+	expect(findMotionBypass("src/components/a.tsx", reads)).toContain("prefers-reduced-motion");
+	expect(findMotionBypass("src/components/a.tsx", imports + reads)).toContain("prefers-reduced-motion");
+	expect(findMotionBypass("src/lib/motion.ts", reads)).toBeUndefined();
+	expect(findMotionBypass("src/components/a.tsx", loops)).toContain("requestAnimationFrame");
+	expect(findMotionBypass("src/components/a.astro", loops)).toContain("requestAnimationFrame");
+	expect(findMotionBypass("src/components/a.tsx", imports + loops)).toBeUndefined();
 });

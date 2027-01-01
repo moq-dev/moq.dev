@@ -45,7 +45,12 @@ const { src, label, class: className } = Astro.props;
 			if (video.muted) return;
 			// Restart so the sound lands on the punchline instead of mid-loop.
 			video.currentTime = 0;
-			video.play();
+			video.play().catch((e: DOMException) => {
+				// Stopping it before it started is no failure.
+				if (e.name === "AbortError") return;
+				setMuted(true);
+				console.error(`${video.src} didn't play`, e);
+			});
 		});
 
 		// Go quiet once it scrolls off screen, so it doesn't keep yelling from somewhere else on the page.

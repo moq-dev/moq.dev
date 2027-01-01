@@ -1,6 +1,7 @@
 // QUIC's per-packet crypto: every library's AES-128-GCM seal, as a ball bouncing once per packet.
 import { createSignal, For, onCleanup, onMount } from "solid-js";
-import { commit, days, Figure, frames, geomean, midscreen, name, reduced, time, times } from "./chart";
+import { createPlayer } from "@/lib/motion";
+import { commit, days, Figure, geomean, name, time, times } from "./chart";
 import data from "./data/libraries.json";
 
 type Host = (typeof data.hosts)[number];
@@ -49,8 +50,8 @@ export default function Quic() {
 		const n = Math.floor(bounces);
 		return n % 2 ? 1 - (bounces - n) : bounces - n;
 	};
-	let elapsed = 0;
-	const draw = (seconds: number) => {
+	let elapsed = 0; // seconds played
+	const draw = () => {
 		if (!figure) return;
 		const style = getComputedStyle(figure);
 		setCounts(
@@ -58,11 +59,15 @@ export default function Quic() {
 				const canvas = canvases[i];
 				const ctx = canvas.getContext("2d");
 				const hz = 1e9 / ns / SLOW;
-				const bounces = seconds * hz;
+				const bounces = elapsed * hz;
 				const n = Math.floor(bounces);
-				if (!ctx) return n;
 				const d = devicePixelRatio;
-				const { width: w, height: h } = canvas;
+				const w = Math.round(canvas.clientWidth * d);
+				const h = Math.round(canvas.clientHeight * d);
+				if (!ctx || !w || !h) return n;
+				// As many pixels as it covers, checked here since zooming can change the ratio but not the CSS size.
+				if (canvas.width !== w) canvas.width = w;
+				if (canvas.height !== h) canvas.height = h;
 				const wall = 4 * d;
 				const r = 6 * d;
 				const x = (p: number) => wall + r + p * (w - 2 * wall - 2 * r);
@@ -89,28 +94,19 @@ export default function Quic() {
 	};
 
 	onMount(() => {
-		const size = () => {
-			for (const canvas of canvases) {
-				canvas.width = canvas.clientWidth * devicePixelRatio;
-				canvas.height = canvas.clientHeight * devicePixelRatio;
-			}
-			draw(elapsed);
-		};
-		size();
-		addEventListener("resize", size);
-		let cancel = () => {};
-		onCleanup(() => {
-			removeEventListener("resize", size);
-			cancel();
+		// Observing a canvas reports its first size too, which draws it.
+		const resize = new ResizeObserver(draw);
+		for (const canvas of canvases) resize.observe(canvas);
+		onCleanup(() => resize.disconnect());
+
+		if (!figure) return;
+		const player = createPlayer(figure, {
+			tick: (dt) => {
+				elapsed += dt;
+				draw();
+			},
 		});
-		if (figure && !reduced())
-			midscreen(figure, () => {
-				cancel = frames((seconds) => {
-					elapsed = seconds;
-					draw(seconds);
-					return true;
-				});
-			});
+		onCleanup(player.stop);
 	});
 
 	return (
