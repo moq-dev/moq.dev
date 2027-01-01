@@ -38,7 +38,3 @@ Steps:
 ## Closes
 
 - [#507](https://github.com/moq-dev/moq.dev/issues/507)
-
-## Related
-
-- [/quest/m0/fix-demo-stage-link-and-external-probes.md](/quest/m0/fix-demo-stage-link-and-external-probes.md) - extends `scripts/check-external-links.ts` to cover `demo.moq.dev` and `bench.moq.dev`

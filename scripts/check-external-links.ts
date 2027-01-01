@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 
 /**
- * Probe third-party links after a deploy. This is intentionally separate from
- * deploy-smoke.ts. A documentation or embed outage should alert maintainers,
+ * Probe links to our other sites after a deploy. This is intentionally separate from
+ * deploy-smoke.ts. An outage on one of them should alert maintainers,
  * while leaving the already smoke-verified moq.dev Worker in place.
  */
 
@@ -15,11 +15,12 @@ export type Mode = "staging" | "live";
 const DEFAULT_TIMEOUT_MS = 8_000;
 const DEFAULT_CONCURRENCY = 4;
 // Stops at the delimiters HTML and Markdown put around a URL.
-const DOC_URL = /https:\/\/doc\.moq\.dev[^\s"'<>()[\]`|\\]*/gi;
+const LINK_URL = /https:\/\/(?:doc|demo|bench)\.moq\.dev[^\s"'<>()[\]`|\\]*/gi;
+const LINK_KINDS = { "doc.moq.dev": "doc", "demo.moq.dev": "demo", "bench.moq.dev": "bench" } as const;
 
 export type ProbeTarget = {
 	url: URL;
-	kind: "doc" | "embed";
+	kind: (typeof LINK_KINDS)[keyof typeof LINK_KINDS] | "embed";
 };
 
 export type ProbeOptions = {
@@ -48,32 +49,33 @@ export function expandSplat(url: URL): URL {
 	return expanded;
 }
 
-export function extractDocUrls(contents: Iterable<string>): URL[] {
-	const urls = new Map<string, URL>();
+export function extractLinks(contents: Iterable<string>): ProbeTarget[] {
+	const links = new Map<string, ProbeTarget>();
 	for (const text of contents) {
-		for (const match of text.matchAll(DOC_URL)) {
+		for (const match of text.matchAll(LINK_URL)) {
 			const raw = match[0];
 			try {
 				const url = expandSplat(new URL(cleanUrl(raw)));
 				// Never sent, so links to several anchors need only one probe.
 				url.hash = "";
-				if (url.protocol === "https:" && url.hostname === "doc.moq.dev") urls.set(url.toString(), url);
+				// The pattern also matches longer hosts, such as doc.moq.dev.example.com.
+				const kind = LINK_KINDS[url.hostname as keyof typeof LINK_KINDS];
+				if (kind) links.set(url.toString(), { url, kind });
 			} catch {
 				// A malformed string embedded in a page is ignored. The build's own
 				// link checker catches malformed local markup before this probe runs.
 			}
 		}
 	}
-	return [...urls.values()].sort((a, b) => a.toString().localeCompare(b.toString()));
+	return [...links.values()].sort((a, b) => a.url.toString().localeCompare(b.url.toString()));
 }
 
 export function targetsFor(mode: Mode, contents: Iterable<string>): ProbeTarget[] {
-	const docs = extractDocUrls(contents).map((url) => ({ url, kind: "doc" as const }));
 	const embeds =
 		mode === "staging"
 			? ["https://new.moq.pub/", "https://new.moq.watch/"]
 			: ["https://moq.pub/", "https://moq.watch/"];
-	return [...docs, ...embeds.map((value) => ({ url: new URL(value), kind: "embed" as const }))];
+	return [...extractLinks(contents), ...embeds.map((value) => ({ url: new URL(value), kind: "embed" as const }))];
 }
 
 export function parseArgs(argv: string[]): { mode: Mode; dist: string; publicDir: string; options: ProbeOptions } {

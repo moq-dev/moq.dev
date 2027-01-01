@@ -47,8 +47,9 @@ is not configured.
 Every deploy uploads a Cloudflare Worker version, smoke-checks its isolated
 preview URL, promotes it to 100% traffic, and smoke-checks the public hostname.
 If the public smoke fails, the recipe immediately restores the version that was
-active before the upload. A separate post-deploy job probes `doc.moq.dev` and
-the configured `moq.pub`/`moq.watch` origins without rolling back a healthy
+active before the upload. A separate post-deploy job probes the links to
+`doc.moq.dev`, `demo.moq.dev`, and `bench.moq.dev` in the built pages, plus the
+configured `moq.pub`/`moq.watch` origins, without rolling back a healthy
 `moq.dev` Worker.
 
 To release, open a PR from `main` into `release` and land it as a merge commit;
