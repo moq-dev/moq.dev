@@ -1,15 +1,15 @@
-Read `VISION.md` for direction and repo boundaries, and `README.md` for setup, commands, and URL schemes.
+See `VISION.md` for direction and `README.md` for setup or URL schemes.
 
 # Rules
 
-- **Deploys**: Merging to `main` deploys staging (`new.moq.dev`). Ask before merging into or pushing to `release` (`moq.dev`), or deploying by hand (`just deploy*`, `wrangler deploy`).
-- **Thin shell**: Never add protocol, player, demo, doc-mirror, benchmark-pipeline, or release-distribution code here. Fix `@moq/*` in `moq-dev/moq` and demos/`moq.pub`/`moq.watch` in `moq-dev/demos` first, then update consumed packages/embeds here (keep `@moq/*` and `demos` aligned).
-- **Prune & rewrite**: Prefer clean rewrites and deleting dead code, compat shims, stale redirects, and unnecessary framework wrappers over incremental patchwork.
-- **Copy & art**: Keep published blog posts frozen. Never invent marketing taglines or corporate copy; offer plain options when a heading must change. Hand-drawn art ships as SVG: `just trace` the PNG, compare visually, and commit only the SVG.
+- **Deploys**: Merging to `main` deploys staging (`new.moq.dev`), except pushes that touch only `paths-ignore` in `.github/workflows/deploy.yml`. Ask before merging/pushing to `release` (`moq.dev`) or running manual deploys/rollbacks (`just deploy*`, `just rollback*`, `wrangler *deploy*`/`rollback*`).
+- **Thin shell**: Never add protocol, player, demo, doc-mirror, benchmark-pipeline, or release-distribution code here; fix upstream in `moq-dev/moq` or `moq-dev/demos` and consume published packages or embeds.
+- **Demos**: List every functional demo from [demo.moq.dev](https://demo.moq.dev/demos.json) on `/demo` (`src/pages/demo.mdx`), and remove the ones that retire.
+- **Copy & art**: Keep published blog posts frozen. Never invent marketing taglines or corporate copy; offer plain options when a heading must change. Trace hand-drawn art to SVG with `just trace` (`tools/drawn/README.md`).
 
 # Verification & Workflow
 
-- **CI & PRs**: PRs squash-merge to `main`; release PRs merge-commit `main` into `release`. PRs run no CI—run `just ci` locally before pushing (Kixel Queue also runs it before landing to `main`). Dependabot PRs need no review once `just ci` passes on their head.
-- **Runtime verification**: Use `NO_OPEN=1 just dev --port 0` for page checks; `just dev` does **not** serve Worker routes—verify Worker behavior (`/voice/token`, `Accept: text/markdown`, Go vanity, `X-Robots-Tag`, 404) with tests or `wrangler dev`.
-- **Proofs**: Test simulations, routers, parsers, and URL builders with oracle or property/fuzz tests (like `src/components/huh/*.test.ts`), not just happy-path examples.
-- **Quests**: Before any work, run `quest context` and follow it, unless already loaded. Change Quest skills upstream in `kixel-ai/quest`.
+- **CI & PRs**: Run `just ci` before pushing (lint, types, tests, live/staging builds, Worker routes, Chromium smoke). Release PRs merge-commit `main` into `release`. Dependabot PRs need no review once `just ci` passes on their head.
+- **Dev server**: Use `NO_OPEN=1 just dev --port 0` for visual checks only; it does not serve Worker routes (`worker/README.md` covers local `/voice/token` via `wrangler dev`).
+- **Proofs**: Prove parsers, routers, URL builders, and protocol simulations with independent oracle/property tests (`src/components/huh/*.test.ts`), and verify new CI/smoke gates fail on an injected fault.
+- **Quests**: Before any work, run `quest context` and follow it unless already loaded. Change Quest skills upstream in `kixel-ai/quest`.

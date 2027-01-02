@@ -4,7 +4,7 @@
 // click any PoP (or the button, from the keyboard) to simulate a region outage and live failover.
 import { createCanvasLoop } from "@/components/home/canvas";
 import { drawIcon, loadIcon } from "@/components/home/icons";
-import { bridgeRelays } from "@/components/home/relays";
+import { bfsTreeEdges, bridgeRelays, pairKey, pointInPoly } from "@/components/home/relays";
 
 const RELAY_ICON = "/drawn/icon-globe.svg";
 const CLIENT_ICON = "/blog/open-for-business/viewers-1.svg";
@@ -131,17 +131,6 @@ const CONTINENTS: Array<Array<[number, number]>> = [
 	],
 ];
 
-function pointInPoly(x: number, y: number, poly: Array<[number, number]>) {
-	let inside = false;
-	for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-		const [xi, yi] = poly[i];
-		const [xj, yj] = poly[j];
-		const intersect = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-9) + xi;
-		if (intersect) inside = !inside;
-	}
-	return inside;
-}
-
 function arcControl(a: { x: number; y: number }, b: { x: number; y: number }) {
 	const mx = (a.x + b.x) / 2;
 	const my = (a.y + b.y) / 2;
@@ -202,7 +191,7 @@ export function mount(root: HTMLElement) {
 		const edgeSet = new Set<string>();
 		const add = (a: number, b: number) => {
 			if (!pops[a].online || !pops[b].online) return;
-			const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+			const key = pairKey(a, b);
 			if (edgeSet.has(key)) return;
 			edgeSet.add(key);
 			pops[a].links.push(b);
@@ -227,23 +216,6 @@ export function mount(root: HTMLElement) {
 			}
 		}
 		return best === -1 ? null : { index: best, dist: bestD };
-	}
-
-	function bfsEdges(startIndex: number): Set<string> {
-		const edges = new Set<string>();
-		if (!pops[startIndex]?.online) return edges;
-		const seen = new Set([startIndex]);
-		const queue = [startIndex];
-		while (queue.length) {
-			const cur = queue.shift() as number;
-			for (const nxt of pops[cur].links) {
-				if (seen.has(nxt)) continue;
-				seen.add(nxt);
-				edges.add(cur < nxt ? `${cur}-${nxt}` : `${nxt}-${cur}`);
-				queue.push(nxt);
-			}
-		}
-		return edges;
 	}
 
 	function pushRing(ring: Ring) {
@@ -362,15 +334,14 @@ export function mount(root: HTMLElement) {
 
 		// Compute pointer's nearest edge & shortest-path tree across the cluster.
 		const hit = pointer.inside ? nearestPop(pointer.x, pointer.y) : null;
-		const treeEdges = hit ? bfsEdges(hit.index) : new Set<string>();
+		const treeEdges = hit ? bfsTreeEdges(pops, hit.index) : new Set<string>();
 
 		// 2. Global relay backbone arcs.
 		for (const [ai, bi] of activeEdges) {
 			const a = pops[ai];
 			const b = pops[bi];
 			const c = arcControl(a, b);
-			const key = ai < bi ? `${ai}-${bi}` : `${bi}-${ai}`;
-			const inTree = treeEdges.has(key);
+			const inTree = treeEdges.has(pairKey(ai, bi));
 			ctx.strokeStyle = inTree ? "rgba(74, 222, 128, 0.48)" : "rgba(100, 116, 139, 0.34)";
 			ctx.lineWidth = inTree ? 2 : 1.25;
 			ctx.beginPath();

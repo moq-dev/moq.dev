@@ -1,0 +1,31 @@
+---
+layout: "@/layouts/global.astro"
+title: Fleet
+description: Watch and drive simulated cars, warehouse robots and drones over MoQ—cameras on demand, controls and telemetry on one link.
+cover: /og/page/fleet.png
+---
+
+import Fleet from "@/components/fleet.astro";
+
+# Fleet
+
+<Fleet />
+
+Sixteen cars, warehouse robots and drones share one yard, simulated in [Godot 4](https://godotengine.org).
+Watch any of them, or take one over without signing in. When the yard is offline, the player says so.
+
+## How it works
+
+- **Video on demand.** Hover an agent for an SD preview; select it for HD.
+  Cameras render and encode only while someone watches. The GPU can only encode
+  so many at once, so some cameras may be unavailable.
+- **Exclusive control.** Select an agent and press a key to take it over. Only
+  one person drives it at a time, and everyone else can watch. It goes back to
+  driving itself when you release it, leave, or stop changing the controls for 30 seconds.
+- **Keys.** WASD or the arrow keys drive, and Space brakes. Drones climb with
+  Shift, descend with Space, and turn with Q and E. Gamepads and touch work too.
+- **Telemetry.** Commands and agent status use JSON tracks on the same MoQ
+  connection as the video.
+
+The [demo source and setup](https://github.com/moq-dev/demos/tree/main/fleet)
+include the player, Godot scene, and Rust worker.

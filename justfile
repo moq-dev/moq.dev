@@ -14,7 +14,7 @@ install:
 check: install _lint _types _quests
 
 _lint:
-	bunx biome check
+	bunx biome check --error-on-warnings
 
 _types:
 	bunx tsc --noEmit --runExternalCode
@@ -22,10 +22,45 @@ _types:
 _quests:
 	quest check
 
-_pages: (build "live")
-	bun scripts/check-pages.ts live dist
-	just build staging .tmp/dist-staging
-	bun scripts/check-pages.ts staging .tmp/dist-staging
+_pages:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	log_dir=$(mktemp -d)
+	set -m
+	cleanup() {
+		trap '' INT TERM
+		for pid in $(jobs -p); do
+			kill -TERM -- "-$pid" 2>/dev/null || true
+		done
+		wait
+		rm -rf "$log_dir"
+	}
+	trap cleanup EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+
+	just build live >"$log_dir/live.log" 2>&1 && \
+		bun scripts/check-pages.ts live dist >>"$log_dir/live.log" 2>&1 && \
+		just _smoke >>"$log_dir/live.log" 2>&1 &
+	live_pid=$!
+	just build staging .tmp/dist-staging >"$log_dir/staging.log" 2>&1 && \
+		bun scripts/check-pages.ts staging .tmp/dist-staging >>"$log_dir/staging.log" 2>&1 &
+	staging_pid=$!
+
+	failed=0
+	for name in live staging; do
+		pid=${name}_pid
+		status=0
+		wait "${!pid}" || status=$?
+		cat "$log_dir/$name.log"
+		if (( status != 0 )); then
+			echo "Pages stage $name failed (exit $status)" >&2
+			failed=1
+		fi
+	done
+	if (( failed )); then exit "$failed"; fi
+	set +m
+
 	just install-worker
 
 	# Compare the branch's Worker inputs. The queue may have only the candidate
@@ -38,10 +73,6 @@ _pages: (build "live")
 	# Surface bundling errors before Wrangler's dev proxy starts accepting requests.
 	CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_SEND_METRICS=false node worker/check-dist.mjs
 
-	# Run against the dist/ produced above. The recipe enters the browser shell
-	# only here, so ordinary checks stay in the lean default shell.
-	just _smoke
-
 _smoke:
 	#!/usr/bin/env bash
 	set -euo pipefail
@@ -51,7 +82,7 @@ _smoke:
 	bun scripts/smoke.ts
 
 # Build dist/ and run the same browser gate used by `just ci`.
-smoke: _pages
+smoke: install (build "live") _smoke
 
 _bun-pin:
 	#!/usr/bin/env bash
@@ -170,17 +201,126 @@ build mode="live" out="dist":
 	# Staging marks every static asset noindex (src/lib/robots.ts).
 	bun scripts/headers.ts {{quote(mode)}} {{quote(out)}}
 
-# Build and deploy to Cloudflare.
-deploy env="staging": install (build env) (deploy-upload env)
+# Build and deploy to Cloudflare through a preview smoke check and a versioned
+# 100% promotion. The promotion is rolled back automatically if its public
+# hostname fails the same Worker smoke suite.
+deploy env="staging": install (build env) (deploy-version env)
 
 # Bun accepts a missing lockfile even with --frozen-lockfile.
 install-worker:
 	test -s worker/package.json && test -s worker/bun.lock
 	bun install --cwd worker --frozen-lockfile
 
-# Upload the already built site to Cloudflare.
-deploy-upload env="staging": install-worker
-	worker/node_modules/.bin/wrangler deploy --env {{env}}
+# Upload the already built site, smoke the isolated preview, and promote it.
+# This recipe intentionally requires an existing active version so every failed
+# promotion has a known, explicit rollback target.
+deploy-version env="staging": install-worker
+	#!/usr/bin/env bash
+	set -euo pipefail
+	env_name='{{env}}'
+	case "$env_name" in
+		staging) public_url='https://new.moq.dev' ;;
+		live) public_url='https://moq.dev' ;;
+		*) echo "unknown deploy environment: $env_name (expected staging or live)" >&2; exit 2 ;;
+	esac
+	wrangler='worker/node_modules/.bin/wrangler'
+	if [[ ! -x "$wrangler" ]]; then
+		echo "missing $wrangler; run just install-worker" >&2
+		exit 1
+	fi
+	previous=$(
+		"$wrangler" deployments status --env "$env_name" --json |
+			jq -er '[.versions[] | select((.percentage | tonumber) == 100) | .version_id][0] // empty'
+	) || {
+		echo "could not determine the active $env_name Worker version" >&2
+		exit 1
+	}
+	if [[ -z "$previous" ]]; then
+		echo "the $env_name Worker has no active version to roll back to" >&2
+		exit 1
+	fi
+	# Version uploads only receive a preview URL when the remote Worker
+	# subdomain has previews enabled. Apply routes and that setting before the
+	# upload, without deploying Worker code or shifting production traffic.
+	"$wrangler" triggers deploy --env "$env_name"
+
+	upload_output=$("$wrangler" versions upload --env "$env_name" --message "moq.dev $env_name version upload" 2>&1) || {
+		printf '%s\n' "$upload_output" >&2
+		exit 1
+	}
+	printf '%s\n' "$upload_output"
+	version_id=$(sed -nE 's/^Worker Version ID:[[:space:]]*([0-9A-Fa-f-]+).*$/\1/p' <<<"$upload_output" | tail -n 1)
+	preview_url=$(sed -nE 's/^Version Preview URL:[[:space:]]*(https:\/\/[^[:space:]]+).*$/\1/p' <<<"$upload_output" | tail -n 1)
+	if [[ -z "$version_id" || -z "$preview_url" ]]; then
+		echo "wrangler versions upload did not report a version ID and preview URL" >&2
+		exit 1
+	fi
+
+	bun scripts/deploy-smoke.ts --base "$preview_url" --mode "$env_name" --dist dist --version "$version_id" --preview
+
+	rollback_previous() {
+		echo "Rolling $env_name back to Worker version $previous" >&2
+		"$wrangler" versions deploy "$previous@100%" --env "$env_name" --yes --message "moq.dev $env_name automatic rollback"
+	}
+	if ! "$wrangler" versions deploy "$version_id@100%" --env "$env_name" --yes --message "moq.dev $env_name version promotion"; then
+		echo "version promotion failed, restoring Worker version $previous" >&2
+		rollback_previous
+		exit 1
+	fi
+	# Cloudflare propagates versions across its edge asynchronously. The preview smoke already validated this exact
+	# version, so keep retrying while old isolates drain: they have taken over 34s (#507).
+	if ! bun scripts/deploy-smoke.ts --base "$public_url" --mode "$env_name" --dist dist --version "$version_id" --wait-ms 120000; then
+		echo "public smoke failed, restoring Worker version $previous" >&2
+		rollback_previous
+		exit 1
+	fi
+
+# Gather the external link probe and every built file it can read in a new
+# directory that needs no checkout or node_modules to run.
+link-probe out dist="dist":
+	#!/usr/bin/env bash
+	set -euo pipefail
+	out={{quote(out)}} dist={{quote(dist)}}
+	mkdir "$out" "$out/public" "$out/dist"
+	bun build scripts/check-external-links.ts --target=bun --outfile "$out/check-external-links.js"
+	cp package.json "$out/"
+	cp public/_redirects "$out/public/"
+	# The probe itself skips the frozen posts, so copy them rather than repeat its filter.
+	tar -C "$dist" -cf - --null -T <(cd "$dist" && find . \( -name '*.html' -o -name '*.md' -o -path ./llms.txt \) -print0) |
+		tar -C "$out/dist" -xf -
+
+# Restore the prior stable version without rebuilding or uploading anything.
+rollback env="staging" version="": install-worker
+	#!/usr/bin/env bash
+	set -euo pipefail
+	env_name='{{env}}'
+	case "$env_name" in
+		staging|live) ;;
+		*) echo "unknown rollback environment: $env_name (expected staging or live)" >&2; exit 2 ;;
+	esac
+	wrangler='worker/node_modules/.bin/wrangler'
+	if [[ -n '{{version}}' ]]; then
+		version='{{version}}'
+		if [[ ! "$version" =~ ^[0-9A-Fa-f-]{20,}$ ]]; then
+			echo "invalid Worker version ID: $version" >&2
+			exit 2
+		fi
+		"$wrangler" versions deploy "$version@100%" --env "$env_name" --yes --message "moq.dev $env_name manual rollback"
+		exit 0
+	fi
+	latest_message=$(
+		"$wrangler" deployments list --env "$env_name" --json |
+			jq -r 'sort_by(.created_on) | last | .annotations["workers/message"] // ""'
+	) || {
+		echo "could not inspect the latest $env_name deployment before rollback" >&2
+		exit 1
+	}
+	if [[ "$latest_message" == *rollback* ]]; then
+		echo "the latest $env_name deployment is already a rollback; refusing to toggle to an unverified version" >&2
+		echo "pass an explicit version ID as the second argument after verifying it" >&2
+		exit 1
+	fi
+	"$wrangler" rollback --env "$env_name" --yes --message "moq.dev $env_name manual rollback"
 
 [positional-arguments]
 dev *args: install

@@ -491,8 +491,12 @@
 	);
 }
 
+/* Motion off, as `isStill()` in src/lib/motion.ts decides it. */
+:root.still .rind-fig .bar .fill {
+	transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
-	.rind-fig .bar .fill {
+	:root:not(.moving) .rind-fig .bar .fill {
 		transition: none;
 	}
 }

@@ -1,6 +1,6 @@
 // The frame every figure in the rind post shares: a kicker, one headline number, the plot, and the data
 // behind it in a collapsed table with its source.
-import { For, type JSX, onCleanup, Show } from "solid-js";
+import { For, type JSX, Show } from "solid-js";
 import "./chart.css";
 
 // A table cell: data, not JSX, so the frame builds each element once, in render order. An array is
@@ -67,34 +67,6 @@ export function Figure(props: Props) {
 			</details>
 		</figure>
 	);
-}
-
-export const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-// Runs `fn` once `el` reaches the middle half of the viewport, so an animation starts where it's seen.
-export function midscreen(el: Element, fn: () => void) {
-	const observer = new IntersectionObserver(
-		(entries) => {
-			if (!entries[0].isIntersecting) return;
-			observer.disconnect();
-			fn();
-		},
-		{ rootMargin: "-25% 0px -25% 0px" },
-	);
-	observer.observe(el);
-	onCleanup(() => observer.disconnect());
-}
-
-// Calls `fn` with the seconds since start on every frame until it returns false; returns a cancel.
-export function frames(fn: (seconds: number) => boolean) {
-	let id = 0;
-	let start: number | undefined;
-	const step = (now: number) => {
-		start ??= now;
-		if (fn((now - start) / 1000)) id = requestAnimationFrame(step);
-	};
-	id = requestAnimationFrame(step);
-	return () => cancelAnimationFrame(id);
 }
 
 // A CPU model as people say it: "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz" is "Core i7-8700".

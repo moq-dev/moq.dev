@@ -2,7 +2,7 @@ import { pages } from "../lib/pages";
 import { day } from "../lib/schema";
 import { markdownPath, SITE, SITE_DESCRIPTION, USE_CASE_PATHS } from "../lib/site";
 
-const DEMOS = ["/boy", "/carla", "/demo", "/publish", "/voice", "/watch"];
+const DEMOS = ["/boy", "/demo", "/fleet", "/publish", "/voice", "/watch"];
 
 export function GET() {
 	const overview: string[] = [];

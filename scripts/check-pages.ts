@@ -6,6 +6,7 @@ import { decodeHTML, decodeHTMLAttribute } from "entities";
 import { markdown } from "../src/lib/markdown";
 import type { Mode } from "../src/lib/robots";
 import { markdownPath, SITE } from "../src/lib/site";
+import { demoCards } from "./check-external-links";
 import { checkLinks, type Reference, route } from "./check-links";
 
 function inspect(html: string, from: string, refs: Reference[]) {
@@ -204,6 +205,9 @@ function verify(mode: Mode, dir: string) {
 	if (!pages.get("/index.md")?.paragraphs.some((p) => p.replace(/\s+/g, " ").trim() === standards))
 		errors.push(`/: no paragraph reads "${standards}"`);
 
+	// The post-deploy probe compares these with demo.moq.dev.
+	if (!demoCards(read("/demo/index.html")).length) errors.push("/demo: no links in a data-demo-list");
+
 	// Each diagram renders on the server, pre-seeded, so a crash in one shows up here rather than as a blank card.
 	const huh = read("/huh/index.html");
 	for (const id of ["quic", "congestion", "groups", "tracks", "discovery", "routing", "timestamps", "max-age", "why"]) {
@@ -224,11 +228,11 @@ function verify(mode: Mode, dir: string) {
 
 	const noindex = /^\/\*\r?\n[ \t]+X-Robots-Tag:[ \t]+noindex[ \t]*$/im.test(read("/_headers"));
 	if (noindex !== staging) errors.push(`/_headers: expected /* noindex = ${staging}`);
-	const pro = staging ? "https://kixel.wtf" : "https://moq.pro";
+	const pro = staging ? "https://kixel.wtf" : "https://kixel.ai";
 	const publisher = staging ? "https://new.moq.pub" : "https://moq.pub";
 	const watch = staging ? "https://new.moq.watch" : "https://moq.watch";
 	const proLinks = refs.filter(
-		({ from, value }) => from === "/" && (value === "https://kixel.wtf" || value === "https://moq.pro"),
+		({ from, value }) => from === "/" && (value === "https://kixel.wtf" || value === "https://kixel.ai"),
 	);
 	if (!proLinks.length || proLinks.some(({ value }) => value !== pro)) errors.push(`/: expected links to ${pro}`);
 	if (!pages.get("/publish.md")?.frames.includes(publisher)) errors.push(`/publish: missing ${publisher} iframe`);

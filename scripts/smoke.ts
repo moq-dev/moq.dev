@@ -3,7 +3,7 @@
 // every connection which could leave the machine is either fulfilled locally or
 // replaced with a pending browser fake.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
@@ -18,24 +18,43 @@ const PAGES = [
 	"/demo",
 	"/huh",
 	"/boy",
-	"/carla",
+	"/fleet",
 	"/voice",
 	"/watch?project=demo&name=bbb.hang",
 	"/publish",
 	"/robotics",
 	"/ai",
+	"/distribution",
+	"/contribution",
+	"/interactive",
+	"/conferencing",
 	"/blog",
 	"/blog/rind",
+	"/blog/2027",
 	"/blog/webrtc-is-still-the-problem",
 ] as const;
 const DEMOS: Partial<Record<(typeof PAGES)[number], string>> = {
 	"/": "moq-cat",
 	"/demo": "moq-cat",
 	"/boy": "moq-boy",
-	"/carla": "moq-carla",
+	"/fleet": "moq-fleet",
 	"/voice": "moq-voice",
 	"/blog/webrtc-is-still-the-problem": "moq-voice",
 };
+const NO_TRANSPORT_PAGES = new Set([
+	"/",
+	"/demo",
+	"/huh",
+	"/robotics",
+	"/ai",
+	"/distribution",
+	"/contribution",
+	"/interactive",
+	"/conferencing",
+	"/blog",
+	"/blog/rind",
+	"/blog/2027",
+]);
 const VIEWPORTS = [
 	{ name: "desktop", width: 1280, height: 800 },
 	{ name: "mobile", width: 390, height: 844 },
@@ -299,7 +318,6 @@ try {
 			try {
 				await page.goto(new URL(path, origin).href, { waitUntil: "load" });
 				await page.evaluate(() => document.fonts.ready);
-				await page.waitForFunction(() => !document.querySelector('astro-island[client="only"][ssr]'));
 				const demo = DEMOS[path];
 				if (demo) {
 					await page.waitForFunction((tag: string) => document.querySelector(tag)?.shadowRoot?.childElementCount, demo);
@@ -330,7 +348,7 @@ try {
 				if (layout.horizontalOverflow) failure(name, "horizontal overflow");
 				if (layout.navOverlap) failure(name, "footer cat overlaps navigation");
 
-				if (path === "/" || path === "/huh") {
+				if (NO_TRANSPORT_PAGES.has(path)) {
 					const transport = await page.evaluate(() => ({
 						webSockets: window.__moqSmoke.webSockets,
 						webSocketStreams: window.__moqSmoke.webSocketStreams,
@@ -346,10 +364,9 @@ try {
 					}
 				}
 
-				if (demo === "moq-voice" || path === "/publish") {
-					const capture = await page.evaluate(() => window.__moqSmoke.media);
-					if (capture.length) failure(name, `capture before click ${capture.join(", ")}`);
-				}
+				const capture = await page.evaluate(() => window.__moqSmoke.media);
+				if (capture.length) failure(name, `capture before click ${capture.join(", ")}`);
+
 				if (path === "/publish") {
 					const iframe = page.locator('iframe[title="MoQ publisher"]');
 					if ((await iframe.count()) !== 1) failure(name, "hosted publisher iframe did not mount cleanly");
@@ -358,25 +375,23 @@ try {
 					}
 				}
 
-				if (demo && demo !== "moq-cat") {
-					const assets = readdirSync(resolve(dist, "assets"))
-						.filter((asset) => /\.(m?js|wasm)$/.test(asset))
-						.map((asset) => `/assets/${asset}`);
-					const checks = await page.evaluate(async (paths: string[]) => {
-						return Promise.all(
-							paths.map(async (asset: string) => {
-								const response = await fetch(asset);
-								return { asset, status: response.status, contentType: response.headers.get("content-type") ?? "" };
-							}),
-						);
-					}, assets);
-					for (const check of checks) {
-						const validType = check.asset.endsWith(".wasm")
-							? check.contentType.split(";", 1)[0] === "application/wasm"
-							: check.contentType.split(";", 1)[0] === "text/javascript";
-						if (check.status !== 200 || !validType) failure(name, `invalid media asset ${JSON.stringify(check)}`);
-					}
-				}
+				const toggleMotion = () =>
+					page.evaluate(() => {
+						const toggle = document.querySelector<HTMLButtonElement>("[data-motion-toggle]");
+						if (!toggle) throw new Error("motion toggle is missing");
+						toggle.click();
+						return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+					});
+				const pauseMotion = async (what: string) => {
+					await toggleMotion();
+					const paused = await page.evaluate(() => ({
+						still: document.documentElement.classList.contains("still"),
+						frames: window.__moqSmoke.activeAnimationFrames.size,
+						videos: [...document.querySelectorAll("video")].filter((video) => !video.paused).length,
+					}));
+					if (!paused.still || paused.frames || paused.videos)
+						failure(name, `motion did not pause ${what} cleanly ${JSON.stringify(paused)}`);
+				};
 
 				if (path === "/" || path === "/huh") {
 					await page.waitForFunction(
@@ -389,61 +404,67 @@ try {
 						videos: [...document.querySelectorAll("video")].filter((video) => !video.paused).length,
 					}));
 					if (!before.frames && !before.videos) failure(name, "motion test found no active canvas loop or meme video");
-					await page.evaluate(() => {
-						const toggle = document.querySelector<HTMLButtonElement>("[data-motion-toggle]");
-						if (!toggle) throw new Error("motion toggle is missing");
-						toggle.click();
-					});
-					await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-					const paused = await page.evaluate(() => ({
-						still: document.documentElement.classList.contains("still"),
-						frames: window.__moqSmoke.activeAnimationFrames.size,
-						videos: [...document.querySelectorAll("video")].filter((video) => !video.paused).length,
-					}));
-					// The plain-DOM voice cat keeps one requestAnimationFrame alive while its
-					// shadow root is connected, even when motion is paused. Site-owned canvas
-					// loops and videos must still stop completely.
-					if (!paused.still || paused.frames > 1 || paused.videos)
-						failure(name, `motion did not pause cleanly ${JSON.stringify(paused)}`);
+					await pauseMotion("the page");
 					await page.reload({ waitUntil: "load" });
-					await page.waitForFunction(() => !document.querySelector('astro-island[client="only"][ssr]'));
 					await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 					if (!(await page.locator("html").evaluate((html: HTMLElement) => html.classList.contains("still")))) {
 						failure(name, "motion choice did not persist across reload");
 					}
 				}
 
+				const center = (selector: string, index = 0) =>
+					page
+						.locator(selector)
+						.nth(index)
+						.evaluate((element: Element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+
 				if (path === "/blog/rind") {
-					if (await page.locator("html").evaluate((html: HTMLElement) => html.classList.contains("still"))) {
-						await page.evaluate(() => {
-							const toggle = document.querySelector<HTMLButtonElement>("[data-motion-toggle]");
-							if (!toggle) throw new Error("motion toggle is missing");
-							toggle.click();
-						});
-						await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+					// <Quic>, the one figure here that loops forever.
+					await center(".rind-fig .lanes");
+					await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size > 0);
+					await pauseMotion("<Quic>");
+					await toggleMotion();
+					await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size > 0);
+
+					// Turning motion off finishes <Build>'s race, even one already stopped offscreen.
+					await center(".rind-fig .race");
+					await page.locator(".race .bar:not(.done)").first().waitFor();
+					await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+					await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size === 0);
+					await pauseMotion("<Build>");
+					const racing = await page.locator(".race .bar:not(.done)").count();
+					if (racing) failure(name, `motion off left ${racing} of <Build>'s racers partway`);
+					await toggleMotion();
+
+					// <Quic> also stops once offscreen, with the clip playing by itself instead.
+					await center("button.meme video");
+					await page.waitForFunction(
+						() =>
+							window.__moqSmoke.activeAnimationFrames.size === 0 &&
+							document.querySelector<HTMLVideoElement>("button.meme video")?.paused === false,
+					);
+					await pauseMotion("the meme video");
+				}
+
+				if (path === "/blog/webrtc-is-still-the-problem") {
+					const diagrams = page.locator('figure:has(> [role="slider"])');
+					const button = (index: number, label: string) => diagrams.nth(index).locator(`button[aria-label="${label}"]`);
+					const count = await diagrams.count();
+					if (count !== 7) failure(name, `expected 7 voice diagrams, found ${count}`);
+					for (let i = 0; i < count; i++) {
+						if (i > 0) await toggleMotion();
+						await center('figure:has(> [role="slider"])', i);
+						await button(i, "Pause").waitFor();
+						await pauseMotion(`voice diagram ${i + 1}`);
+						await button(i, "Play").waitFor();
 					}
-					const video = page.locator("button.meme video").first();
-					await video.scrollIntoViewIfNeeded();
-					await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-					await video.evaluate(async (element: HTMLVideoElement) => {
-						element.muted = true;
-						await element.play();
-					});
-					if (!(await video.evaluate((element: HTMLVideoElement) => !element.paused))) {
-						failure(name, "meme video did not start for the motion test");
-					}
-					await page.evaluate(() => {
-						const toggle = document.querySelector<HTMLButtonElement>("[data-motion-toggle]");
-						if (!toggle) throw new Error("motion toggle is missing");
-						toggle.click();
-					});
-					await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-					const paused = await video.evaluate((element: HTMLVideoElement) => ({
-						still: document.documentElement.classList.contains("still"),
-						playing: !element.paused,
-					}));
-					if (!paused.still || paused.playing)
-						failure(name, `motion did not pause meme video ${JSON.stringify(paused)}`);
+
+					// A diagram's own play button still works with motion off, until it leaves the screen.
+					await button(count - 1, "Play").click();
+					await button(count - 1, "Pause").waitFor();
+					await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size > 0);
+					await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+					await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size === 0);
 				}
 
 				await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));

@@ -1,7 +1,8 @@
 // Asymmetric crypto in Node, Deno, Bun, and a prototype Bun that runs it on rind: one bar per runtime,
 // the geomean of its time over every operation they all run, then every operation as a heatmap.
-import { createSignal, For, onMount, Show } from "solid-js";
-import { Bands, band, cpu, day, Figure, geomean, midscreen, reduced } from "./chart";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createPlayer, isStill, onMotion } from "@/lib/motion";
+import { Bands, band, cpu, day, Figure, geomean } from "./chart";
 import json from "./data/runtimes.json";
 
 interface Run {
@@ -48,8 +49,17 @@ export default function Runtimes() {
 	const [shrunk, setShrunk] = createSignal(false);
 	let figure: HTMLElement | undefined;
 	onMount(() => {
-		if (reduced()) setShrunk(true);
-		else if (figure) midscreen(figure, () => requestAnimationFrame(() => setShrunk(true)));
+		if (!figure) return;
+		const shrink = () => {
+			setShrunk(true);
+			player.pause();
+		};
+		const player = createPlayer(figure, { tick: shrink });
+		// With motion off there's nothing to wait for, so the bar shows its real length.
+		const settle = () => isStill() && shrink();
+		onCleanup(onMotion(settle));
+		onCleanup(player.stop);
+		settle();
 	});
 
 	return (

@@ -35,7 +35,7 @@ export function meshArt(): string {
 	const peers: Peer[] = [
 		{ x: 878, y: 84, icon: "icons/cards/snapshot.svg", kind: "video", label: "cam-01", relay: 0 },
 		{ x: 938, y: 312, icon: "demo/moqboy.svg", kind: "data", label: "moq-boy", relay: 1 },
-		{ x: 918, y: 582, icon: "demo/carla.svg", kind: "video", label: "carla-sim", relay: 3 },
+		{ x: 918, y: 582, icon: "icons/use-case/robotics.svg", kind: "video", label: "fleet-sim", relay: 3 },
 		{ x: 1084, y: 342, icon: "voice/ai.svg", kind: "audio", label: "voice-ai", relay: 2 },
 		{ x: 644, y: 470, icon: "icons/cards/mic.svg", kind: "audio", label: "mic-04", relay: 1 },
 		{ x: 1122, y: 84, icon: "icons/cards/window.svg", kind: "video", relay: 2 },

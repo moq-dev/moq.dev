@@ -24,9 +24,7 @@ async function check(env, dir) {
 		const res = await server.fetch(path, { redirect: "manual", ...init });
 		const label = `${env} ${init?.method ?? "GET"} ${path} ${init?.headers?.Accept ?? ""}`;
 		assert.equal(res.status, status, label);
-		if (path !== "/voice/token") {
-			assert.equal(res.headers.get("X-Robots-Tag"), env === "staging" ? "noindex" : null, `${label} robots`);
-		}
+		assert.equal(res.headers.get("X-Robots-Tag"), env === "staging" ? "noindex" : null, `${label} robots`);
 		return res;
 	}
 	try {
@@ -63,11 +61,30 @@ async function check(env, dir) {
 		assert.equal(asset.headers.get("Vary"), null);
 		await asset.body.cancel();
 
+		const assets = globSync("assets/*.{js,mjs,wasm}", { cwd: dir }).sort();
+		assert(
+			assets.some((file) => file.endsWith(".js")),
+			`${dir} has no JavaScript asset`,
+		);
+		assert(
+			assets.some((file) => file.endsWith(".wasm")),
+			`${dir} has no WebAssembly asset`,
+		);
+		for (const file of assets) {
+			const response = await request(`/${file}`, 200);
+			const expected = file.endsWith(".wasm") ? "application/wasm" : "text/javascript";
+			assert.equal(response.headers.get("Content-Type")?.split(";", 1)[0], expected, `${env} ${file} MIME`);
+			await response.body.cancel();
+		}
+
 		const missing = await request("/_astro/missing.js", 404);
 		assert.match(missing.headers.get("Content-Type") ?? "", /^text\/html\b/);
 		assert.doesNotMatch(missing.headers.get("Cache-Control") ?? "", /\bimmutable\b/i);
 		assert.equal(missing.headers.get("Link"), null);
 		assert.equal(await missing.text(), read("404.html"));
+		const head = await request("/missing", 404, { method: "HEAD" });
+		assert.match(head.headers.get("Content-Type") ?? "", /^text\/html\b/);
+		assert.equal(await head.text(), "");
 
 		for (const [path, repo] of [
 			["moq", "git https://github.com/moq-dev/moq-go"],

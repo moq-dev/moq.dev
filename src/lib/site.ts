@@ -5,7 +5,8 @@ export const USE_CASE_PATHS = ["/robotics", "/distribution", "/contribution", "/
 
 /** Where a page's Markdown version lives, such as `/blog/rind.md` for `/blog/rind/` and `/index.md` for `/`. */
 export function markdownPath(pathname: string): string {
-	return `${pathname.replace(/\/$/, "") || "/index"}.md`;
+	// Collapse empty segments: a result starting with `//` would name another host.
+	return `/${pathname.split("/").filter(Boolean).join("/") || "index"}.md`;
 }
 
 /**

@@ -4,22 +4,11 @@ import FanoutMap from "@/components/fanout/map.astro";
 import EdgeBg from "@/components/home/edge-bg.astro";
 import StreamsBg from "@/components/home/streams-bg.astro";
 import Layout from "@/layouts/global.astro";
+import { posts, shortDate } from "@/lib/posts";
 
-interface Post {
-	frontmatter: { title: string; description: string; date: string; cover: string };
-	url: string;
-}
+const [leadPost, ...recentPosts] = posts.slice(0, 5);
 
-const posts = Object.values(import.meta.glob<Post>("./blog/*.mdx", { eager: true }))
-	.sort((a, b) => Date.parse(b.frontmatter.date) - Date.parse(a.frontmatter.date))
-	.slice(0, 5);
-
-const [leadPost, ...recentPosts] = posts;
-
-const formatDate = (date: string) =>
-	new Date(date).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-
-const proUrl = import.meta.env.MODE === "staging" ? "https://kixel.wtf" : "https://moq.pro";
+const proUrl = import.meta.env.MODE === "staging" ? "https://kixel.wtf" : "https://kixel.ai";
 
 const demos = [
 	{
@@ -29,10 +18,10 @@ const demos = [
 		href: "/boy",
 	},
 	{
-		title: "CARLA",
-		icon: "/demo/carla.svg",
-		body: "Steer simulated vehicles over MoQ. Cameras on demand, controls and telemetry on one link.",
-		href: "/carla",
+		title: "Fleet",
+		icon: "/icons/use-case/robotics.svg",
+		body: "Watch and drive simulated cars, robots and drones. Cameras on demand, controls and telemetry on one link.",
+		href: "/fleet",
 	},
 	{
 		title: "Voice AI",
@@ -80,7 +69,7 @@ const languages = [
 	{ name: "Python", icon: "python", href: "https://doc.moq.dev/lib/py/" },
 	{ name: "Go", icon: "go", href: "https://doc.moq.dev/lib/go/" },
 	{ name: "C", icon: "c", href: "https://doc.moq.dev/lib/c/" },
-	{ name: "C++", icon: "c", href: "https://doc.moq.dev/lib/cpp/" },
+	{ name: "C++", icon: "cpp", href: "https://doc.moq.dev/lib/cpp/" },
 ];
 
 // What visitors and coding agents check before adopting MoQ; doc.moq.dev holds the answers.
@@ -259,14 +248,15 @@ const useCases = [
 						languages.map((language) => (
 							<a
 								href={language.href}
-								class="group inline-flex items-center gap-2 text-[0.92rem] text-ink-2 transition-colors hover:text-ink"
+								aria-label={language.name}
+								title={language.name}
+								class="group inline-flex size-8 items-center justify-center rounded-md text-ink-2 transition-colors hover:text-ink"
 							>
 								<img
 									src={`/icons/cards/${language.icon}.svg`}
-									class="boil h-6 w-6 object-contain"
-									alt=""
+									class="boil size-6 object-contain"
+									alt={language.name}
 								/>
-								<span>{language.name}</span>
 							</a>
 						))
 					}
@@ -420,7 +410,7 @@ const useCases = [
 								/>
 							</div>
 							<div class="p-5 sm:p-6">
-								<span class="label">{formatDate(leadPost.frontmatter.date)}</span>
+								<span class="label">{shortDate(leadPost.frontmatter.date)}</span>
 								<h3 class="display mt-1.5 text-[1.45rem] transition-colors group-hover:text-accent-ink">
 									{leadPost.frontmatter.title}
 								</h3>
@@ -450,7 +440,7 @@ const useCases = [
 										<h3 class="font-semibold leading-snug text-ink transition-colors group-hover:text-accent-ink">
 											{post.frontmatter.title}
 										</h3>
-										<span class="label shrink-0">{formatDate(post.frontmatter.date)}</span>
+										<span class="label shrink-0">{shortDate(post.frontmatter.date)}</span>
 									</div>
 									<p class="mt-1 line-clamp-2 text-[0.86rem] leading-relaxed text-ink-3">
 										{post.frontmatter.description}
@@ -495,8 +485,8 @@ const useCases = [
 				<div class="flex flex-col border-t border-line pt-10 md:border-l md:border-t-0 md:pl-10 md:pt-0">
 					<span class="label text-accent-ink!">Managed CDN</span>
 					<h3 class="display mt-2 flex items-center gap-2.5 text-[1.45rem]">
-						moq.pro
-						<img src="/layout/pro-icon.svg" class="h-6 w-auto" alt="" />
+						kixel.ai
+						<img src="/layout/kixel-icon.svg" class="h-6 w-auto" alt="" />
 					</h3>
 					<p class="mt-3 text-[0.95rem] leading-relaxed text-ink-3">
 						A global MoQ CDN run by the people who created MoQ. Every user lands on the nearest edge, with no

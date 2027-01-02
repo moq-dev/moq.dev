@@ -1,6 +1,7 @@
 // What rustls costs to build from scratch on each crypto library: a race, in seconds averaged over every CPU.
 import { createSignal, For, onCleanup, onMount } from "solid-js";
-import { commit, cpu, day, Figure, frames, geomean, midscreen, name, reduced } from "./chart";
+import { createPlayer, isStill, onMotion, type Player } from "@/lib/motion";
+import { commit, cpu, day, Figure, geomean, name } from "./chart";
 import data from "./data/build.json";
 
 const RACERS = ["rustls-rind", "rustls-ring", "rustls-aws-lc-rs"];
@@ -39,19 +40,34 @@ export default function Build() {
 	// The race clock rests at the finish, so the figure reads complete before it plays.
 	const [clock, setClock] = createSignal(max);
 	let figure: HTMLElement | undefined;
-	let cancel = () => {};
+	let player: Player | undefined;
+	// Pausing keeps it finished: it races by itself only once.
+	const finish = () => {
+		setClock(max);
+		player?.pause();
+	};
 	const race = () => {
-		cancel();
 		setClock(0);
-		cancel = frames((s) => {
-			setClock(Math.min(max, s * SPEED));
-			return s * SPEED < max;
-		});
+		player?.play();
 	};
 	onMount(() => {
-		if (figure && !reduced()) midscreen(figure, race);
+		if (!figure) return;
+		// With motion off a race won't resume by itself, so don't leave one partway, even one already stopped offscreen.
+		const settle = () => isStill() && clock() < max && finish();
+		player = createPlayer(figure, {
+			tick: (dt) => {
+				const next = clock() + dt * SPEED;
+				if (next < max) setClock(next);
+				else finish();
+			},
+			change: (running) => {
+				if (running && clock() >= max) setClock(0);
+				if (!running) settle();
+			},
+		});
+		onCleanup(player.stop);
+		onCleanup(onMotion(settle));
 	});
-	onCleanup(() => cancel());
 
 	return (
 		<Figure

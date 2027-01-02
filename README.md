@@ -4,7 +4,7 @@
 
 Code for [moq.dev](https://moq.dev) — the Media over QUIC blog, use-case pages,
 `/huh` explainer, and thin demo mounts. Interactive demos (`@moq/demo-boy`,
-`@moq/demo-carla`, `@moq/demo-voice`) and the standalone
+`@moq/demo-fleet`, `@moq/demo-voice`) and the standalone
 [moq.pub](https://moq.pub) and [moq.watch](https://moq.watch) sites live in
 [moq-dev/demos](https://github.com/moq-dev/demos) (`demos` submodule).
 [moq-dev/moq](https://github.com/moq-dev/moq) hosts the protocol, libraries,
@@ -17,17 +17,18 @@ Join the [Discord](https://discord.moq.dev) for updates and discussion.
 | Path | Purpose |
 | --- | --- |
 | `src/` | Astro static site: pages, blog posts (`src/pages/blog/`), `/huh` diagrams, and thin demo mounts. |
-| `worker/` | Cloudflare Worker (`wrangler.jsonc`): `Accept: text/markdown` negotiation, Go vanity imports (`moq.dev/moq`, `moq.dev/moq-ffi`), `POST /voice/token`, 404 fallback, and staging `X-Robots-Tag: noindex`. |
+| `worker/` | Cloudflare Worker (`wrangler.jsonc`): `Accept: text/markdown` negotiation, Go vanity imports (`moq.dev/moq`, `moq.dev/moq-ffi`), `POST /voice/token`, 404 fallback, and staging `X-Robots-Tag: noindex`. See [worker/README.md](worker/README.md). |
 | `public/` | Static assets, traced SVGs, `_headers`, and `_redirects`. |
-| `scripts/` | Social-card validation (`check-og.ts`), built HTML, Markdown, asset and redirect checks (`check-pages.ts`), and staging `_headers` generation (`headers.ts`). |
-| `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), and Cloudflare AI crawler reporting (`tools/agent-traffic/report.ts` via `just agent-traffic`). |
+| `scripts/` | Build, OG, page/Markdown, Chromium smoke, and deploy verification scripts. |
+| `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), and Cloudflare AI crawler reporting (`just agent-traffic`). |
 | `demos/` | Git submodule providing the `@moq/demo-*` workspace packages and their shared UI. |
 
 ## Broadcast URLs and relays
 
 - **moq.dev `/watch`** embeds the hosted player and requires both `?project=`
-  and `&name=`, for example `/watch?project=demo&name=bbb.hang`. There is no implicit project. The public
-  `demo` streams and `anon` sandbox remain available.
+  and `&name=`, for example `/watch?project=demo&name=bbb.hang`. There is no
+  implicit project. The public `demo` streams and `anon` sandbox remain
+  available.
 - **Standalone sites (`moq.pub`, `moq.watch`)** use `/<project>/<broadcast>`,
   for example `https://moq.pub/anon/YOUR_NAME.hang` and
   `https://moq.watch/anon/YOUR_NAME.hang`.
@@ -45,24 +46,20 @@ and generate share links without the publish token.
 
 ## Setup
 
-The toolchain (`bun`, Node.js 24, `just`) is pinned in `flake.nix`:
+The toolchain (`bun`, Node.js 24, `just`) is pinned in `flake.nix` (Linux
+x86-64/ARM64 and Apple Silicon macOS):
 
 ```bash
 git submodule update --init
 nix develop -c just dev
 ```
 
-The Nix shell supports Linux (x86-64 and ARM64) and Apple Silicon macOS
-(the pinned nixpkgs does not support Intel macOS; Intel Macs should use the
-manual setup below). With
-[direnv](https://direnv.net/), `direnv allow` loads the shell automatically on
-`cd`. Coding agents inherit their launching shell, so start them inside it
-(for example `nix develop -c claude`). Running `just check` or `just ci` also
-requires the host
+With [direnv](https://direnv.net/), `direnv allow` loads the shell
+automatically on `cd`. Running `just check` or `just ci` also requires the host
 [`quest`](https://github.com/kixel-ai/quest/blob/main/SETUP.md) CLI on `PATH`.
 
-Without Nix, install `bun` (matching `packageManager` in `package.json`),
-Node.js 24, and `just`, then initialize the demos submodule and install:
+Without Nix (or on Intel macOS), install `bun` (matching `packageManager` in
+`package.json`), Node.js 24, and `just`, then run:
 
 ```bash
 git submodule update --init
@@ -71,105 +68,47 @@ bun i
 
 The published `@moq/watch` and `@moq/publish` packages include their audio
 worklets and the `@moq/libav` fallback. Update the `@moq/*` ranges together
-with the `demos` submodule and regenerate `bun.lock`. Install and build need
-no Nix. The flake pin check in `just ci` and the `.#art` shell used by
-`just cards` and `just trace` still use Nix.
+with the `demos` submodule and regenerate `bun.lock`.
 
 ## Development
 
-| Command | What it does |
-| --- | --- |
-| `just dev [args...]` | Forward arguments to Astro dev, e.g. `just dev --port 0 --mode staging`. |
-| `just check` | Run Biome lint/format check, TypeScript typecheck, and `quest check`. |
-| `just test` | Run the Bun test suite (`bun test`). |
-| `just ci` | Install locked dependencies, run lint, typecheck, quest validation, tests and the Bun-pin check, then verify both site builds, the Worker, and the headless Chromium browser smoke gate locally. Run before pushing (no CI runs on PRs). |
-| `just smoke` | Build the live `dist/` site and run the deterministic headless Chromium browser smoke gate locally. It uses the pinned Playwright and Chromium from the Nix `.#browser` shell and never connects to production relays. |
-| `just build [mode] [out]` | Build Astro (`live` by default, or `staging`), generate and verify OG cards, and write `_headers` in the output directory (default `dist/`). |
-| `just prod [mode] [args...]` | Build in `live` mode by default and forward arguments to Astro preview, e.g. `just prod staging --port 0`. |
-| `just fix` | Run `bun i` and `biome check --fix`. |
-| `just cards` | Render announcement cards into `tools/cards/out/` (uses `nix develop .#art`). |
-| `just trace <files...>` | Trace hand-drawn PNG/SVG art into SVGs (uses `nix develop .#art`). |
-| `just agent-traffic [YYYY-MM-DD]` | Print 7-day Cloudflare AI crawler and agent traffic for `moq.dev` (reads tokens via `bws`). |
+Run `just --list` (or read [`justfile`](justfile)) for all recipes. Common
+commands:
 
-`just ci` checks live in `dist/` and staging in `.tmp/dist-staging/`. It runs
-`worker/check-dist.mjs` against both builds with the pinned local Wrangler and
-dummy voice bindings. The additional Wrangler dry run covers changes to
-`worker/`, `wrangler.jsonc`, `demos`, `src/lib/robots.ts`, `src/lib/site.ts`,
-or `bun.lock` since the merge base with `origin/main`. If that base is
-unavailable, CI compares against `HEAD~1` or always validates in a single-commit
-checkout.
-
-Both servers install from the frozen lockfile and open a browser only when
-stdout is a terminal and neither `CI` nor `NO_OPEN` is set. Use `NO_OPEN=1` to
-skip the browser and `--port 0` to request a free port.
+- `just dev [args...]` — Astro dev server (pass `NO_OPEN=1 --port 0` to skip
+  the browser and pick a free port).
+- `just ci` — full local verification gate (lint, types, quest check, tests,
+  live + staging builds and page checks, Worker runtime/dry-run, Chromium smoke,
+  and Bun-pin check). Run before pushing; no CI runs on PRs.
+- `just smoke` — live build + deterministic headless Chromium browser smoke
+  gate (enters Nix `.#browser` automatically; never dials production relays).
+- `just fix` — `bun i` and `biome check --fix`.
 
 Astro renders 1200×675 Open Graph PNGs at `/layout/og.png`, `/og/page/<slug>.png`,
 and `/og/blog/<slug>.png` using Takumi and the site's local fonts. Preview them
 at those URLs in `just dev`. Add page titles and artwork to `PAGES` in
 `src/pages/og/[kind]/[slug].png.ts`. Blog cards use each post's `title` and
-`cover` automatically. Set `coverFit: contain` to show the entire illustration
-beside the title. The build shrinks long titles and fails if they still overflow.
+`cover` automatically; set `coverFit: contain` to show the entire illustration
+beside the title. The build shrinks long titles and fails if they still
+overflow.
 
 The repo-root `.env.<mode>` files (`development`, `staging`, `live`) configure
-the API, relay, publisher, and player URLs together (`development` and `live`
-also configure `/voice`). Development embeds the staging sites by default.
-To run the embeds locally, start `demos/sites` and set `PUBLIC_PUBLISH_URL` to
+the API, relay, publisher, player, and kixel.ai URLs (`development` and `live` also
+configure `/voice`). Development embeds the staging sites by default. To run
+the embeds locally, start `demos/sites` and set `PUBLIC_PUBLISH_URL` to
 `http://localhost:5174` and `PUBLIC_WATCH_URL` to `http://localhost:5173`.
-Configure the relay and API for those sites in `demos`. For `/boy` and `/carla`,
-set `PUBLIC_RELAY_URL` in this repo to your local relay's URL.
+`PUBLIC_KIXEL_URL` is where the Kixel logo in the 2027 post links. For `/boy` and
+`/fleet`, set `PUBLIC_RELAY_URL` to your local relay's URL.
 
-### Local `/voice` development
+## Worker, `/voice`, and Deploy
 
-A `/voice` call requests a relay token from the Worker's `POST /voice/token`
-(`@moq/demo-voice/worker`), which `just dev` does not serve. To test it locally,
-run a relay that verifies a test key for the `voice` project and allows
-unauthenticated subscriptions to `voice/status`, run a voice worker against it,
-and serve the built site through Wrangler:
+Pushing to `main` deploys staging (`new.moq.dev`, `noindex`); pushing to
+`release` deploys production (`moq.dev`). Pushes that touch only `quest/`, docs,
+or `tools/` skip the deploy. `moq.pub` and `moq.watch` deploy from
+[moq-dev/demos](https://github.com/moq-dev/demos).
 
-```bash
-moq auth generate --out voice.jwk
-printf 'VOICE_KEY=%s\nTURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA\n' "$(cat voice.jwk)" > .dev.vars
-bun astro build --mode development && \
-  just install-worker && \
-  worker/node_modules/.bin/wrangler dev
-```
-
-The Turnstile keys in `.env.development` and above are Cloudflare's
-always-passing test keys. They return `example.com` even on localhost, so
-`wrangler.jsonc` sets `VOICE_TURNSTILE_HOSTNAMES=example.com` for local use.
-Named environments don't inherit this setting. Live verifies the request
-hostname (`moq.dev`).
-
-`/voice` is configured only in `development` and
-`live` (not `staging`): those environments set `PUBLIC_VOICE_RELAY_URL`,
-`PUBLIC_VOICE_PROJECT`, and `PUBLIC_TURNSTILE_SITE_KEY` in `.env.<mode>`,
-`VOICE_PROJECT` in `wrangler.jsonc`, and the `VOICE_KEY` and
-`TURNSTILE_SECRET_KEY` Worker secrets. On `staging` (or whenever these are
-unset), `/voice` reports that it is not configured.
-
-## Deploy
-
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) deploys `moq.dev`
-to Cloudflare:
-
-- Pushing to `main` deploys **staging** (`new.moq.dev`, marked `noindex`).
-- Pushing to the protected `release` branch deploys **production** (`moq.dev`).
-- `moq.pub` and `moq.watch` deploy from
-  [moq-dev/demos](https://github.com/moq-dev/demos).
-
-To release, open a PR from `main` into `release` and land it as a merge commit;
-backports are PRs directly onto `release`. Before merging a release PR, verify
-that the hosted sites use `api.kixel.ai` for credentials and `cdn.kixel.ai` for
-media. Start a private broadcast on `moq.pub` and open its tokenless share link
-in a separate browser session. Confirm that `POST /v1/try/token` and
-`POST /v1/try/watch` succeed and that `moq.watch` plays the broadcast.
-
-For manual uploads from a workstation:
-
-```bash
-just deploy       # staging (new.moq.dev)
-just deploy live  # production (moq.dev)
-```
+See [worker/README.md](worker/README.md) for local `/voice` development via
+Wrangler, release verification steps, and manual deploy/rollback recipes.
 
 ## License
 

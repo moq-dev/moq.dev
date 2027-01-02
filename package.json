@@ -6,12 +6,12 @@
 	"workspaces": [
 		"demos/shared/ui",
 		"demos/boy/web",
-		"demos/carla/web",
+		"demos/fleet/web",
 		"demos/voice"
 	],
 	"dependencies": {
 		"@moq/demo-boy": "workspace:*",
-		"@moq/demo-carla": "workspace:*",
+		"@moq/demo-fleet": "workspace:*",
 		"@moq/demo-voice": "workspace:*",
 		"@moq/publish": "^0.22.2",
 		"@moq/watch": "^0.22.1",
@@ -19,6 +19,7 @@
 		"solid-js": "^1.9.21"
 	},
 	"devDependencies": {
+		"@astrojs/compiler-rs": "^0.6.0",
 		"@astrojs/mdx": "8.2.1",
 		"@astrojs/rss": "^4.0.20",
 		"@astrojs/solid-js": "7.1.6",

@@ -1,5 +1,6 @@
-# m2: later mounts, promotions, and upstream-gated cutovers
+# m2: upstream-gated mounts and cutovers
 
 ## Goal
 
-Upstream-gated demo/toolchain cutovers and maintainer launch promotions once m0 and m1 are clear.
+New upstream demo/lab mounts, stream cutovers, and toolchain upgrades gated on
+upstream repositories or services.

@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { transform } from "@astrojs/compiler-rs";
 import { Glob } from "bun";
 import { createServer } from "vite";
+import { layoutProps } from "./layout-props";
 import { jsonLd, type Post } from "./schema";
 
 test("sitemap.xml lists every page file once, llms.txt its Markdown, and no 404", async () => {
@@ -116,4 +118,95 @@ test("a blog post's JSON-LD rejects an update before publishing and an unknown a
 	expect(() => jsonLd({ ...post, author: "nobody" })).toThrow("unknown author");
 	expect(() => jsonLd({ ...post, author: "constructor" })).toThrow("unknown author");
 	expect(() => jsonLd({ ...post, date: "someday" })).toThrow("invalid date");
+});
+
+const props = (source: string) => layoutProps("test.astro", source);
+
+test("an .astro page's title and description come only from its root layout", () => {
+	const source = `---
+const decoy = '<Layout title="wrong" description="wrong">';
+---
+<!-- <Layout title="wrong" description="wrong" /> -->
+<style>a[title="wrong"] { color: red }</style>
+<Layout cover={wide > 1 ? \`" title="wrong"\` : "/>"} data-title="wrong" title='Say "hi"'
+	description="Two
+lines"
+>
+	<a title="wrong">x</a><iframe title="wrong"></iframe><Card title="wrong" description="wrong" />
+</Layout>`;
+	expect(props(source)).toEqual({ title: 'Say "hi"', description: "Two\nlines" });
+	expect(props('<Layout bare><a title="wrong" description="wrong" /></Layout>')).toEqual({});
+	expect(props('<Layout title={"Say \\"hi\\""} description="" />')).toEqual({ title: 'Say "hi"', description: "" });
+});
+
+test("an .astro page's entities read as Astro passes them, undecoded", () => {
+	const source = '<Layout title="Q&amp;A" />';
+	expect(transform(source).code).toContain('"title": "Q&amp;A"');
+	expect(props(source)).toEqual({ title: "Q&amp;A" });
+});
+
+test("an .astro page without a readable layout fails", () => {
+	for (const source of [
+		"<Layout title={title} />",
+		"<Layout title />",
+		'<Layout title="a" description={`b`} />',
+		'<Layout title="a" {...rest} />',
+		'<Layout title="a',
+		'<div title="a"><Layout title="b" /></div>',
+		"",
+	]) {
+		expect(() => props(source)).toThrow("test.astro");
+	}
+	expect(() => props('<Layout title="a" /><p class={')).toThrow("test.astro does not parse");
+});
+
+test("any title and description survive quoting, decoys, and attribute order", () => {
+	// A seeded generator, so a failure reproduces.
+	let seed = 11;
+	const random = (n: number) => {
+		seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+		return Math.floor((seed / 2 ** 32) * n);
+	};
+	const pieces = [
+		"a",
+		" ",
+		"\n",
+		"<",
+		">",
+		"/>",
+		"{",
+		"}",
+		"&",
+		"\\",
+		"`",
+		"'",
+		'"',
+		"---",
+		"<!--",
+		"é",
+		' title="no"',
+	];
+	const text = () => Array.from({ length: random(9) }, () => pieces[random(pieces.length)]).join("");
+	const quote = (value: string) => {
+		const forms = [`{${JSON.stringify(value)}}`];
+		if (!value.includes('"')) forms.push(`"${value}"`);
+		if (!value.includes("'")) forms.push(`'${value}'`);
+		return forms[random(forms.length)];
+	};
+	for (let round = 0; round < 1000; round++) {
+		const want = { title: text(), description: text() };
+		const attributes = [
+			`title=${quote(want.title)}`,
+			`description=${quote(want.description)}`,
+			`cover=${quote(text())}`,
+			`data={x > 1 ? ${JSON.stringify(text())} : {}}`,
+			"bare",
+		];
+		for (let i = attributes.length - 1; i > 0; i--) {
+			const j = random(i + 1);
+			[attributes[i], attributes[j]] = [attributes[j], attributes[i]];
+		}
+		const source = `---\nconst s = ${JSON.stringify(text())};\n---\n<Layout ${attributes.join("\n\t")}><a title=${quote(text())} /></Layout>`;
+		expect(props(source), source).toEqual(want);
+	}
 });

@@ -1,4 +1,5 @@
 import { type Accessor, createSignal, createUniqueId, For, onCleanup, onMount, Show } from "solid-js";
+import { createPlayer, isStill, onMotion, type Player } from "@/lib/motion";
 import { FLIGHT, FRAME, fill, has, head, type Loss, type Packet, reach, type Segment, type Word } from "./sim";
 
 // Hand-drawn art lives in public/voice/; replace the files to restyle every diagram.
@@ -83,43 +84,36 @@ export function Diagram(props: Props) {
 	const id = createUniqueId();
 
 	let root!: HTMLElement;
+	let player: Player | undefined;
 
 	onMount(() => {
-		if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-			setT(end);
-			return;
-		}
-
-		let last = performance.now();
-		let frame = 0;
-		const tick = (time: number) => {
-			const dt = (time - last) / 1000;
-			last = time;
-			if (playing()) {
+		player = createPlayer(root, {
+			tick: (dt) => {
 				const next = t() + dt * SPEED;
 				setT(next > end + HOLD ? 0 : next);
-			}
-			frame = requestAnimationFrame(tick);
-		};
-		frame = requestAnimationFrame(tick);
-
-		// Start once the diagram reaches the middle half of the screen, where the reader is looking,
-		// so they don't miss the start. Keep running until it scrolls fully out of view.
-		const start = new IntersectionObserver(([entry]) => entry.isIntersecting && setPlaying(true), {
-			rootMargin: "-25% 0px -25% 0px",
+			},
+			change: (running) => {
+				if (running && t() >= end) setT(0);
+				setPlaying(running);
+			},
 		});
-		const stop = new IntersectionObserver(([entry]) => entry.isIntersecting || setPlaying(false));
-		start.observe(root);
-		stop.observe(root);
-
+		// With motion off, a diagram that never got to play shows its final frame instead of an empty one.
+		const park = () => isStill() && !playing() && t() === 0 && setT(end);
+		const unpark = onMotion(park);
+		park();
 		onCleanup(() => {
-			cancelAnimationFrame(frame);
-			start.disconnect();
-			stop.disconnect();
+			player?.stop();
+			unpark();
 		});
 	});
 
 	const x = (ts: number) => GUTTER + (ts / props.axis) * TRACK_W;
+
+	// Jumping somewhere holds there.
+	const seek = (to: number) => {
+		player?.pause();
+		setT(Math.max(0, Math.min(end, to)));
+	};
 
 	// The keyboard path for seeking: arrows step, Home/End jump. Clicking a track is the mouse path.
 	const key = (e: KeyboardEvent) => {
@@ -133,8 +127,7 @@ export function Diagram(props: Props) {
 		}[e.key];
 		if (target === undefined) return;
 		e.preventDefault();
-		setPlaying(false);
-		setT(Math.max(0, Math.min(end, target)));
+		seek(target);
 	};
 
 	const view: ViewProps = {
@@ -143,7 +136,7 @@ export function Diagram(props: Props) {
 		id,
 		seek: (frac, segments) => {
 			const at = reach(segments, frac * props.axis);
-			if (at !== undefined) setT(at);
+			if (at !== undefined) seek(at);
 		},
 	};
 
@@ -158,12 +151,14 @@ export function Diagram(props: Props) {
 
 	return (
 		<figure ref={root} class="not-prose card my-8 select-none p-4 sm:p-5">
-			<figcaption class="mb-3 flex flex-wrap items-baseline gap-x-3">
-				<span class="font-mono text-sm font-medium uppercase tracking-wider text-white">{p.title}</span>
+			<figcaption class="sr-only">{props.label}</figcaption>
+			<div class="mb-3 flex flex-wrap items-baseline gap-x-3">
+				<span class="font-mono text-sm font-medium uppercase tracking-wider text-white">{p.title}</span>{" "}
 				<span class="text-sm text-slate-400">{p.subtitle}</span>
-			</figcaption>
+			</div>
 
 			<div
+				data-md-ignore
 				class="rounded-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-green-500"
 				role="slider"
 				tabIndex={0}
@@ -190,14 +185,11 @@ export function Diagram(props: Props) {
 				</svg>
 			</div>
 
-			<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+			<div data-md-ignore class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
 				<button
 					type="button"
 					class="w-7 rounded-sm bg-slate-700/60 py-0.5 text-slate-200 hover:bg-slate-600"
-					onClick={() => {
-						if (t() >= end) setT(0);
-						setPlaying(!playing());
-					}}
+					onClick={() => (playing() ? player?.pause() : player?.play())}
 					aria-label={playing() ? "Pause" : "Play"}
 				>
 					{playing() ? "❚❚" : "▶"}

@@ -1,0 +1,38 @@
+---
+// Kixel's logo, blinking. Nothing here says more than the post does.
+import logo from "@/assets/kixel.svg?raw";
+---
+
+<div class="kixel-hero not-prose" data-md-ignore>
+	<a href={import.meta.env.PUBLIC_KIXEL_URL ?? "https://kixel.ai"} aria-label="Kixel" data-loop><Fragment set:html={logo} /></a>
+</div>
+
+<style>
+	@reference "../layouts/global.css";
+
+	a {
+		display: block;
+		width: min(60vw, 24rem);
+		margin: 0 auto 2.5rem;
+	}
+	a :global(svg) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	a :global(.kixel-eye) {
+		transform-box: fill-box;
+		transform-origin: center;
+		/* Close quickly, rest for a beat, then ease back open. */
+		animation: kixel-blink 5.2s infinite linear(0 0% 54%, 0.16 54.5%, 0.84 55.5%, 1 56% 57.25%, 0.86 58%, 0.14 60%, 0 61% 100%);
+
+		@variant still {
+			animation: none;
+		}
+	}
+	@keyframes kixel-blink {
+		to {
+			transform: scaleY(0.12);
+		}
+	}
+</style>

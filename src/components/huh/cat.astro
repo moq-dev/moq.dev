@@ -34,12 +34,12 @@ const { class: className } = Astro.props;
 			clip.currentTime = 0;
 			try {
 				await clip.play();
-				// Only now is there a picture to swap the drawing for.
-				cat.setAttribute("aria-pressed", "true");
+				// Only now is there a picture to swap the drawing for, unless it was stopped or another cat took the clip.
+				if (talking === cat) cat.setAttribute("aria-pressed", "true");
 			} catch (e) {
 				// Stopping it before it started is no failure.
 				if ((e as DOMException).name === "AbortError") return;
-				stop();
+				if (talking === cat) stop();
 				throw e;
 			}
 		});

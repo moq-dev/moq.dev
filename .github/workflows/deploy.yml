@@ -1,10 +1,22 @@
 name: deploy
 
-# main deploys staging and release deploys live, each through `just deploy`'s
-# build and upload recipes.
+# main deploys staging and release deploys live. The Worker job promotes a
+# smoke-checked version, while the follow-up job probes links to our other sites
+# after the promotion without participating in rollback.
 on:
   push:
     branches: ["main", "release"]
+    # Nothing here reaches the site or the Worker. scripts/superseded.ts reads
+    # this list, so use only exact paths and `directory/**`.
+    paths-ignore:
+      - "quest/**"
+      - "AGENTS.md"
+      - "VISION.md"
+      - "README.md"
+      - "worker/README.md"
+      - "tools/**"
+      - ".claude/**"
+      - ".agents/**"
 
 permissions:
   contents: read
@@ -24,56 +36,75 @@ jobs:
       queue: max
     env:
       MODE: ${{ github.ref_name == 'release' && 'live' || 'staging' }}
+    outputs:
+      current: ${{ steps.tip.outputs.current }}
 
     steps:
-      # A freshly pushed branch can still show the previous tip. Skip only
-      # when the reported tip is a strict descendant of this push.
-      - id: early-tip
-        run: |
-          if tip=$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq .commit.sha) &&
-             [ "$tip" != "$GITHUB_SHA" ] &&
-             status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$tip" --jq .status) &&
-             [ "$status" = ahead ]; then
-            echo "superseded=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping superseded push: $GITHUB_REF_NAME moved to $tip."
-          fi
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      - if: steps.early-tip.outputs.superseded != 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
           persist-credentials: false
-      - if: steps.early-tip.outputs.superseded != 'true'
-        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-        with:
-          just-version: "1.59.0"
-      - if: steps.early-tip.outputs.superseded != 'true'
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
           no-cache: true
-      - if: steps.early-tip.outputs.superseded != 'true'
+
+      # Leave the site to a newer push's run, but only when that push starts one.
+      - id: early-tip
+        run: bun scripts/superseded.ts early "$GITHUB_REF_NAME"
+
+      - if: steps.early-tip.outputs.current == 'true'
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: "1.59.0"
+      - if: steps.early-tip.outputs.current == 'true'
         run: bun install --frozen-lockfile
-      - if: steps.early-tip.outputs.superseded != 'true'
+      - if: steps.early-tip.outputs.current == 'true'
         run: just build "$MODE"
 
       # A newer push's run deploys after this one, so uploading now would only
       # roll the site back until it does.
-      - if: steps.early-tip.outputs.superseded != 'true'
+      - if: steps.early-tip.outputs.current == 'true'
         id: tip
-        run: |
-          tip=$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq .commit.sha)
-          if [ "$tip" = "$GITHUB_SHA" ]; then
-            echo "current=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Skipping the upload: $GITHUB_REF_NAME moved to $tip, whose run deploys it."
-          fi
-        env:
-          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/superseded.ts final "$GITHUB_REF_NAME"
 
-      - if: steps.early-tip.outputs.superseded != 'true' && steps.tip.outputs.current == 'true'
-        run: just deploy-upload "$MODE"
+      - if: steps.tip.outputs.current == 'true'
+        run: just deploy-version "$MODE"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      # After the promotion, so an artifact outage can't hold back a deploy.
+      - if: steps.tip.outputs.current == 'true'
+        run: just link-probe "$RUNNER_TEMP/link-probe"
+      - if: steps.tip.outputs.current == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: link-probe
+          path: ${{ runner.temp }}/link-probe
+          if-no-files-found: error
+          # Long enough to rerun the probe once another site recovers.
+          retention-days: 7
+          # A rerun uploads it again.
+          overwrite: true
+
+  # Our other sites are intentionally outside the blocking Worker smoke suite.
+  # This job runs after promotion, so a failure alerts through alert.yml without
+  # invoking deploy-version's rollback path. The artifact holds everything it
+  # needs: the bundled probe, the built pages, and the Bun pin.
+  external-links:
+    needs: deploy
+    if: needs.deploy.result == 'success' && needs.deploy.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ github.ref_name == 'release' && 'live' || 'staging' }}
+    env:
+      MODE: ${{ github.ref_name == 'release' && 'live' || 'staging' }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: link-probe
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - run: bun --no-install check-external-links.js "$MODE" dist

@@ -13,12 +13,18 @@
 		],
 		"ask": [
 			"Bash(just deploy*)",
+			"Bash(just rollback*)",
 			"Bash(bun wrangler deploy*)",
 			"Bash(bunx wrangler deploy*)",
 			"Bash(worker/node_modules/.bin/wrangler deploy*)",
 			"Bash(*wrangler deploy*)",
+			"Bash(*wrangler triggers deploy*)",
+			"Bash(*wrangler rollback*)",
+			"Bash(*wrangler versions deploy*)",
 			"Bash(bun --cwd worker *deploy*)",
-			"Bash(bunx --cwd worker *deploy*)"
+			"Bash(bunx --cwd worker *deploy*)",
+			"Bash(bun --cwd worker *rollback*)",
+			"Bash(bunx --cwd worker *rollback*)"
 		]
 	}
 }

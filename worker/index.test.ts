@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { workerFirst } from "../src/lib/site";
+import { markdownPath, workerFirst } from "../src/lib/site";
 import worker, { prefersMarkdown } from "./index";
 
 /** A stand-in for the static assets: the pages and Markdown versions below, recording what the Worker asked for. */
@@ -21,7 +21,7 @@ const assets = () => {
 				seen.push(pathname);
 				const file = files[pathname];
 				if (!file) return new Response("not found", { status: 404 });
-				return new Response(file[0], { headers: { "content-type": file[1] } });
+				return new Response(request.method === "HEAD" ? null : file[0], { headers: { "content-type": file[1] } });
 			},
 		},
 	};
@@ -29,8 +29,11 @@ const assets = () => {
 
 type Env = Parameters<typeof worker.fetch>[1];
 
-const send = (url: string, env: ReturnType<typeof assets> & { NOINDEX?: boolean }, init?: RequestInit) =>
-	worker.fetch(new Request(url, init), env as unknown as Env);
+const send = (
+	url: string,
+	env: ReturnType<typeof assets> & { NOINDEX?: boolean; CF_VERSION_METADATA?: { id: string } },
+	init?: RequestInit,
+) => worker.fetch(new Request(url, init), env as unknown as Env);
 
 const markdown = { headers: { Accept: "text/markdown" } };
 
@@ -60,6 +63,19 @@ describe("fetch", () => {
 		expect(await res.text()).toContain('content="moq.dev/moq git https://github.com/moq-dev/moq-go"');
 		expect(env.seen).toEqual([]);
 	});
+	test("stamps Worker responses when version metadata is present", async () => {
+		const env = { ...assets(), CF_VERSION_METADATA: { id: "version-123" } };
+		for (const url of ["https://moq.dev/", "https://moq.dev/moq?go-get=1", "https://moq.dev/missing"]) {
+			const res = await send(url, env);
+			expect(res.headers.get("x-worker-version")).toBe("version-123");
+		}
+	});
+	test("leaves responses unstamped without a version ID", async () => {
+		for (const metadata of [undefined, { id: "" }]) {
+			const res = await send("https://moq.dev/", { ...assets(), CF_VERSION_METADATA: metadata });
+			expect(res.headers.get("x-worker-version")).toBeNull();
+		}
+	});
 
 	test("answers a missing page with the 404 page", async () => {
 		const env = assets();
@@ -68,6 +84,34 @@ describe("fetch", () => {
 		expect(res.headers.get("link")).toBeNull();
 		expect(await res.text()).toBe("missing");
 		expect(env.seen).toEqual(["/missing", "/404"]);
+	});
+
+	test("answers HEAD for a missing page without a body", async () => {
+		for (const init of [{ method: "HEAD" }, { method: "HEAD", ...markdown }]) {
+			const res = await send("https://moq.dev/missing", assets(), init);
+			expect(res.status).toBe(404);
+			expect(res.headers.get("content-type")).toBe("text/html");
+			expect(await res.text()).toBe("");
+		}
+	});
+
+	test("finalizes every voice token refusal", async () => {
+		const json = { "Content-Type": "application/json" };
+		const requests: [number, RequestInit][] = [
+			[405, {}],
+			[415, { method: "POST", body: "challenge" }],
+			[503, { method: "POST", headers: json, body: "{}" }],
+		];
+		for (const [status, init] of requests) {
+			for (const NOINDEX of [false, true]) {
+				const env = { ...assets(), NOINDEX, CF_VERSION_METADATA: { id: "version-123" } };
+				const res = await send("https://moq.dev/voice/token", env, init);
+				expect(res.status).toBe(status);
+				expect(res.headers.get("allow")).toBe(status === 405 ? "POST" : null);
+				expect(res.headers.get("x-worker-version")).toBe("version-123");
+				expect(res.headers.get("x-robots-tag")).toBe(NOINDEX ? "noindex" : null);
+			}
+		}
 	});
 
 	test("serves HTML by default", async () => {
@@ -146,6 +190,108 @@ describe("prefersMarkdown", () => {
 		expect(prefersMarkdown("text/*")).toBe(false);
 		expect(prefersMarkdown("*/*")).toBe(false);
 		expect(prefersMarkdown("")).toBe(false);
+		expect(prefersMarkdown("text/html")).toBe(false);
+		expect(prefersMarkdown("application/json")).toBe(false);
+	});
+
+	test("counts a repeated range at its highest quality", () => {
+		expect(prefersMarkdown("text/markdown;q=0, text/markdown")).toBe(true);
+		expect(prefersMarkdown("text/markdown, text/markdown;q=0")).toBe(true);
+		expect(prefersMarkdown("text/markdown;q=0.5, text/html;q=0.1, text/html")).toBe(false);
+		expect(prefersMarkdown("text/markdown;q=0.5, */*;q=0.1, */*")).toBe(false);
+	});
+
+	test("honors qvalues outside quoted parameters and counts malformed weights as zero", () => {
+		const cases: [string, boolean][] = [
+			["TEXT/MARKDOWN; charset=utf-8; q=0.5, text/html;Q=0.4", true],
+			["text/markdown;q=0.000, text/html;q=0", false],
+			["text/markdown;q=1.000, text/html;q=1", true],
+			['text/markdown;profile="a,b";q=0, text/html', false],
+			['text/markdown;profile="x\\";q=0;y";q=1, text/html', true],
+			['text/plain;profile="a,text/markdown,b", */*', false],
+			["text/markdown; q = 0, text/html", false],
+			["text/markdown;q=0.1, text/html;q=.9", true],
+			["text/markdown;q=0.4, */*, text/*;q=0.3", true],
+			["text/markdown;q=0.4, text/html;q=0.5, text/*;q=0", false],
+		];
+		for (const [accept, expected] of cases) expect(prefersMarkdown(accept), accept).toBe(expected);
+		for (const q of ["q", "q=", "q=bad", "q=2", "q=.5", "q=1.001", "q=0.0001", "q=1e0", "q=-1"]) {
+			expect(prefersMarkdown(`text/markdown;${q}`), q).toBe(false);
+		}
+	});
+
+	test("matches the most specific declared preference across seeded Accept headers", () => {
+		let seed = 0x5eed_9110;
+		const choose = <T>(items: readonly T[]) => {
+			seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+			return items[Math.floor((seed / 2 ** 32) * items.length)];
+		};
+		// Keep the RFC 9110 weights in thousandths before rendering any syntax.
+		const weights = [
+			["", 1000],
+			["q=0", 0],
+			["Q=0.000", 0],
+			["q=0.125", 125],
+			["q=0.5", 500],
+			["Q=1", 1000],
+			["q=1.000", 1000],
+			["q=2", 0],
+			["q=.5", 0],
+			["q=bad", 0],
+		] as const;
+		for (let round = 0; round < 500; round++) {
+			const entries = Array.from({ length: choose([1, 2, 3, 4, 5]) }, () => {
+				const type = choose(["text/markdown", "text/html", "text/*", "*/*", "application/json"]);
+				const [weight, q] = choose(weights);
+				const range = choose([type, type.toUpperCase(), type.replace("text", "TeXt")]);
+				const param = choose(["", "; charset=utf-8", ';profile="a,b;q=0"', ";CHARSET=UTF-8"]);
+				const suffix = weight ? choose([";", " ; ", ";\t"]) + weight : "";
+				return { type, q, header: range + param + suffix };
+			});
+
+			// Exact matches override text/* and then */*. Keep the highest of equal specificity.
+			const highest = (type: string) =>
+				entries
+					.filter((entry) => entry.type === type)
+					.map((entry) => entry.q)
+					.sort((a, b) => b - a)
+					.at(0);
+			const md = highest("text/markdown") ?? 0;
+			const html = highest("text/html") ?? highest("text/*") ?? highest("*/*") ?? 0;
+			const accept = entries.map((entry) => entry.header).join(choose([",", ", ", " , ", "\t,\t"]));
+			expect(prefersMarkdown(accept), accept).toBe(md > 0 && md >= html);
+		}
+	});
+});
+
+describe("markdownPath", () => {
+	test("names a page's Markdown version", () => {
+		for (const [path, md] of [
+			["/", "/index.md"],
+			["/blog", "/blog.md"],
+			["/blog/rind/", "/blog/rind.md"],
+			["///", "/index.md"],
+			["//blog//", "/blog.md"],
+		]) {
+			expect(markdownPath(path), path).toBe(md);
+		}
+	});
+
+	test("stays on this host and ignores repeated slashes across seeded paths", () => {
+		let seed = 0x5eed_0a11;
+		const below = (limit: number) => {
+			seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+			return Math.floor((seed / 2 ** 32) * limit);
+		};
+		const names = ["blog", "rind", "evil.example", "a%2Fb", "%5C", "%C3%A9", "x:y", "@"];
+		for (let round = 0; round < 1000; round++) {
+			const parts = Array.from({ length: below(5) }, () => names[below(names.length)]);
+			const slashes = () => "/".repeat(1 + below(4));
+			const path = parts.map((part) => slashes() + part).join("") + (parts.length && below(2) ? "" : slashes());
+			const md = markdownPath(path);
+			expect(md, path).toBe(parts.length ? `/${parts.join("/")}.md` : "/index.md");
+			expect(new URL(md, "https://moq.dev").href, path).toBe(`https://moq.dev${md}`);
+		}
 	});
 });
 
@@ -166,5 +312,14 @@ describe("run_worker_first", () => {
 			paths.push(`/${letter}`, `/${letter}x/y/`, `/${letter}.md`, `/${letter}x/y.png`, `/${letter}x.y/z`);
 		}
 		for (const path of paths) expect([path, first(path)]).toEqual([path, workerFirst(path)]);
+	});
+	test("binds version metadata in every Wrangler environment", async () => {
+		const config = Bun.JSONC.parse(await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text()) as {
+			version_metadata?: { binding?: string };
+			env?: Record<string, { version_metadata?: { binding?: string } }>;
+		};
+		expect(config.version_metadata?.binding).toBe("CF_VERSION_METADATA");
+		expect(config.env?.staging.version_metadata?.binding).toBe("CF_VERSION_METADATA");
+		expect(config.env?.live.version_metadata?.binding).toBe("CF_VERSION_METADATA");
 	});
 });
