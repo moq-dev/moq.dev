@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
+import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import mdx from "@astrojs/mdx";
@@ -100,6 +101,18 @@ export default defineConfig({
 	integrations: [
 		mdx(),
 		solidJs(),
+		{
+			// Astro processes that share a cache race to replace its optimized dependencies, and the loser
+			// fails with EEXIST (#529). `just ci` builds live and staging at once.
+			name: "cache-per-output",
+			hooks: {
+				"astro:config:setup": ({ command, config, updateConfig }) => {
+					const out = relative(fileURLToPath(config.root), fileURLToPath(config.outDir));
+					const key = `${command}-${out.replace(/[^\w.-]+/g, "_")}`;
+					updateConfig({ cacheDir: new URL(`./${key}/`, config.cacheDir) });
+				},
+			},
+		},
 		{
 			// Every page's Markdown version beside it, such as dist/blog/rind.md for /blog/rind/, which
 			// worker/index.ts serves to agents asking for text/markdown.
