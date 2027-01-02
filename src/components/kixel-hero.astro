@@ -1,35 +1,19 @@
 ---
-// Kixel's logo, blinking over its planet, as wide as the page. Nothing here says more than the post does.
+// Kixel's logo, blinking. Nothing here says more than the post does.
 import logo from "@/assets/kixel.svg?raw";
-import KixelEmbed from "@/components/kixel-embed.astro";
 ---
 
 <div class="kixel-hero not-prose" data-md-ignore>
 	<a href={import.meta.env.PUBLIC_KIXEL_URL ?? "https://kixel.ai"} aria-label="Kixel" data-loop><Fragment set:html={logo} /></a>
-	<KixelEmbed name="globe" title="Agents streaming to each other across a planet" class="globe">
-		<img src="/blog/kixel-ai/globe.webp" alt="" />
-	</KixelEmbed>
 </div>
 
 <style>
 	@reference "../layouts/global.css";
 
-	.kixel-hero {
-		width: 100vw;
-		margin: 0 0 2.5rem calc(50% - 50vw);
-	}
-	.kixel-hero :global(.globe) {
-		height: clamp(15rem, 30vw, 32rem);
-		mask-image: linear-gradient(#000 70%, transparent);
-	}
-	.kixel-hero :global(.globe > img) {
-		height: 100%;
-		object-fit: cover;
-	}
 	a {
 		display: block;
 		width: min(60vw, 24rem);
-		margin: 0 auto 1.25rem;
+		margin: 0 auto 2.5rem;
 	}
 	a :global(svg) {
 		display: block;

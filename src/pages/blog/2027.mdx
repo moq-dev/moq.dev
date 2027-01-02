@@ -2,17 +2,14 @@
 layout: "@/layouts/global.astro"
 title: "2027: The Year of the Kixel"
 author: kixelated
-description: kixel.ai + YCombinator = world domination
+description: kixel.ai + Y Combinator = world domination
 cover: "/blog/kixel-ai/cover.svg"
 coverFit: contain
-date: 2026-12-31
+date: 2027-01-02
 ---
 
 import Author from "@/components/author.astro";
-import KixelEmbed from "@/components/kixel-embed.astro";
 import KixelHero from "@/components/kixel-hero.astro";
-
-<KixelHero />
 
 # 2027
 **sup nerds.**
@@ -22,84 +19,74 @@ import KixelHero from "@/components/kixel-hero.astro";
 
 Like my mom always said: **go big, or go to my room**.
 
-2027 is the year of the **Kixel**.
+<KixelHero />
+
+**2027 is the year of the Kixel**.
+Except for yesterday but let's pretend I posted this on the 1st.
 
 ## The Problem
 The more I work on MoQ, the more I realize:
-**WebRTC is broken for AI and robotics.**
+**WebRTC sucks.**
 
-Can you imagine flying a drone over Starlink with **Google Meet**?
-Of course not, you instinctively know it would be a **garbled/lossy mess**.
+Can you imagine **flying a drone over Starlink** via **Google Meet**? (aka WebRTC)
+**Fuck no** that sounds terrible.
+You instinctively know it would be a **lossy/garbled mess**.
 
-Now can you imagine an **agent flying that drone** with Google Meet?
-**Fuck no**, but that's considered "state-of-the-art" for real-time AI.
+And can you imagine an **agent flying that drone** via **Google Meet**? (aka WebRTC)
+Oh god even worse.
 
-WebRTC is designed for conference calls aka Google Meet.
-**And it's great at it**.
+WebRTC is **designed for conference calls**.
+It's **designed for humans**.
+[Stop using it for robots](/blog/on-a-boat).
+[Stop using it for AI](/blog/webrtc-is-still-the-problem).
 
-But [Stop using it for robots](/blog/on-a-boat). [Stop using it for Voice AI](/blog/webrtc-is-still-the-problem).
-You can use other protocols.
-**We have the technology**.
+It's time for a protocol **designed for agents**.
 
-<figure>
-	<KixelEmbed name="simulator" title="WebRTC Hell Simulator" fit>
-		<img src="/blog/kixel-ai/hell.webp" alt="WebRTC Hell Simulator" />
-	</KixelEmbed>
-	<figcaption>And the WebRTC clouds still have the audacity to charge 10x for bandwidth</figcaption>
-</figure>
+## Why Kixel?
+I'll come clean, **MoQ was also designed for humans**.
+I created it to watch video games over the internet. (Twitch)
 
-## Why Kixel.ai?
-I originally designed MoQ **for humans** IDK like 5 years ago.
-For mass fanout, not 1:1 flows.
+But apparently, my MoQ libraries are **great for clankers**.
+Even defense contractors are using them, despite my website looking like it was designed by a toddler.
 
-I didn't expect it, but it turns out MoQ is **amazing for AI**. A few reasons why:
+**So we double down**.
 
-1. **Context is reliable**: Delivered out-of-order during congestion, not dropped.
-2. **Everything is on-demand**: So you don't waste GPUs until needed.
-3. **Arbitrary tracks**: So you can deliver more than media on a single connection.
+**Kixel** is focused on **delivering context** not just [delivering bunnies](/watch?project=demo&name=bbb.hang).
+We take the same MoQ you **know and love** and augment it for the real world.
 
-So let's double down on it.
-**Kixel adds more cool shit:**
+But I don't want to bore you with the marketing right now.
+Go check out [kixel.ai](https://kixel.ai) if that's your kink.
+Or wait for the **inevitable blog posts**.
 
-4. **Automatic Meshing**: Use the shortest path to nearby clankers.
-5. **Peer discovery**: Announcements when services/devices come online. (+MCP)
-6. **Timestamp Native**: Frame accurate and deterministic alignment/recall.
-7. **1:1 and N:1**: So you're not stuck with 1:N fanout only (MoQ).
-8. **All the small things**: Like multiple network interfaces and redundancy.
-
-**All open source of course.** 
-You can self-host that's never going away.
+And yes, I did name the company/protocol after myself.
+**There's no law against it.**
 
 ## What About Media???
-Bro, I'm not going to abandon the `M` just because I'm VC funded now.
+Bro, I'm not going to abandon the [bunnies](/watch?project=demo&name=bbb.hang) just because I'm VC funded now.
 
-I've spent the last few months **in the trenches** optimizing and scaling out `moq.pro`.
+I've spent the last few months **in the trenches** optimizing and scaling out [moq.pro](https://moq.pro).
 And getting paged at 3am because the clankers didn't auto-scale fast enough.
-
-**Kixel.ai wants your traffic**.
-It craves the bytes.
 
 <figure>
 	![moq.pro to kixel.ai](/blog/kixel-ai/cover.svg)
 	<figcaption>Look at the amazing corporate art.</figcaption>
 </figure>
 
-We've now got:
-- **Transcoding**: All on-demand, so it costs nothing until 360p is requested.
-- **Captions/Translations**: Also on-demand. "no habla espanol" is no excuse.
-- **HLS**: So your "smart" TVs still work.
-- **SRT/RTMP/WebRTC**: So your "dumb" clients will still work.
-- **Full API support**: So your agents/terraform can do everything.
-- **Metrics / Logging**: Delivered over MoQ of course.
+**Kixel.ai wants your traffic**.
+It craves the bytes.
+We're now offering the 3 T's:
+- Transcoding
+- Transcribing
+- Translations
 
-**I overdesigned this service**.
-Basically I combined my wish lists from designing the Twitch and Discord CDNs.
+It's all **on-demand** and **costs nothing** until at least one viewer is subscribed to a track.
+That like saves you a lot of money for long-tail content.
 
-**FYI**: We're going to start racking servers.
-**Hit me up** if you're into that sort of thing.
+But I promised **no marketing**, damnit. This blog post is just to announce that I'm in Y Combinator.
 
-## Why YCombinator?
+## Why Y Combinator?
 **Fun fact**: I'm 36.
+
 Why is gramps in an accelerator for teens?
 
 <figure>
@@ -117,8 +104,8 @@ Why is gramps in an accelerator for teens?
 **I've never had this much fun programming**.
 And I haven't written a single line of code in 9 months.
 
-The amount you can do now with **strong opinions** and the **overwhelming urge to snuff WebRTC out of existence**.
-We need to improve software **faster than we thought imaginable** and it starts now.
+The amount you can do now with **strong opinions** and the **overwhelming urge to snuff WebRTC out of existence** is absurd.
+Software is improving at an **unimaginable rate** and it's **now or never**.
 
 **So basically YC is a perfect fit**.
 Also they gave me money.
@@ -132,7 +119,7 @@ Also they gave me money.
 
 Let's fix your live shit.
 
-Also, **be prepared.**
-There's a boatload of blog posts and projects that I've been saving up for 2027.
+**btw everything stays open source**.
+Hoarding code in 2027 is dumb anyway.
 
 <Author />
