@@ -257,7 +257,8 @@ deploy-version env="staging": install-worker
 		exit 1
 	fi
 
-	bun scripts/deploy-smoke.ts --base "$preview_url" --mode "$env_name" --dist dist --version "$version_id" --preview
+	# A new preview hostname answers 404 until Cloudflare routes it, which can take longer than the upload's reply.
+	bun scripts/deploy-smoke.ts --base "$preview_url" --mode "$env_name" --dist dist --version "$version_id" --preview --wait-ms 120000
 
 	rollback_previous() {
 		echo "Rolling $env_name back to Worker version $previous" >&2

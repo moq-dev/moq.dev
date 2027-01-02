@@ -72,7 +72,3 @@ Steps:
   - Verify `/`, `/demo`, `/boy`, `/fleet`, `/voice`, and
     `/blog/webrtc-is-still-the-problem` in `just dev` / `just smoke` and
     `wrangler dev` for `/voice/token`.
-
-## Required
-
-- [/quest/m0/release-2027-post.md](/quest/m0/release-2027-post.md) - ships `#505` before the package-resolution cutover so the 2027/Fleet release does not mix in the submodule removal
