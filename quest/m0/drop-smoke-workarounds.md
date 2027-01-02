@@ -23,7 +23,3 @@ Steps:
 ## Waiting
 
 - moq-dev/moq: `@moq/net >= 0.22.4` (including [moq-dev/moq#14737](https://github.com/moq-dev/moq/pull/14737)) is published to npm. Check: `bun info @moq/net version` reports `0.22.4` or newer.
-
-## Related
-
-- [/quest/m0/drop-demos-submodule.md](/quest/m0/drop-demos-submodule.md) - consumes `@moq/demo-voice` from npm instead of the `demos` submodule

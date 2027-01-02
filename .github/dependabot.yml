@@ -32,12 +32,15 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      moq:
+        patterns:
+          - "@moq/*"
       bun:
         patterns:
           - "*"
+        exclude-patterns:
+          - "@moq/*"
     ignore:
-      # Update the media packages together with the demos submodule.
-      - dependency-name: "@moq/*"
       # Solid 2 is a rewrite the @moq/* packages (peer solid-js ^1.9) don't support yet.
       - dependency-name: "solid-js"
         update-types: ["version-update:semver-major"]

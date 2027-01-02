@@ -24,16 +24,16 @@ Steps:
      - `invalidate_all = ["bunfig.toml", "justfile"]` (adjust to only files genuinely read by every task)
      - `shell = ["flake.nix", "flake.lock"]` (if any extra files are read by `flake.nix`, include them)
    - Setup steps (`[setup.*]` — never cached; run only when a selected downstream test misses cache):
-     - `[setup.install]`: `inputs = ["package.json", "bun.lock"]` (plus `"demos"`, `".gitmodules"` if [/quest/m0/drop-demos-submodule.md](/quest/m0/drop-demos-submodule.md) has not landed yet), `run = "bun install --frozen-lockfile"`.
+     - `[setup.install]`: `inputs = ["package.json", "bun.lock"]`, `run = "bun install --frozen-lockfile"`.
      - `[setup.install-worker]`: `inputs = ["worker/package.json", "worker/bun.lock"]`, `run = "just install-worker"`.
-     - `[setup.build-live]`: `after = ["install"]`, `inputs` covering every file that reaches `dist/` (`src/`, `public/`, `astro.config.ts`, `tsconfig.json`, `.env.live`, `scripts/check-og.ts`, `scripts/headers.ts`, `scripts/markdown-worker.ts`, plus `demos/` if still present), `run = "just build live"`.
+     - `[setup.build-live]`: `after = ["install"]`, `inputs` covering every file that reaches `dist/` (`src/`, `public/`, `astro.config.ts`, `tsconfig.json`, `.env.live`, `scripts/check-og.ts`, `scripts/headers.ts`, `scripts/markdown-worker.ts`), `run = "just build live"`.
    - Fast-phase gate tasks (`tier = "gate"`, `phase = "fast"`):
      - `[tests.quest-check]`: `cache = false` (host-installed `quest` binary), `run = "quest check"`, no `paths` so any change runs it (0.35s).
      - `[tests.lint]`: `after = ["install"]`, `paths` matching Biome-checked files (`src/`, `scripts/`, `worker/`, `tools/`, `astro.config.ts`, `biome.json`, `package.json`, `tsconfig.json`, `wrangler.jsonc`, `.github/`), `run = "just _lint"`.
-     - `[tests.types]`: `after = ["install"]`, `paths = ["src/", "scripts/", "worker/", "astro.config.ts", "tsconfig.json", "package.json", "bun.lock"]` (plus `demos/` if present), `run = "just _types"`.
+     - `[tests.types]`: `after = ["install"]`, `paths = ["src/", "scripts/", "worker/", "astro.config.ts", "tsconfig.json", "package.json", "bun.lock"]`, `run = "just _types"`.
      - `[tests.bun-pin]`: `paths = ["package.json", "flake.nix", "flake.lock"]`, `run` comparing `package.json`'s `packageManager` directly against `bun --version` inside the flake dev shell (dropping the `GITHUB_ACTIONS` branch and `nix eval` in `just _bun-pin` so local and CI keys match with `ci = false`).
    - Main-phase gate tasks (`tier = "gate"`):
-     - `[tests.test-site]`: `after = ["install"]`, runs `bun test src/ worker/` (~0.8s), `paths = ["src/", "worker/", "public/", "wrangler.jsonc", "package.json", "bun.lock"]` (plus `demos/`, `.gitmodules`, `.env.*`).
+     - `[tests.test-site]`: `after = ["install"]`, runs `bun test src/ worker/` (~0.8s), `paths = ["src/", "worker/", "public/", "wrangler.jsonc", "package.json", "bun.lock"]` (plus `.gitmodules`, `.env.*`).
      - `[tests.test-scripts]`: `after = ["install"]`, runs `bun test scripts/` (~3.5s), `paths = ["scripts/", ".github/workflows/deploy.yml", "public/_redirects", "src/lib/og/", "src/lib/robots.ts", "src/lib/site.ts", "src/assets/fonts/", "package.json", "bun.lock"]`.
      - `[tests.check-pages]`: `after = ["build-live"]`, `paths = ["scripts/check-pages.ts", "scripts/check-links.ts", "scripts/check-external-links.ts", "src/pages/", "public/_redirects"]` (inherits `build-live`'s `inputs` via `after`), `run = "bun scripts/check-pages.ts live dist"`.
      - `[tests.worker]`: `after = ["build-live", "install-worker"]`, `paths = ["worker/", "wrangler.jsonc", "public/_redirects", "public/_headers", "src/lib/robots.ts", "src/lib/site.ts"]` (inherits `build-live` and `install-worker` `inputs`), runs `wrangler deploy --env live --dry-run` followed by `node worker/check-dist.mjs` (serialized with `&&` so broken Worker imports fail fast before `unstable_dev` starts).
@@ -59,5 +59,4 @@ Steps:
 
 ## Related
 
-- [/quest/m0/drop-demos-submodule.md](/quest/m0/drop-demos-submodule.md) - removes `demos/` and `submodules: true` from `queue-build.yml`
 - [/quest/m2/bun-1-5.md](/quest/m2/bun-1-5.md) - later replaces `tsc` with `bun check` in the `types` task

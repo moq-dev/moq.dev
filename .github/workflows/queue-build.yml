@@ -22,7 +22,9 @@ jobs:
       - run: test "$GITHUB_REF" = refs/heads/quest-queue/main/candidate
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: true
           fetch-depth: 2
           persist-credentials: false
+      # checkout cleans before it switches commits, so a reused runner keeps the
+      # files of a submodule that the new commit no longer has.
+      - run: git clean -ffdx
       - run: nix develop --command just ci

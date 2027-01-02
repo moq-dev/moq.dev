@@ -10,15 +10,6 @@ const MOQ_IMPORT = /(?:from\s+|(?:import|require)\s*\(\s*|import\s+)["']@moq\//;
 const LOCAL_SPEC = /^(?:file:|link:|portal:|workspace:|github:|git\+|https?:|\.\.?\/|\/)/;
 
 // Pure helpers exported for negative-injection unit tests below.
-export function findDisallowedSubmodules(gitmodules: string): string[] {
-	const paths: string[] = [];
-	for (const match of gitmodules.matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)) {
-		const path = match[1].trim();
-		if (path !== "demos") paths.push(path);
-	}
-	return paths;
-}
-
 export function findLocalMoqDeps(pkg: {
 	dependencies?: Record<string, string>;
 	devDependencies?: Record<string, string>;
@@ -40,8 +31,6 @@ export function findLocalMoqDeps(pkg: {
 		if (!entries) continue;
 		for (const [name, spec] of Object.entries(entries)) {
 			if (!name.startsWith("@moq/")) continue;
-			// Only the demos workspace packages may use `workspace:*` until the demos submodule is dropped.
-			if (name.startsWith("@moq/demo-") && spec === "workspace:*") continue;
 			if (LOCAL_SPEC.test(spec)) {
 				offenders.push(`${section}.${name}=${spec}`);
 			}
@@ -102,23 +91,19 @@ export function findUnscopedTailwind(
 	return offenders;
 }
 
-test("thin shell: .gitmodules never re-adds a moq submodule", async () => {
-	const gitmodulesPath = resolve(ROOT, ".gitmodules");
-	if (!existsSync(gitmodulesPath)) return;
-	const text = await Bun.file(gitmodulesPath).text();
-	const disallowed = findDisallowedSubmodules(text);
+test("thin shell: repository has no git submodules", () => {
 	expect(
-		disallowed,
-		"Only the temporary demos submodule is allowed; consume @moq/* packages from npm (AGENTS.md).",
-	).toEqual([]);
+		existsSync(resolve(ROOT, ".gitmodules")),
+		"No git submodules are allowed; consume @moq/* and @moq/demo-* packages from npm (AGENTS.md).",
+	).toBe(false);
 });
 
-test("thin shell: published @moq/* packages never use local path overrides", async () => {
+test("thin shell: published @moq/* packages never use local or workspace overrides", async () => {
 	const pkg = await Bun.file(resolve(ROOT, "package.json")).json();
 	const offenders = findLocalMoqDeps(pkg);
 	expect(
 		offenders,
-		"Fix @moq/* upstream in moq-dev/moq and consume published npm releases instead of local path overrides.",
+		"Fix @moq/* upstream in moq-dev/moq or moq-dev/demos and consume published npm releases instead of local or workspace overrides.",
 	).toEqual([]);
 });
 
@@ -180,9 +165,6 @@ test("Tailwind scans only src/", async () => {
 });
 
 test("invariant detectors reject injected violations", () => {
-	expect(findDisallowedSubmodules('[submodule "moq"]\n\tpath = moq\n[submodule "demos"]\n\tpath = demos\n')).toEqual([
-		"moq",
-	]);
 	expect(
 		findLocalMoqDeps({
 			dependencies: {
@@ -191,11 +173,16 @@ test("invariant detectors reject injected violations", () => {
 				"@moq/demo-boy": "workspace:*",
 				"@moq/demo-fleet": "file:./demos/fleet/web",
 			},
+			devDependencies: {
+				"@moq/demo-ui": "workspace:*",
+			},
 		}),
 	).toEqual([
 		"dependencies.@moq/watch=file:../moq/js/watch",
 		"dependencies.@moq/publish=workspace:*",
+		"dependencies.@moq/demo-boy=workspace:*",
 		"dependencies.@moq/demo-fleet=file:./demos/fleet/web",
+		"devDependencies.@moq/demo-ui=workspace:*",
 	]);
 	expect(hasMoqImport('import "@moq/demo-boy";')).toBe(true);
 	expect(hasMoqImport('import { Watch } from "@moq/watch";')).toBe(true);

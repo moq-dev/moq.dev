@@ -6,9 +6,9 @@ Code for [moq.dev](https://moq.dev) — the Media over QUIC blog, use-case pages
 `/huh` explainer, and thin demo mounts. Interactive demos (`@moq/demo-boy`,
 `@moq/demo-fleet`, `@moq/demo-voice`) and the standalone
 [moq.pub](https://moq.pub) and [moq.watch](https://moq.watch) sites live in
-[moq-dev/demos](https://github.com/moq-dev/demos) (`demos` submodule).
+[moq-dev/demos](https://github.com/moq-dev/demos).
 [moq-dev/moq](https://github.com/moq-dev/moq) hosts the protocol, libraries,
-and reference docs. This site installs the `@moq/*` libraries from npm.
+and reference docs. This site installs the `@moq/*` packages from npm.
 
 Join the [Discord](https://discord.moq.dev) for updates and discussion.
 
@@ -21,7 +21,6 @@ Join the [Discord](https://discord.moq.dev) for updates and discussion.
 | `public/` | Static assets, traced SVGs, `_headers`, and `_redirects`. |
 | `scripts/` | Build, OG, page/Markdown, Chromium smoke, and deploy verification scripts. |
 | `tools/` | Maintainer scripts: [announcement cards](tools/cards/README.md), [hand-drawn art tracing](tools/drawn/README.md), and Cloudflare AI crawler reporting (`just agent-traffic`). |
-| `demos/` | Git submodule providing the `@moq/demo-*` workspace packages and their shared UI. |
 
 ## Broadcast URLs and relays
 
@@ -50,7 +49,6 @@ The toolchain (`bun`, Node.js 24, `just`) is pinned in `flake.nix` (Linux
 x86-64/ARM64 and Apple Silicon macOS):
 
 ```bash
-git submodule update --init
 nix develop -c just dev
 ```
 
@@ -65,7 +63,6 @@ Without Nix (or on Intel macOS), install `bun` (matching `packageManager` in
 `package.json`), Node.js 24, and `just`, then run:
 
 ```bash
-git submodule update --init
 bun i
 ```
 
@@ -74,8 +71,7 @@ Portable checks (`just test`, `just build`, `bun scripts/check-pages.ts`, and
 `just smoke` require Nix.
 
 The published `@moq/watch` and `@moq/publish` packages include their audio
-worklets and the `@moq/libav` fallback. Update the `@moq/*` ranges together
-with the `demos` submodule and regenerate `bun.lock`.
+worklets and the `@moq/libav` fallback.
 
 ## Development
 
@@ -104,7 +100,7 @@ overflow.
 The repo-root `.env.<mode>` files (`development`, `staging`, `live`) configure
 the API, relay, publisher, player, and kixel.ai URLs (`development` and `live` also
 configure `/voice`). Development embeds the staging sites by default. To run
-the embeds locally, start `demos/sites` and set `PUBLIC_PUBLISH_URL` to
+the embeds locally, start `sites/` from [moq-dev/demos](https://github.com/moq-dev/demos) and set `PUBLIC_PUBLISH_URL` to
 `http://localhost:5174` and `PUBLIC_WATCH_URL` to `http://localhost:5173`.
 `PUBLIC_KIXEL_URL` is where the Kixel logo in the 2027 post links. For `/boy` and
 `/fleet`, set `PUBLIC_RELAY_URL` to your local relay's URL.

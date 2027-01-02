@@ -94,10 +94,6 @@ Steps:
    - Verify `GET /stage` with `Accept: text/markdown` and `GET /stage.md` serve
      clean Markdown.
 
-## Required
-
-- [/quest/m0/drop-demos-submodule.md](/quest/m0/drop-demos-submodule.md) - consumes `@moq/demo-*` and `@moq/demo-ui` from npm so installing `@moq/demo-stage` from npm cannot split `@moq/demo-ui` across `workspace:*` and npm
-
 ## Waiting
 
 - moq-dev/demos: a live Stage producer (on a local GPU host) is publishing
