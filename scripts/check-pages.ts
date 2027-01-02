@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Crawl the files shipped to Cloudflare. Collect IDs before checking links, including links between pages.
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { decodeHTML, decodeHTMLAttribute } from "entities";
 import { markdown } from "../src/lib/markdown";
 import type { Mode } from "../src/lib/robots";
@@ -166,6 +166,135 @@ export function siteFiles(entries: Iterable<string>): Set<string> {
 	return new Set(Array.from(entries, (p) => `/${p.replaceAll("\\", "/")}`));
 }
 
+const DOC_LLMS_PATHS = [
+	"llms-full.txt",
+	"setup/agent.md",
+	"lib/js.md",
+	"concept/transport.md",
+	"concept/standard.md",
+	"concept/use-case/compare.md",
+	"lib.md",
+	"bin/cli.md",
+] as const;
+
+export function expectedPages(pagesRoot: string): string[] {
+	return [...new Bun.Glob("**/*.{astro,mdx}").scanSync(pagesRoot)]
+		.map((file) =>
+			file
+				.replaceAll("\\", "/")
+				.replace(/\.(astro|mdx)$/, "")
+				.replace(/(^|\/)index$/, "")
+				.replace(/\/$/, ""),
+		)
+		.filter((path) => path !== "404")
+		.map((path) => (path ? `${SITE}/${path}/` : `${SITE}/`))
+		.sort();
+}
+
+export function checkSitemap(sitemap: string, expected: string[]): string[] {
+	const errors: string[] = [];
+	const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]).sort();
+	if (!Bun.deepEquals(locs, expected)) {
+		const expectedSet = new Set(expected);
+		const actualSet = new Set(locs);
+		const missing = expected.filter((url) => !actualSet.has(url));
+		const extra = locs.filter((url) => !expectedSet.has(url));
+		errors.push(`/sitemap.xml: loc mismatch (missing=${JSON.stringify(missing)}, extra=${JSON.stringify(extra)})`);
+	}
+
+	// Blog posts, and only blog posts, carry a lastmod.
+	const entries = [...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?<\/url>/g)];
+	if (entries.length !== expected.length) {
+		errors.push(`/sitemap.xml: expected ${expected.length} <url> entries, found ${entries.length}`);
+	}
+	for (const [, loc, lastmod] of entries) {
+		if (/^https:\/\/moq\.dev\/blog\/[^/]+\/$/.test(loc)) {
+			if (!lastmod || !/^\d{4}-\d{2}-\d{2}$/.test(lastmod)) {
+				errors.push(`/sitemap.xml: blog post ${loc} missing YYYY-MM-DD lastmod (got ${JSON.stringify(lastmod)})`);
+			}
+		} else if (lastmod !== undefined) {
+			errors.push(`/sitemap.xml: non-blog page ${loc} must not carry lastmod (${lastmod})`);
+		}
+	}
+	return errors;
+}
+
+export function checkLlms(llms: string, expected: string[]): string[] {
+	const errors: string[] = [];
+	const links = [...llms.matchAll(/^- \[.+?\]\((https:\/\/moq\.dev\/[^)]+)\)/gm)].map((match) => match[1]).sort();
+	const markdown = expected.map((url) => (url === `${SITE}/` ? `${SITE}/index.md` : url.replace(/\/$/, ".md")));
+	const expectedLinks = [...markdown, `${SITE}/llms-full.txt`].sort();
+	if (!Bun.deepEquals(links, expectedLinks)) {
+		const expectedSet = new Set(expectedLinks);
+		const actualSet = new Set(links);
+		const missing = expectedLinks.filter((url) => !actualSet.has(url));
+		const extra = links.filter((url) => !expectedSet.has(url));
+		errors.push(`/llms.txt: link mismatch (missing=${JSON.stringify(missing)}, extra=${JSON.stringify(extra)})`);
+	}
+
+	const sections = llms.split(/^## /m);
+	const [, docs, overview, cases, demos, optional] = sections;
+	if (sections.length !== 6) {
+		errors.push(`/llms.txt: expected 5 sections, found ${sections.length - 1}`);
+	}
+	if (!docs?.startsWith("Docs\n")) errors.push("/llms.txt: missing Docs section");
+	else {
+		if (!docs.includes("- [doc.moq.dev](https://doc.moq.dev/llms.txt)"))
+			errors.push("/llms.txt: Docs section missing doc.moq.dev/llms.txt");
+		if (!docs.includes("](https://moq.dev/llms-full.txt)"))
+			errors.push("/llms.txt: Docs section missing moq.dev/llms-full.txt");
+		for (const path of DOC_LLMS_PATHS) {
+			if (!docs.includes(`](https://doc.moq.dev/${path}): `))
+				errors.push(`/llms.txt: Docs section missing doc.moq.dev/${path}`);
+		}
+	}
+	if (!overview?.startsWith("Overview & Explainer\n")) errors.push("/llms.txt: missing Overview & Explainer section");
+	else {
+		if (!overview.includes("](https://moq.dev/index.md)")) errors.push("/llms.txt: Overview missing /index.md");
+		if (!overview.includes("](https://moq.dev/huh.md)")) errors.push("/llms.txt: Overview missing /huh.md");
+	}
+	if (!cases?.startsWith("Use Cases\n")) errors.push("/llms.txt: missing Use Cases section");
+	else if (!cases.includes("](https://moq.dev/robotics.md)")) errors.push("/llms.txt: Use Cases missing /robotics.md");
+	if (!demos?.startsWith("Live Demos\n")) errors.push("/llms.txt: missing Live Demos section");
+	else if (!demos.includes("](https://moq.dev/demo.md)")) errors.push("/llms.txt: Live Demos missing /demo.md");
+	if (!optional || !/^Optional\n\n.*current APIs.*https:\/\/doc\.moq\.dev/.test(optional)) {
+		errors.push("/llms.txt: missing Optional section with doc.moq.dev current APIs note");
+	} else {
+		const dated = [...optional.matchAll(/\]\((https:\/\/moq\.dev\/blog\/[^)]+)\) \(\d{4}-\d{2}-\d{2}\)/g)]
+			.map((m) => m[1])
+			.sort();
+		const expectedBlog = markdown.filter((link) => link.includes("/blog/")).sort();
+		if (!Bun.deepEquals(dated, expectedBlog)) {
+			errors.push("/llms.txt: Optional section blog links do not match dated blog Markdown list");
+		}
+	}
+	return errors;
+}
+
+export function checkBlogArchive(rawJson: string, blogDir: string): string[] {
+	const errors: string[] = [];
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(rawJson);
+	} catch (error) {
+		return [`/blog.json: invalid JSON (${error instanceof Error ? error.message : String(error)})`];
+	}
+	const blogFiles = readdirSync(blogDir)
+		.filter((file) => file.endsWith(".mdx"))
+		.sort();
+	if (blogFiles.length === 0) return ["/blog.json: no .mdx blog sources found"];
+	const expected = {
+		posts: blogFiles.map((file) => ({
+			url: `${SITE}/blog/${file.slice(0, -4)}`,
+			content: readFileSync(join(blogDir, file), "utf8"),
+		})),
+	};
+	if (!Bun.deepEquals(parsed, expected)) {
+		errors.push("/blog.json: built archive does not match src/pages/blog/*.mdx URLs and source contents");
+	}
+	return errors;
+}
+
 function verify(mode: Mode, dir: string) {
 	const errors: string[] = [];
 	const read = (file: string) => readFileSync(join(dir, file), "utf8");
@@ -203,6 +332,15 @@ function verify(mode: Mode, dir: string) {
 	if (read("/_redirects") !== redirects) errors.push("built _redirects differs from public/_redirects");
 	errors.push(...checkLinks(files, ids, refs, redirects));
 	checkMedia(files, errors);
+
+	const pagesRoot = resolve(import.meta.dir, "../src/pages");
+	const expected = expectedPages(pagesRoot);
+	if (!files.has("/sitemap.xml")) errors.push("missing /sitemap.xml");
+	else errors.push(...checkSitemap(read("/sitemap.xml"), expected));
+	if (!files.has("/llms.txt")) errors.push("missing /llms.txt");
+	else errors.push(...checkLlms(read("/llms.txt"), expected));
+	if (!files.has("/blog.json")) errors.push("missing /blog.json");
+	else errors.push(...checkBlogArchive(read("/blog.json"), join(pagesRoot, "blog")));
 
 	const standards =
 		"Build first, argue later. MoQ is being standardized by the IETF as a new RFC. We ship moq-lite today: a forwards-compatible subset of moq-transport that works with any MoQ CDN.";

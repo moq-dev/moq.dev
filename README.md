@@ -85,9 +85,10 @@ commands:
 - `just dev [args...]` — Astro dev server (pass `NO_OPEN=1 --port 0` to skip
   the browser and pick a free port).
 - `just ci` — full local verification gate (lint, types, quest check, tests,
-  live + staging builds and page checks, Worker runtime/dry-run, Chromium smoke,
-  and Bun-pin check). Requires Nix on Linux (x86-64/ARM64) or Apple Silicon
-  macOS. Run before pushing; no CI runs on PRs.
+  live build and page checks, Worker runtime/dry-run with a staging `_headers`
+  overlay, Chromium smoke, and Bun-pin check; `deploy.yml` and `just deploy`
+  build and page-check staging before upload). Requires Nix on Linux
+  (x86-64/ARM64) or Apple Silicon macOS. Run before pushing; no CI runs on PRs.
 - `just smoke` — live build + deterministic headless Chromium browser smoke
   gate (enters Nix `.#browser` automatically; never dials production relays).
 - `just fix` — `bun i` and `biome check --fix`.

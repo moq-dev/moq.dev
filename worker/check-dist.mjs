@@ -1,14 +1,76 @@
 // Run the shipped code and Cloudflare's own asset router, including _headers and run_worker_first.
-// Run with Node (Wrangler's runtime) after just install-worker and both site builds.
+// Run with Node (Wrangler's runtime) after just install-worker and `just build live`.
 import assert from "node:assert/strict";
-import { globSync, readFileSync } from "node:fs";
+import {
+	existsSync,
+	globSync,
+	linkSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { readFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { Key } from "@moq/auth";
 import { unstable_dev } from "wrangler";
+import { headersFor } from "../src/lib/robots.ts";
 
 const REQUEST_CONCURRENCY = Math.max(4, Math.min(availableParallelism(), 8));
+
+// Every distinct page route shape: root, top-level page, directory index, and nested blog post.
+// scripts/check-pages.ts verifies every .html/.md pair on disk, and astro.config.ts + worker/index.test.ts
+// prove run_worker_first statically.
+const SAMPLED_PAGES = [
+	{ path: "/", file: "index.html", md: "/index.md", checkNoSlash: false },
+	{ path: "/huh/", file: "huh/index.html", md: "/huh.md", checkNoSlash: true },
+	{ path: "/blog/", file: "blog/index.html", md: "/blog.md", checkNoSlash: false },
+	{ path: "/blog/rind/", file: "blog/rind/index.html", md: "/blog/rind.md", checkNoSlash: true },
+];
+
+// Build an isolated staging asset tree under .tmp/ (same filesystem as dist/ so linkSync avoids EXDEV).
+// Every file except `_headers` is hardlinked; `_headers` is written as a fresh inode so dist/_headers is never mutated.
+function createStagingOverlay(srcDir) {
+	mkdirSync(".tmp", { recursive: true });
+	const destDir = mkdtempSync(join(".tmp", "dist-staging-"));
+	const copyTree = (src, dest, isRoot) => {
+		for (const entry of readdirSync(src, { withFileTypes: true })) {
+			if (isRoot && entry.name === "_headers") continue;
+			const srcPath = join(src, entry.name);
+			const destPath = join(dest, entry.name);
+			if (entry.isDirectory()) {
+				mkdirSync(destPath);
+				copyTree(srcPath, destPath, false);
+			} else if (entry.isFile()) {
+				linkSync(srcPath, destPath);
+			} else {
+				throw new Error(`unexpected non-file entry in ${srcDir}: ${srcPath}`);
+			}
+		}
+	};
+	try {
+		copyTree(srcDir, destDir, true);
+		const liveHeadersPath = join(srcDir, "_headers");
+		const stagingHeadersPath = join(destDir, "_headers");
+		const liveHeaders = existsSync(liveHeadersPath) ? readFileSync(liveHeadersPath, "utf8") : "";
+		writeFileSync(stagingHeadersPath, headersFor("staging", liveHeaders), "utf8");
+		if (existsSync(liveHeadersPath)) {
+			assert.notEqual(
+				statSync(liveHeadersPath).ino,
+				statSync(stagingHeadersPath).ino,
+				"staging _headers must never share an inode with dist/_headers",
+			);
+		}
+		return destDir;
+	} catch (error) {
+		rmSync(destDir, { recursive: true, force: true });
+		throw error;
+	}
+}
 
 // Parse public/_redirects once as an independent source of truth for both environments.
 const redirectRules = readFileSync("public/_redirects", "utf8")
@@ -93,9 +155,8 @@ async function check(env, dir) {
 
 		const tasks = [];
 
-		for (const file of pages) {
-			const path = `/${file}`.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
-			const md = `${path.replace(/\/$/, "") || "/index"}.md`;
+		for (const { path, file, md, checkNoSlash } of SAMPLED_PAGES) {
+			assert(pages.includes(file), `${dir} is missing sampled page ${file}`);
 			for (const Accept of ["text/html", "text/markdown"]) {
 				tasks.push(async () => {
 					const label = `${env} ${path} ${Accept}`;
@@ -119,7 +180,38 @@ async function check(env, dir) {
 					assert.equal(await res.text(), expectedBody, label);
 				});
 			}
+
+			if (checkNoSlash) {
+				const noSlash = path.slice(0, -1);
+				tasks.push(async () => {
+					const label = `${env} ${noSlash} text/html`;
+					const res = await request(noSlash, 307, { headers: { Accept: "text/html" } });
+					assert.equal(res.headers.get("Location"), path, label);
+					assert.match(res.headers.get("Vary") ?? "", /(?:^|,)\s*Accept\s*(?:,|$)/i, label);
+					assert.equal(res.headers.get("Link"), null, label);
+					await res.body?.cancel();
+				});
+				tasks.push(async () => {
+					const label = `${env} ${noSlash} text/markdown`;
+					const [res, expectedBody] = await Promise.all([
+						request(noSlash, 200, { headers: { Accept: "text/markdown" } }),
+						read(md),
+					]);
+					assert.equal(res.headers.get("Content-Type")?.split(";")[0], "text/markdown", label);
+					assert.match(res.headers.get("Vary") ?? "", /(?:^|,)\s*Accept\s*(?:,|$)/i, label);
+					assert.equal(res.headers.get("Link"), null, label);
+					assert.equal(await res.text(), expectedBody, label);
+				});
+			}
 		}
+
+		// Verify static JSON assets skip the Worker and keep their MIME and _headers rules.
+		tasks.push(async () => {
+			const res = await request("/blog.json", 200);
+			assert.equal(res.headers.get("Content-Type")?.split(";", 1)[0], "application/json", `${env} /blog.json MIME`);
+			assert.equal(res.headers.get("Vary"), null, `${env} /blog.json Vary`);
+			await res.body?.cancel();
+		});
 
 		// Exercise a direct asset too. Its headers come only from the built _headers.
 		tasks.push(async () => {
@@ -209,12 +301,24 @@ async function check(env, dir) {
 		}
 
 		await runPool(tasks, REQUEST_CONCURRENCY);
-		console.log(`${env} Worker OK across ${pages.length} pages.`);
-		return pages;
+		console.log(`${env} Worker OK across ${SAMPLED_PAGES.length} sampled route shapes (${pages.length} built pages).`);
 	} finally {
 		await server.stop();
 	}
 }
 
-const [live, staging] = await Promise.all([check("live", "dist"), check("staging", ".tmp/dist-staging")]);
-assert.deepEqual(staging, live, "staging must serve the same pages as live");
+const stagingDir = createStagingOverlay("dist");
+const cleanupStaging = () => rmSync(stagingDir, { recursive: true, force: true });
+const onSignal = (signal) => {
+	cleanupStaging();
+	process.kill(process.pid, signal);
+};
+process.once("SIGINT", onSignal);
+process.once("SIGTERM", onSignal);
+try {
+	await Promise.all([check("live", "dist"), check("staging", stagingDir)]);
+} finally {
+	process.off("SIGINT", onSignal);
+	process.off("SIGTERM", onSignal);
+	cleanupStaging();
+}

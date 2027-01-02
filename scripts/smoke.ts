@@ -60,14 +60,13 @@ const VIEWPORTS = [
 	{ name: "desktop", width: 1280, height: 800 },
 	{ name: "mobile", width: 390, height: 844 },
 ] as const;
-// Longest-first (LPT) scheduling from per-page profiling so heavy pages start immediately
-// instead of leaving a straggler tail at the end of the worker pool.
+// Longest-first (LPT) scheduling: launch the four desktop stateful pages first so they
+// never sit in the straggler tail of the worker pool.
 const PRIORITY_PAGES: readonly (typeof PAGES)[number][] = [
 	"/blog/webrtc-is-still-the-problem",
 	"/blog/rind",
 	"/",
 	"/huh",
-	"/publish",
 ];
 const EXTERNAL_HOSTS = new Set([
 	"api.github.com",
@@ -291,15 +290,16 @@ function failure(name: string, reason: unknown): never {
 	throw new Error(`${name}: ${reason instanceof Error ? reason.message : String(reason)}`);
 }
 
-function jobRank(path: (typeof PAGES)[number]): number {
+function jobRank(viewport: (typeof VIEWPORTS)[number], path: (typeof PAGES)[number]): number {
 	const index = PRIORITY_PAGES.indexOf(path);
-	if (index !== -1) return index;
-	if (path in DEMOS || path.startsWith("/watch?")) return PRIORITY_PAGES.length;
-	return PRIORITY_PAGES.length + 1;
+	if (viewport.name === "desktop" && index !== -1) return index;
+	if (path === "/publish") return PRIORITY_PAGES.length;
+	if (path in DEMOS || path.startsWith("/watch?")) return PRIORITY_PAGES.length + 1;
+	return PRIORITY_PAGES.length + 2;
 }
 
 const jobs = VIEWPORTS.flatMap((viewport) => PAGES.map((path) => ({ viewport, path }))).sort(
-	(a, b) => jobRank(a.path) - jobRank(b.path),
+	(a, b) => jobRank(a.viewport, a.path) - jobRank(b.viewport, b.path),
 );
 const concurrency = Math.max(1, Math.min(jobs.length, availableParallelism(), 8));
 
@@ -397,96 +397,114 @@ async function checkPage(viewport: (typeof VIEWPORTS)[number], path: (typeof PAG
 			}
 		}
 
-		const toggleMotion = () =>
-			page.evaluate(() => {
-				const toggle = document.querySelector<HTMLButtonElement>("[data-motion-toggle]");
-				if (!toggle) throw new Error("motion toggle is missing");
-				toggle.click();
-				return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-			});
-		const pauseMotion = async (what: string) => {
-			await toggleMotion();
-			const paused = await page.evaluate(() => ({
-				still: document.documentElement.classList.contains("still"),
-				frames: window.__moqSmoke.activeAnimationFrames.size,
-				videos: [...document.querySelectorAll("video")].filter((video) => !video.paused).length,
-			}));
-			if (!paused.still || paused.frames || paused.videos)
-				failure(name, `motion did not pause ${what} cleanly ${JSON.stringify(paused)}`);
-		};
-
-		if (path === "/" || path === "/huh") {
-			await page.waitForFunction(
-				() =>
-					window.__moqSmoke.activeAnimationFrames.size > 0 ||
-					[...document.querySelectorAll("video")].some((video) => !video.paused),
-			);
-			const before = await page.evaluate(() => ({
-				frames: window.__moqSmoke.activeAnimationFrames.size,
-				videos: [...document.querySelectorAll("video")].filter((video) => !video.paused).length,
-			}));
-			if (!before.frames && !before.videos) failure(name, "motion test found no active canvas loop or meme video");
-			await pauseMotion("the page");
-			await page.reload({ waitUntil: "load" });
-			await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-			if (!(await page.locator("html").evaluate((html: HTMLElement) => html.classList.contains("still")))) {
-				failure(name, "motion choice did not persist across reload");
-			}
-		}
-
 		const center = (selector: string, index = 0) =>
 			page
 				.locator(selector)
 				.nth(index)
 				.evaluate((element: Element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
 
-		if (path === "/blog/rind") {
-			// <Quic>, the one figure here that loops forever.
+		// Stateful motion/reload/diagram loops exercise viewport-independent JS state machines via DOM .click();
+		// run them on desktop only, while mobile still scrolls below-the-fold client:visible figures into view
+		// once so narrow-canvas hydration errors are still caught without repeating pause/play loops.
+		if (viewport.name === "desktop") {
+			const toggleMotion = () =>
+				page.evaluate(() => {
+					const toggle = document.querySelector<HTMLButtonElement>("[data-motion-toggle]");
+					if (!toggle) throw new Error("motion toggle is missing");
+					toggle.click();
+					return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+				});
+			const pauseMotion = async (what: string) => {
+				await toggleMotion();
+				const paused = await page.evaluate(() => ({
+					still: document.documentElement.classList.contains("still"),
+					frames: window.__moqSmoke.activeAnimationFrames.size,
+					videos: [...document.querySelectorAll("video")].filter((video) => !video.paused).length,
+				}));
+				if (!paused.still || paused.frames || paused.videos)
+					failure(name, `motion did not pause ${what} cleanly ${JSON.stringify(paused)}`);
+			};
+
+			if (path === "/" || path === "/huh") {
+				await page.waitForFunction(
+					() =>
+						window.__moqSmoke.activeAnimationFrames.size > 0 ||
+						[...document.querySelectorAll("video")].some((video) => !video.paused),
+				);
+				const before = await page.evaluate(() => ({
+					frames: window.__moqSmoke.activeAnimationFrames.size,
+					videos: [...document.querySelectorAll("video")].filter((video) => !video.paused).length,
+				}));
+				if (!before.frames && !before.videos) failure(name, "motion test found no active canvas loop or meme video");
+				await pauseMotion("the page");
+				await page.reload({ waitUntil: "load" });
+				await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+				if (!(await page.locator("html").evaluate((html: HTMLElement) => html.classList.contains("still")))) {
+					failure(name, "motion choice did not persist across reload");
+				}
+			}
+
+			if (path === "/blog/rind") {
+				// <Quic>, the one figure here that loops forever.
+				await center(".rind-fig .lanes");
+				await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size > 0);
+				await pauseMotion("<Quic>");
+				await toggleMotion();
+				await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size > 0);
+
+				// Turning motion off finishes <Build>'s race, even one already stopped offscreen.
+				await center(".rind-fig .race");
+				await page.locator(".race .bar:not(.done)").first().waitFor();
+				await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+				await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size === 0);
+				await pauseMotion("<Build>");
+				const racing = await page.locator(".race .bar:not(.done)").count();
+				if (racing) failure(name, `motion off left ${racing} of <Build>'s racers partway`);
+				await toggleMotion();
+
+				// <Quic> also stops once offscreen, with the clip playing by itself instead.
+				await center("button.meme video");
+				await page.waitForFunction(
+					() =>
+						window.__moqSmoke.activeAnimationFrames.size === 0 &&
+						document.querySelector<HTMLVideoElement>("button.meme video")?.paused === false,
+				);
+				await pauseMotion("the meme video");
+			}
+
+			if (path === "/blog/webrtc-is-still-the-problem") {
+				const diagrams = page.locator('figure:has(> [role="slider"])');
+				const button = (index: number, label: string) => diagrams.nth(index).locator(`button[aria-label="${label}"]`);
+				const count = await diagrams.count();
+				if (count !== 7) failure(name, `expected 7 voice diagrams, found ${count}`);
+				for (let i = 0; i < count; i++) {
+					if (i > 0) await toggleMotion();
+					await center('figure:has(> [role="slider"])', i);
+					await button(i, "Pause").waitFor();
+					await pauseMotion(`voice diagram ${i + 1}`);
+					await button(i, "Play").waitFor();
+				}
+
+				// A diagram's own play button still works with motion off, until it leaves the screen.
+				await button(count - 1, "Play").click();
+				await button(count - 1, "Pause").waitFor();
+				await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size > 0);
+				await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+				await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size === 0);
+			}
+		} else if (path === "/blog/rind") {
 			await center(".rind-fig .lanes");
 			await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size > 0);
-			await pauseMotion("<Quic>");
-			await toggleMotion();
-			await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size > 0);
-
-			// Turning motion off finishes <Build>'s race, even one already stopped offscreen.
 			await center(".rind-fig .race");
-			await page.locator(".race .bar:not(.done)").first().waitFor();
-			await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-			await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size === 0);
-			await pauseMotion("<Build>");
-			const racing = await page.locator(".race .bar:not(.done)").count();
-			if (racing) failure(name, `motion off left ${racing} of <Build>'s racers partway`);
-			await toggleMotion();
-
-			// <Quic> also stops once offscreen, with the clip playing by itself instead.
-			await center("button.meme video");
-			await page.waitForFunction(
-				() =>
-					window.__moqSmoke.activeAnimationFrames.size === 0 &&
-					document.querySelector<HTMLVideoElement>("button.meme video")?.paused === false,
-			);
-			await pauseMotion("the meme video");
-		}
-
-		if (path === "/blog/webrtc-is-still-the-problem") {
+			await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+		} else if (path === "/blog/webrtc-is-still-the-problem") {
 			const diagrams = page.locator('figure:has(> [role="slider"])');
-			const button = (index: number, label: string) => diagrams.nth(index).locator(`button[aria-label="${label}"]`);
 			const count = await diagrams.count();
 			if (count !== 7) failure(name, `expected 7 voice diagrams, found ${count}`);
 			for (let i = 0; i < count; i++) {
-				if (i > 0) await toggleMotion();
 				await center('figure:has(> [role="slider"])', i);
-				await button(i, "Pause").waitFor();
-				await pauseMotion(`voice diagram ${i + 1}`);
-				await button(i, "Play").waitFor();
+				await diagrams.nth(i).locator('button[aria-label="Pause"]').waitFor();
 			}
-
-			// A diagram's own play button still works with motion off, until it leaves the screen.
-			await button(count - 1, "Play").click();
-			await button(count - 1, "Pause").waitFor();
-			await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size > 0);
-			await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-			await page.waitForFunction(() => window.__moqSmoke.activeAnimationFrames.size === 0);
 		}
 
 		await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));

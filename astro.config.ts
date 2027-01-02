@@ -102,8 +102,8 @@ export default defineConfig({
 		mdx(),
 		solidJs(),
 		{
-			// Astro processes that share a cache race to replace its optimized dependencies, and the loser
-			// fails with EEXIST (#529). `just ci` builds live and staging at once.
+			// Concurrent Astro builds that share a cache race to replace its optimized dependencies, and the loser
+			// fails with EEXIST (#529). Keep each output directory isolated so local live/staging builds don't collide.
 			name: "cache-per-output",
 			hooks: {
 				"astro:config:setup": ({ command, config, updateConfig }) => {

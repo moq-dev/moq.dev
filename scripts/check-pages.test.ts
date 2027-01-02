@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { checkLinks, type Reference, route } from "./check-links";
-import { checkMarkdown, siteFiles } from "./check-pages";
+import { checkBlogArchive, checkLlms, checkMarkdown, checkSitemap, siteFiles } from "./check-pages";
 
 const files = new Set(["/index.html", "/blog/post/index.html", "/blog/post.md", "/photo one.png", "/_headers"]);
 const ids = new Map([["/blog/post/index.html", new Set(["a&b"])]]);
@@ -125,4 +128,90 @@ test("normalize Windows backslash glob paths into POSIX site inventory", () => {
 			"",
 		),
 	).toEqual([]);
+});
+
+test("checkSitemap, checkLlms, and checkBlogArchive reject injected faults", () => {
+	const expected = [
+		"https://moq.dev/",
+		"https://moq.dev/blog/post/",
+		"https://moq.dev/demo/",
+		"https://moq.dev/huh/",
+		"https://moq.dev/robotics/",
+	];
+	const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://moq.dev/</loc></url>
+<url><loc>https://moq.dev/huh/</loc></url>
+<url><loc>https://moq.dev/robotics/</loc></url>
+<url><loc>https://moq.dev/demo/</loc></url>
+<url><loc>https://moq.dev/blog/post/</loc><lastmod>2026-01-02</lastmod></url>
+</urlset>
+`;
+	expect(checkSitemap(sitemap, expected)).toEqual([]);
+	expect(checkSitemap(sitemap.replace("<lastmod>2026-01-02</lastmod>", ""), expected)).not.toEqual([]);
+	expect(
+		checkSitemap(
+			sitemap.replace(
+				"<loc>https://moq.dev/huh/</loc>",
+				"<loc>https://moq.dev/huh/</loc><lastmod>2026-01-02</lastmod>",
+			),
+			expected,
+		),
+	).not.toEqual([]);
+	expect(checkSitemap(sitemap.replace("<url><loc>https://moq.dev/huh/</loc></url>\n", ""), expected)).not.toEqual([]);
+
+	const llms = `# moq.dev
+
+## Docs
+
+- [doc.moq.dev](https://doc.moq.dev/llms.txt): docs
+- [Full](https://doc.moq.dev/llms-full.txt): full
+- [Agent](https://doc.moq.dev/setup/agent.md): setup
+- [JS](https://doc.moq.dev/lib/js.md): js
+- [Transport](https://doc.moq.dev/concept/transport.md): transport
+- [Standard](https://doc.moq.dev/concept/standard.md): standard
+- [Compare](https://doc.moq.dev/concept/use-case/compare.md): compare
+- [Lib](https://doc.moq.dev/lib.md): lib
+- [CLI](https://doc.moq.dev/bin/cli.md): cli
+- [All](https://moq.dev/llms-full.txt): all
+
+## Overview & Explainer
+
+- [Home](https://moq.dev/index.md)
+- [Huh](https://moq.dev/huh.md)
+
+## Use Cases
+
+- [Robotics](https://moq.dev/robotics.md)
+
+## Live Demos
+
+- [Demos](https://moq.dev/demo.md)
+
+## Optional
+
+Blog posts may describe older APIs. For current APIs, see [doc.moq.dev](https://doc.moq.dev/llms.txt).
+
+- [Post](https://moq.dev/blog/post.md) (2026-01-02)
+`;
+	expect(checkLlms(llms, expected)).toEqual([]);
+	expect(checkLlms(llms.replace("- [Huh](https://moq.dev/huh.md)\n", ""), expected)).not.toEqual([]);
+	expect(checkLlms(llms.replace(" (2026-01-02)", ""), expected)).not.toEqual([]);
+	expect(checkLlms(llms.replace("- [CLI](https://doc.moq.dev/bin/cli.md): cli\n", ""), expected)).not.toEqual([]);
+
+	const blogDir = mkdtempSync(join(tmpdir(), "moq-blog-archive-"));
+	try {
+		writeFileSync(join(blogDir, "post.mdx"), "---\ntitle: Post\n---\nHello\n");
+		const goodJson = JSON.stringify({
+			posts: [{ url: "https://moq.dev/blog/post", content: "---\ntitle: Post\n---\nHello\n" }],
+		});
+		expect(checkBlogArchive(goodJson, blogDir)).toEqual([]);
+		expect(checkBlogArchive("{not json", blogDir)).not.toEqual([]);
+		expect(checkBlogArchive(JSON.stringify({ posts: [] }), blogDir)).not.toEqual([]);
+		expect(
+			checkBlogArchive(JSON.stringify({ posts: [{ url: "https://moq.dev/blog/post", content: "tampered" }] }), blogDir),
+		).not.toEqual([]);
+	} finally {
+		rmSync(blogDir, { recursive: true, force: true });
+	}
 });

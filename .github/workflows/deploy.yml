@@ -74,6 +74,8 @@ jobs:
         run: bun install --frozen-lockfile
       - if: steps.early-tip.outputs.current == 'true'
         run: just build "$MODE"
+      - if: steps.early-tip.outputs.current == 'true'
+        run: bun scripts/check-pages.ts "$MODE" dist
 
       # A newer push's run deploys after this one, so uploading now would only
       # roll the site back until it does.

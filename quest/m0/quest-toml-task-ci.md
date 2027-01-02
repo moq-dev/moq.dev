@@ -13,7 +13,7 @@ Measured motivation from 14d ClickHouse telemetry and git history:
 - 17 of the last 60 commits (**28%**) touched only `quest/`, docs (`AGENTS.md`, `VISION.md`, `README.md`), or `tools/`, yet every one ran the full monolithic `just ci` locally (301 runs, 1.64 CPU-hrs, 3.1 hrs in `quest gate` waits) and on `Queue / Check` (119 runs).
 - Because `quest.toml` currently declares only `[repo] decisions = "orchestrator"`, neither path selection nor `task_cache = "public"` operates, forcing `public-linux-arm64` queue runners to re-execute every check already passed locally.
 
-Decided 2027-01-02 (orchestrator, `/quest-plan` via adversarial advice): ✅ migrate `just ci` and `queue-build.yml` to `quest.toml` + `quest test` with `task_cache = "public"` and `ci = false` after [/quest/m0/cut-ci-build-and-smoke-waste.md](/quest/m0/cut-ci-build-and-smoke-waste.md) lands the single-build graph, and keep all fast checks in the `gate` tier with no separate `release-gate`/`nightly` workflow (rejected: wiring the duplicate staging build into `quest.toml` only to rip it out; pushing a 4.5s Chromium smoke suite or <1s protocol proofs to an async nightly workflow).
+Decided 2027-01-02 (orchestrator, `/quest-plan` via adversarial advice): ✅ migrate `just ci` and `queue-build.yml` to `quest.toml` + `quest test` with `task_cache = "public"` and `ci = false` now that the single-build graph has landed, and keep all fast checks in the `gate` tier with no separate `release-gate`/`nightly` workflow (rejected: wiring the duplicate staging build into `quest.toml` only to rip it out; pushing a 4.5s Chromium smoke suite or <1s protocol proofs to an async nightly workflow).
 
 Steps:
 
@@ -56,10 +56,6 @@ Steps:
      - A `src/` edit selects all site/worker/smoke tasks, and re-running `just ci` hits local cache cleanly (`cached (hit)` for every cacheable task).
    - Inject a real failure into a `worker/` file and a `src/` file and confirm `quest test --tier gate` catches each (never silently skipped or falsely cached), then revert.
    - Run `just ci --all --no-cache` cleanly before opening/readying the PR.
-
-## Required
-
-- [/quest/m0/cut-ci-build-and-smoke-waste.md](/quest/m0/cut-ci-build-and-smoke-waste.md) - simplifies `_pages` to a single `live` build and decouples `worker/check-dist.mjs` from `.tmp/dist-staging` so `quest.toml` wires the final graph directly
 
 ## Related
 

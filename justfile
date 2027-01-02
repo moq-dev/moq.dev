@@ -56,15 +56,12 @@ _pages:
 	}
 
 	just build live >"$log_dir/live.log" 2>&1 && \
-		bun scripts/check-pages.ts live dist >>"$log_dir/live.log" 2>&1 &
+		just _check-pages live dist >>"$log_dir/live.log" 2>&1 &
 	live_pid=$!
-	just build staging .tmp/dist-staging >"$log_dir/staging.log" 2>&1 && \
-		bun scripts/check-pages.ts staging .tmp/dist-staging >>"$log_dir/staging.log" 2>&1 &
-	staging_pid=$!
 	just install-worker >"$log_dir/install-worker.log" 2>&1 &
 	install_worker_pid=$!
 
-	run_group live "$live_pid" staging "$staging_pid" install-worker "$install_worker_pid" || exit $?
+	run_group live "$live_pid" install-worker "$install_worker_pid" || exit $?
 
 	just _smoke >"$log_dir/smoke.log" 2>&1 &
 	smoke_pid=$!
@@ -202,10 +199,13 @@ build mode="live" out="dist":
 	# Staging marks every static asset noindex (src/lib/robots.ts).
 	bun scripts/headers.ts {{quote(mode)}} {{quote(out)}}
 
+_check-pages mode="live" out="dist":
+	bun scripts/check-pages.ts {{quote(mode)}} {{quote(out)}}
+
 # Build and deploy to Cloudflare through a preview smoke check and a versioned
 # 100% promotion. The promotion is rolled back automatically if its public
 # hostname fails the same Worker smoke suite.
-deploy env="staging": install (build env) (deploy-version env)
+deploy env="staging": install (build env) (_check-pages env) (deploy-version env)
 
 # Bun accepts a missing lockfile even with --frozen-lockfile.
 install-worker:
