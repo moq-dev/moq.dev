@@ -12,4 +12,4 @@ See `VISION.md` for direction and `README.md` for setup or URL schemes.
 - **CI & PRs**: Run `just ci` before pushing (lint, types, tests, live/staging builds, Worker routes, Chromium smoke). Release PRs merge-commit `main` into `release`. Dependabot PRs need no review once `just ci` passes on their head.
 - **Dev server**: Use `NO_OPEN=1 just dev --port 0` for visual checks only; it does not serve Worker routes (`worker/README.md` covers local `/voice/token` via `wrangler dev`).
 - **Proofs**: Prove parsers, routers, URL builders, and protocol simulations with independent oracle/property tests (`src/components/huh/*.test.ts`), and verify new CI/smoke gates fail on an injected fault.
-- **Quests**: Before any work, run `quest context` and follow it unless already loaded. Change Quest skills upstream in `kixel-ai/quest`.
+- **Quests**: Before any work, run `quest context` and follow it unless already loaded.
