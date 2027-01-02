@@ -10,7 +10,8 @@
 // - Click a relay to toggle it offline/online and watch endpoints fail over.
 // - Drag any relay or endpoint to rewire the mesh in real time (not by touch, which scrolls the page).
 import { createCanvasLoop } from "@/components/home/canvas";
-import { drawIcon, loadIcon } from "@/components/home/icons";
+import { pointAlong } from "@/components/home/curve";
+import { drawIcon, drawNodeSprite, loadIcon } from "@/components/home/icons";
 import { bfsTreeEdges, bridgeRelays, pairKey, shortestRelayPath } from "@/components/home/relays";
 
 export type Kind = "video" | "audio" | "data";
@@ -66,15 +67,25 @@ const PEER_ICONS = [
 
 const WORDS = ["subscribe", "announce", "keyframe", "steer", "gop", "ack", "sync", "join", "ping", "live"];
 
+// Alpha samples every two device pixels from the center of a 2.6px stroke
+// with shadowBlur=8, shadow alpha .65 and core alpha .72 at 2x.
+const HALO = [0.226, 0.204, 0.149, 0.088, 0.04, 0.014, 0.004, 0];
+const HALO_RADIUS = (HALO.length - 1) * 2;
 const PAN = 26;
+// Defensive bounds against unbounded user click-spam; steady-state traffic stays far below these.
 const MAX_PACKETS = 320;
+const MAX_RINGS = 48;
 const MAX_USER_NODES = 14;
 const FANOUT_SPEED = 245; // px/s
+const TOPOLOGY_DRIFT_SQ = 4; // Recompute topology once any drifting node moves >= 2px.
+const EMPTY_EDGE_SET = new Set<string>();
 
 interface RelayNode {
 	id: number;
 	x: number;
 	y: number;
+	topoX: number;
+	topoY: number;
 	vx: number;
 	vy: number;
 	label: string;
@@ -88,6 +99,8 @@ interface EndpointNode {
 	id: number;
 	x: number;
 	y: number;
+	topoX: number;
+	topoY: number;
 	vx: number;
 	vy: number;
 	label: string | null;
@@ -109,11 +122,8 @@ interface LinkHeat {
 interface Packet {
 	kind: Kind;
 	word: string | null;
-	from: { x: number; y: number };
-	to: { x: number; y: number };
-	via?: { x: number; y: number };
-	fromRef: { kind: "relay"; id: number } | { kind: "endpoint"; id: number };
-	toRef: { kind: "relay"; id: number } | { kind: "endpoint"; id: number };
+	from: RelayNode | EndpointNode;
+	to: RelayNode | EndpointNode;
 	t: number;
 	speed: number; // progress per second
 	phase: number;
@@ -143,26 +153,12 @@ type HitTarget = { type: "relay"; node: RelayNode } | { type: "endpoint"; node: 
 const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-function bowControl(a: { x: number; y: number }, b: { x: number; y: number }, seed: number) {
+function bowControl(a: RelayNode, b: RelayNode) {
+	const seed = Math.min(a.id, b.id) * 31 + Math.max(a.id, b.id);
 	const mx = (a.x + b.x) / 2;
 	const my = (a.y + b.y) / 2;
-	const len = dist(a, b) || 1;
-	const k = (((seed * 9301 + 49297) % 233280) / 233280 - 0.5) * 0.14 * len;
-	return { x: mx - ((b.y - a.y) / len) * k, y: my + ((b.x - a.x) / len) * k };
-}
-
-function pointAlong(
-	a: { x: number; y: number },
-	b: { x: number; y: number },
-	via: { x: number; y: number } | undefined,
-	t: number,
-) {
-	if (!via) return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-	const u = 1 - t;
-	return {
-		x: u * u * a.x + 2 * u * t * via.x + t * t * b.x,
-		y: u * u * a.y + 2 * u * t * via.y + t * t * b.y,
-	};
+	const k = (((seed * 9301 + 49297) % 233280) / 233280 - 0.5) * 0.14;
+	return { x: mx - (b.y - a.y) * k, y: my + (b.x - a.x) * k };
 }
 
 function curveLength(a: { x: number; y: number }, b: { x: number; y: number }, via?: { x: number; y: number }) {
@@ -174,10 +170,16 @@ export function mount(root: HTMLElement) {
 	const foundCanvas = root.querySelector<HTMLCanvasElement>("[data-mesh-canvas]");
 	if (!foundCanvas) throw new Error("fan-out mesh has no canvas");
 	const canvas: HTMLCanvasElement = foundCanvas;
+	const foundBackdrop = root.querySelector<HTMLCanvasElement>("[data-mesh-backdrop]");
+	if (!foundBackdrop) throw new Error("fan-out mesh has no backdrop canvas");
+	const backdropCanvas: HTMLCanvasElement = foundBackdrop;
+	const foundBackdropCtx = backdropCanvas.getContext("2d");
+	if (!foundBackdropCtx) throw new Error("Could not acquire 2d backdrop canvas context");
+	const backdropCtx: CanvasRenderingContext2D = foundBackdropCtx;
 
 	// Interactive surface is the enclosing hero section so clicks in whitespace work while links/text remain usable.
 	const surface = root.closest("section") ?? root;
-	const canvasLoop = createCanvasLoop(surface, canvas, { step, render, resized });
+	const canvasLoop = createCanvasLoop(surface, canvas, { step, render, resized, backdrop: backdropCanvas });
 	const { ctx, toCanvas, isControl, repaint } = canvasLoop;
 	const kindButtons = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-kind]"));
 	const failoverBtn = root.querySelector<HTMLButtonElement>("[data-failover-btn]");
@@ -190,10 +192,15 @@ export function mount(root: HTMLElement) {
 
 	let relays: RelayNode[] = [];
 	let endpoints: EndpointNode[] = [];
+	const endpointMap = new Map<number, EndpointNode>();
 	let packets: Packet[] = [];
 	let rings: Ring[] = [];
-	let backbonePairs: Array<[number, number]> = [];
+	const backbone = new Map<string, [RelayNode, RelayNode]>();
 	const linkHeat = new Map<string, LinkHeat>();
+	let topologyVersion = 0;
+	let cachedPreviewTopo = -1;
+	let cachedPreviewRelay = -1;
+	let cachedPreviewEdges: Set<string> = EMPTY_EDGE_SET;
 
 	let autoBurstIn = 0.6;
 	let autoRouteIn = 0.35;
@@ -218,9 +225,34 @@ export function mount(root: HTMLElement) {
 		moved: boolean;
 	} | null = null;
 
-	const relayById = (id: number) => relays.find((r) => r.id === id);
-	const endpointById = (id: number) => endpoints.find((e) => e.id === id);
+	const relayById = (id: number) => relays[id];
+	const endpointById = (id: number) => endpointMap.get(id);
 	const simulating = () => canvasLoop.live || warmingUp;
+
+	function getPreviewEdges(relayId: number): Set<string> {
+		if (relayId < 0) return EMPTY_EDGE_SET;
+		if (cachedPreviewTopo === topologyVersion && cachedPreviewRelay === relayId) {
+			return cachedPreviewEdges;
+		}
+		cachedPreviewTopo = topologyVersion;
+		cachedPreviewRelay = relayId;
+		cachedPreviewEdges = bfsTreeEdges(relays, relayId);
+		return cachedPreviewEdges;
+	}
+
+	function hasTopologyDrifted(): boolean {
+		for (const r of relays) {
+			const dx = r.x - r.topoX;
+			const dy = r.y - r.topoY;
+			if (dx * dx + dy * dy >= TOPOLOGY_DRIFT_SQ) return true;
+		}
+		for (const e of endpoints) {
+			const dx = e.x - e.topoX;
+			const dy = e.y - e.topoY;
+			if (dx * dx + dy * dy >= TOPOLOGY_DRIFT_SQ) return true;
+		}
+		return false;
+	}
 
 	function updateFailover() {
 		if (!failoverBtn) return;
@@ -284,21 +316,12 @@ export function mount(root: HTMLElement) {
 		return best;
 	}
 
-	function isPacketLinkValid(p: Packet): boolean {
-		const fromRelay = p.fromRef.kind === "relay" ? relayById(p.fromRef.id) : null;
-		const toRelay = p.toRef.kind === "relay" ? relayById(p.toRef.id) : null;
-		if (p.fromRef.kind === "relay" && !fromRelay?.online) return false;
-		if (p.toRef.kind === "relay" && !toRelay?.online) return false;
-		if (fromRelay && toRelay) return fromRelay.links.includes(toRelay.id);
-		if (fromRelay && p.toRef.kind === "endpoint") {
-			const e = endpointById(p.toRef.id);
-			return Boolean(e && e.relay === fromRelay.id);
+	function isPacketLinkValid({ from, to }: Packet): boolean {
+		if ("online" in from) {
+			if ("online" in to) return backbone.has(pairKey(from.id, to.id));
+			return from.online && endpointById(to.id) === to && to.relay === from.id;
 		}
-		if (p.fromRef.kind === "endpoint" && toRelay) {
-			const e = endpointById(p.fromRef.id);
-			return Boolean(e && e.relay === toRelay.id);
-		}
-		return false;
+		return "online" in to && to.online && endpointById(from.id) === from && from.relay === to.id;
 	}
 
 	function pruneInvalidPackets() {
@@ -308,16 +331,14 @@ export function mount(root: HTMLElement) {
 	function computeTopology() {
 		for (const r of relays) r.links = [];
 		const online = relays.filter((r) => r.online);
-		const pairSet = new Set<string>();
-		backbonePairs = [];
+		backbone.clear();
 
 		const addEdge = (a: RelayNode, b: RelayNode) => {
 			const k = pairKey(a.id, b.id);
-			if (pairSet.has(k)) return;
-			pairSet.add(k);
+			if (backbone.has(k)) return;
+			backbone.set(k, [a, b]);
 			a.links.push(b.id);
 			b.links.push(a.id);
-			backbonePairs.push([a.id, b.id]);
 		};
 
 		// Connect each online relay to its 2 nearest online relays plus close neighbors.
@@ -346,13 +367,21 @@ export function mount(root: HTMLElement) {
 				target.flashRgb = KINDS[e.kind].rgb;
 			}
 			e.relay = target.id;
+			e.topoX = e.x;
+			e.topoY = e.y;
 		}
+		for (const r of relays) {
+			r.topoX = r.x;
+			r.topoY = r.y;
+		}
+		topologyVersion++;
 		pruneInvalidPackets();
 	}
 
 	function seed() {
 		relays = [];
 		endpoints = [];
+		endpointMap.clear();
 		packets = [];
 		rings = [];
 		linkHeat.clear();
@@ -383,6 +412,8 @@ export function mount(root: HTMLElement) {
 				id: i,
 				x,
 				y,
+				topoX: x,
+				topoY: y,
 				vx: (Math.random() - 0.5) * 7,
 				vy: (Math.random() - 0.5) * 7,
 				label: RELAY_NAMES[i % RELAY_NAMES.length],
@@ -403,10 +434,12 @@ export function mount(root: HTMLElement) {
 			const kind = featured ? featured.kind : KIND_LIST[i % KIND_LIST.length];
 			const icon = featured ? featured.icon : PEER_ICONS[i % PEER_ICONS.length];
 			const label = featured ? featured.label : null;
-			endpoints.push({
+			const node: EndpointNode = {
 				id: nextEndpointId++,
 				x,
 				y,
+				topoX: x,
+				topoY: y,
 				vx: (Math.random() - 0.5) * 10,
 				vy: (Math.random() - 0.5) * 10,
 				label,
@@ -418,7 +451,9 @@ export function mount(root: HTMLElement) {
 				flash: 0,
 				flashRgb: KINDS[kind].rgb,
 				user: false,
-			});
+			};
+			endpoints.push(node);
+			endpointMap.set(node.id, node);
 		}
 
 		computeTopology();
@@ -437,32 +472,15 @@ export function mount(root: HTMLElement) {
 
 	function spawnRing(x: number, y: number, rgb: string, maxR = 38, width = 1.8) {
 		if (!simulating()) rings = [];
-		else if (rings.length >= 48) rings.shift();
+		else if (rings.length >= MAX_RINGS) rings.shift();
 		rings.push({ x, y, r: 5, maxR, a: 0.9, rgb, width });
 	}
 
 	function sendPacket(spec: Omit<Packet, "t" | "speed" | "phase"> & { pace: number }) {
 		if (!simulating() || packets.length >= MAX_PACKETS) return;
-		const len = curveLength(spec.from, spec.to, spec.via);
-		packets.push({
-			kind: spec.kind,
-			word: spec.word,
-			from: { ...spec.from },
-			to: { ...spec.to },
-			via: spec.via ? { ...spec.via } : undefined,
-			fromRef: spec.fromRef,
-			toRef: spec.toRef,
-			t: 0,
-			speed: spec.pace / len,
-			phase: Math.random() * Math.PI * 2,
-			big: spec.big,
-			linkKey: spec.linkKey,
-			burst: spec.burst,
-			depth: spec.depth,
-			path: spec.path,
-			hop: spec.hop,
-			destEndpoint: spec.destEndpoint,
-		});
+		const { pace, ...packet } = spec;
+		const len = curveLength(packet.from, packet.to, packetControl(packet));
+		packets.push({ ...packet, t: 0, speed: pace / len, phase: Math.random() * Math.PI * 2 });
 	}
 
 	function publishFromEndpoint(source: EndpointNode, kind: Kind, userTriggered = false) {
@@ -479,8 +497,6 @@ export function mount(root: HTMLElement) {
 			word,
 			from: source,
 			to: relay,
-			fromRef: { kind: "endpoint", id: source.id },
-			toRef: { kind: "relay", id: relay.id },
 			pace,
 			big: userTriggered ? 1.45 : 1.15,
 			burst: new Set([relay.id]),
@@ -517,17 +533,12 @@ export function mount(root: HTMLElement) {
 				if (!next?.online) continue;
 				visited.add(nextId);
 				const key = pairKey(relay.id, nextId);
-				const seed = Math.min(relay.id, nextId) * 31 + Math.max(relay.id, nextId);
-				const via = bowControl(relay, next, seed);
 				heatLink(key, rgb, big > 1.25 ? 1 : 0.78);
 				sendPacket({
 					kind,
 					word,
 					from: relay,
 					to: next,
-					via,
-					fromRef: { kind: "relay", id: relay.id },
-					toRef: { kind: "relay", id: nextId },
 					pace: FANOUT_SPEED * (big > 1.25 ? 1.1 : 1),
 					big,
 					linkKey: key,
@@ -548,8 +559,6 @@ export function mount(root: HTMLElement) {
 				word: null,
 				from: relay,
 				to: e,
-				fromRef: { kind: "relay", id: relay.id },
-				toRef: { kind: "endpoint", id: e.id },
 				pace: FANOUT_SPEED * 1.05,
 				big: Math.max(1, big * 0.92),
 			});
@@ -580,8 +589,6 @@ export function mount(root: HTMLElement) {
 			word,
 			from: src,
 			to: firstRelay,
-			fromRef: { kind: "endpoint", id: src.id },
-			toRef: { kind: "relay", id: firstRelay.id },
 			pace: 175 + Math.random() * 85,
 			big: 1,
 			path,
@@ -592,17 +599,15 @@ export function mount(root: HTMLElement) {
 
 	function arrive(p: Packet) {
 		const rgb = KINDS[p.kind].rgb;
-		if (p.toRef.kind === "endpoint") {
-			const e = endpointById(p.toRef.id);
-			if (e) {
-				e.flash = 1;
-				e.flashRgb = rgb;
-				if (p.big > 1.2) spawnRing(e.x, e.y, rgb, 22, 1.3);
-			}
+		if (!("online" in p.to)) {
+			const e = p.to;
+			e.flash = 1;
+			e.flashRgb = rgb;
+			if (p.big > 1.2) spawnRing(e.x, e.y, rgb, 22, 1.3);
 			return;
 		}
-		const r = relayById(p.toRef.id);
-		if (!r?.online) return;
+		const r = p.to;
+		if (!r.online) return;
 		r.flash = 1;
 		r.flashRgb = rgb;
 
@@ -612,17 +617,12 @@ export function mount(root: HTMLElement) {
 				const next = relayById(p.path[nextHop]);
 				if (!next?.online || !r.links.includes(next.id)) return;
 				const key = pairKey(r.id, next.id);
-				const seed = Math.min(r.id, next.id) * 31 + Math.max(r.id, next.id);
-				const via = bowControl(r, next, seed);
 				heatLink(key, rgb, 0.72);
 				sendPacket({
 					kind: p.kind,
 					word: p.word,
 					from: r,
 					to: next,
-					via,
-					fromRef: { kind: "relay", id: r.id },
-					toRef: { kind: "relay", id: next.id },
 					pace: 215,
 					big: p.big,
 					linkKey: key,
@@ -640,8 +640,6 @@ export function mount(root: HTMLElement) {
 						word: p.word,
 						from: r,
 						to: dst,
-						fromRef: { kind: "relay", id: r.id },
-						toRef: { kind: "endpoint", id: dst.id },
 						pace: 215,
 						big: p.big,
 					});
@@ -682,6 +680,7 @@ export function mount(root: HTMLElement) {
 			const oldest = userNodes[0];
 			const idx = endpoints.indexOf(oldest);
 			if (idx !== -1) endpoints.splice(idx, 1);
+			endpointMap.delete(oldest.id);
 		}
 		const nearest = nearestOnlineRelay({ x, y });
 		const id = nextEndpointId++;
@@ -689,6 +688,8 @@ export function mount(root: HTMLElement) {
 			id,
 			x,
 			y,
+			topoX: x,
+			topoY: y,
 			vx: (Math.random() - 0.5) * 9,
 			vy: (Math.random() - 0.5) * 9,
 			label: `peer-${id}`,
@@ -702,6 +703,8 @@ export function mount(root: HTMLElement) {
 			user: true,
 		};
 		endpoints.push(node);
+		endpointMap.set(node.id, node);
+		computeTopology();
 		updateFailover();
 		publishFromEndpoint(node, activeKind, true);
 	}
@@ -736,7 +739,9 @@ export function mount(root: HTMLElement) {
 				pan.x = pan.tx;
 				pan.y = pan.ty;
 			}
-			canvas.style.transform = `translate3d(${pan.x.toFixed(2)}px, ${pan.y.toFixed(2)}px, 0)`;
+			const transform = `translate3d(${pan.x.toFixed(2)}px, ${pan.y.toFixed(2)}px, 0)`;
+			canvas.style.transform = transform;
+			backdropCanvas.style.transform = transform;
 		}
 
 		// Gentle drift + soft relay repulsion so hubs stay nicely spaced.
@@ -831,7 +836,7 @@ export function mount(root: HTMLElement) {
 			e.flash = Math.max(0, e.flash - dt * 2.1);
 		}
 
-		computeTopology();
+		if (hasTopologyDrifted()) computeTopology();
 
 		for (const [k, v] of linkHeat) {
 			v.heat = Math.max(0, v.heat - dt * 1.25);
@@ -851,20 +856,8 @@ export function mount(root: HTMLElement) {
 			routePointToPoint();
 		}
 
-		// Keep packets glued to moving/dragged node positions and drop any whose link vanished.
 		const arrived: Packet[] = [];
 		packets = packets.filter((p) => {
-			if (!isPacketLinkValid(p)) return false;
-			const fromNode = p.fromRef.kind === "relay" ? relayById(p.fromRef.id) : endpointById(p.fromRef.id);
-			const toNode = p.toRef.kind === "relay" ? relayById(p.toRef.id) : endpointById(p.toRef.id);
-			if (!fromNode || !toNode) return false;
-			p.from = fromNode;
-			p.to = toNode;
-			if (p.fromRef.kind === "relay" && p.toRef.kind === "relay") {
-				const a = Math.min(p.fromRef.id, p.toRef.id);
-				const b = Math.max(p.fromRef.id, p.toRef.id);
-				p.via = bowControl(relayById(a) ?? fromNode, relayById(b) ?? toNode, a * 31 + b);
-			}
 			p.t += p.speed * dt;
 			if (p.t >= 1) {
 				arrived.push(p);
@@ -881,14 +874,24 @@ export function mount(root: HTMLElement) {
 		});
 	}
 
+	// Use the link's original drawing direction even for a reverse hop. Read live
+	// positions during repaint too, since a paused drag never advances step().
+	function packetControl(p: Pick<Packet, "linkKey">) {
+		if (!p.linkKey) return;
+		const edge = backbone.get(p.linkKey);
+		if (!edge) throw new Error("Packet has no backbone link");
+		return bowControl(...edge);
+	}
+
 	function drawPacket(p: Packet) {
+		const via = packetControl(p);
 		const rgb = KINDS[p.kind].rgb;
-		const at = pointAlong(p.from, p.to, p.via, p.t);
-		const prev = pointAlong(p.from, p.to, p.via, Math.max(0, p.t - 0.03));
-		const len = Math.hypot(at.x - prev.x, at.y - prev.y) || 1;
-		const ux = (at.x - prev.x) / len;
-		const uy = (at.y - prev.y) / len;
-		const fullLen = curveLength(p.from, p.to, p.via);
+		const at = pointAlong(p.from, p.to, via, p.t);
+		const prev = pointAlong(p.from, p.to, via, Math.max(0, p.t - 0.03));
+		const len = Math.hypot(at.x - prev.x, at.y - prev.y);
+		const ux = len ? (at.x - prev.x) / len : 1;
+		const uy = len ? (at.y - prev.y) / len : 0;
+		const fullLen = curveLength(p.from, p.to, via);
 		const distAlong = p.t * fullLen;
 
 		if (p.kind === "audio") {
@@ -915,26 +918,31 @@ export function mount(root: HTMLElement) {
 		}
 
 		if (p.kind === "video") {
-			// Fading train of rectangular video frames aligned to travel direction.
-			const angle = Math.atan2(uy, ux);
+			// Fading train of rectangular video frames aligned to travel direction (direct rotated quads).
+			const hw = 3 * p.big;
+			const hh = 2.2 * p.big;
+			const ax = ux * hw;
+			const ay = uy * hw;
+			const bx = -uy * hh;
+			const by = ux * hh;
 			for (let i = 0; i < 3 && distAlong - i * 8 >= 0; i++) {
 				const fx = at.x - ux * i * 8;
 				const fy = at.y - uy * i * 8;
-				ctx.save();
-				ctx.translate(fx, fy);
-				ctx.rotate(angle);
 				ctx.fillStyle = `rgba(${rgb}, ${0.95 - i * 0.28})`;
-				const rw = 6 * p.big;
-				const rh = 4.4 * p.big;
-				ctx.fillRect(-rw / 2, -rh / 2, rw, rh);
-				ctx.restore();
+				ctx.beginPath();
+				ctx.moveTo(fx - ax - bx, fy - ay - by);
+				ctx.lineTo(fx + ax - bx, fy + ay - by);
+				ctx.lineTo(fx + ax + bx, fy + ay + by);
+				ctx.lineTo(fx - ax + bx, fy - ay + by);
+				ctx.closePath();
+				ctx.fill();
 			}
 			return;
 		}
 
 		// Data / control: glowing comet tail + crisp dot + optional protocol word.
 		const tailT = Math.max(0, p.t - (p.big > 1.2 ? 0.26 : 0.14));
-		const tailPt = pointAlong(p.from, p.to, p.via, tailT);
+		const tailPt = pointAlong(p.from, p.to, via, tailT);
 		const grad = ctx.createLinearGradient(tailPt.x, tailPt.y, at.x, at.y);
 		grad.addColorStop(0, `rgba(${rgb}, 0)`);
 		grad.addColorStop(1, `rgba(${rgb}, 0.95)`);
@@ -957,30 +965,62 @@ export function mount(root: HTMLElement) {
 		}
 	}
 
-	function render() {
+	function renderBackdrop() {
 		if (!w || !h) return;
-		ctx.clearRect(0, 0, w, h);
+		backdropCanvas.width = canvas.width;
+		backdropCanvas.height = canvas.height;
+		backdropCtx.setTransform(ctx.getTransform());
+		backdropCtx.clearRect(0, 0, w, h);
 
-		// Subtle dot-grid texture baked into the parallax canvas so the whole field has depth.
+		// Subtle dot-grid texture baked into the parallax backdrop so the whole field has depth.
 		const spacing = 36;
-		ctx.fillStyle = "rgba(148, 163, 184, 0.075)";
+		backdropCtx.fillStyle = "rgba(148, 163, 184, 0.075)";
 		for (let gx = spacing / 2; gx < w; gx += spacing) {
 			for (let gy = spacing / 2; gy < h; gy += spacing) {
-				ctx.fillRect(gx, gy, 1.2, 1.2);
+				backdropCtx.fillRect(gx, gy, 1.2, 1.2);
 			}
 		}
 
 		// Soft atmospheric glow near the active right-side cluster.
-		const aura = ctx.createRadialGradient(w * 0.72, h * 0.48, 20, w * 0.72, h * 0.48, Math.max(w, h) * 0.55);
+		const aura = backdropCtx.createRadialGradient(w * 0.72, h * 0.48, 20, w * 0.72, h * 0.48, Math.max(w, h) * 0.55);
 		aura.addColorStop(0, "rgba(34, 197, 94, 0.09)");
 		aura.addColorStop(0.5, "rgba(56, 189, 248, 0.035)");
 		aura.addColorStop(1, "rgba(15, 23, 42, 0)");
-		ctx.fillStyle = aura;
-		ctx.fillRect(0, 0, w, h);
+		backdropCtx.fillStyle = aura;
+		backdropCtx.fillRect(0, 0, w, h);
+	}
+
+	function drawHalo(a: RelayNode, b: RelayNode, via: { x: number; y: number }, heat: LinkHeat, dpr: number) {
+		// Fit a circle through both ends and the midpoint of this shallow bow.
+		// A radial gradient across one wide stroke gives a continuous soft edge.
+		const mx = (a.x + b.x) / 2;
+		const my = (a.y + b.y) / 2;
+		const sx = (via.x - mx) / 2;
+		const sy = (via.y - my) / 2;
+		const sag = Math.hypot(sx, sy);
+		if (!sag) return;
+		const radius = (dist(a, b) ** 2 / 4 + sag * sag) / (2 * sag);
+		const cx = mx + sx * (1 - radius / sag);
+		const cy = my + sy * (1 - radius / sag);
+		const extent = HALO_RADIUS / dpr;
+		const gradient = ctx.createRadialGradient(cx, cy, Math.max(0, radius - extent), cx, cy, radius + extent);
+		const steps = HALO.length - 1;
+		for (let i = -steps; i <= steps; i++) {
+			const alpha = (HALO[Math.abs(i)] * heat.heat * dpr) / 2;
+			gradient.addColorStop((i + steps) / (2 * steps), `rgba(${heat.rgb},${alpha})`);
+		}
+		ctx.strokeStyle = gradient;
+		ctx.lineWidth = 2 * extent;
+		ctx.stroke();
+	}
+
+	function render() {
+		if (!w || !h) return;
+		ctx.clearRect(0, 0, w, h);
 
 		// Compute hovered shortest-path tree preview if hovering a node.
 		const previewRelayId = hovered ? (hovered.type === "relay" ? hovered.node.id : hovered.node.relay) : -1;
-		const previewRelayEdges = bfsTreeEdges(relays, previewRelayId);
+		const previewRelayEdges = getPreviewEdges(previewRelayId);
 
 		// 1. Endpoint access links.
 		for (const e of endpoints) {
@@ -1001,14 +1041,10 @@ export function mount(root: HTMLElement) {
 			ctx.stroke();
 		}
 
+		const dpr = ctx.getTransform().a;
 		// 2. Relay backbone links (curved) + live heat glow overlay.
-		for (const [aid, bid] of backbonePairs) {
-			const a = relayById(aid);
-			const b = relayById(bid);
-			if (!a || !b) continue;
-			const key = pairKey(aid, bid);
-			const seed = Math.min(aid, bid) * 31 + Math.max(aid, bid);
-			const via = bowControl(a, b, seed);
+		for (const [key, [a, b]] of backbone) {
+			const via = bowControl(a, b);
 			const inPreview = previewRelayEdges.has(key);
 
 			ctx.strokeStyle = inPreview ? "rgba(74, 222, 128, 0.42)" : "rgba(100, 116, 139, 0.34)";
@@ -1020,16 +1056,10 @@ export function mount(root: HTMLElement) {
 
 			const heat = linkHeat.get(key);
 			if (heat && heat.heat > 0.02) {
-				ctx.save();
+				drawHalo(a, b, via, heat, dpr);
 				ctx.strokeStyle = `rgba(${heat.rgb}, ${(heat.heat * 0.72).toFixed(3)})`;
 				ctx.lineWidth = 2.6;
-				ctx.shadowColor = `rgba(${heat.rgb}, 0.65)`;
-				ctx.shadowBlur = 8;
-				ctx.beginPath();
-				ctx.moveTo(a.x, a.y);
-				ctx.quadraticCurveTo(via.x, via.y, b.x, b.y);
 				ctx.stroke();
-				ctx.restore();
 			}
 		}
 
@@ -1062,28 +1092,56 @@ export function mount(root: HTMLElement) {
 				ctx.fill();
 			}
 
-			// Dark slate pad so access links tuck cleanly behind the hand-drawn strokes.
-			ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
-			ctx.beginPath();
-			ctx.arc(e.x, e.y, padR, 0, Math.PI * 2);
-			ctx.fill();
-
-			ctx.strokeStyle = isHov
-				? `rgba(${rgb}, 0.92)`
-				: e.flash > 0.1
-					? `rgba(${e.flashRgb || rgb}, ${(0.25 + 0.65 * e.flash).toFixed(3)})`
-					: `rgba(${rgb}, ${e.label ? 0.35 : 0.2})`;
-			ctx.lineWidth = isHov ? 1.6 : 1;
-			ctx.beginPath();
-			ctx.arc(e.x, e.y, padR, 0, Math.PI * 2);
-			ctx.stroke();
-
-			const drawn = drawIcon(ctx, e.icon, e.x, e.y, iconSize, repaint);
-			if (!drawn) {
-				ctx.fillStyle = `rgba(${rgb}, 0.85)`;
+			const baseStroke = isHov ? `rgba(${rgb}, 0.92)` : `rgba(${rgb}, ${e.label ? 0.35 : 0.2})`;
+			const strokeWidth = isHov ? 1.6 : 1;
+			const flashing = !isHov && e.flash > 0.1;
+			if (
+				e.birth >= 1 &&
+				drawNodeSprite(
+					ctx,
+					e.icon,
+					e.x,
+					e.y,
+					iconSize,
+					padR,
+					"rgba(15, 23, 42, 0.86)",
+					flashing ? "transparent" : baseStroke,
+					strokeWidth,
+					repaint,
+				)
+			) {
+				if (flashing) {
+					ctx.strokeStyle = `rgba(${e.flashRgb || rgb}, ${(0.25 + 0.65 * e.flash).toFixed(3)})`;
+					ctx.lineWidth = strokeWidth;
+					ctx.beginPath();
+					ctx.arc(e.x, e.y, padR, 0, Math.PI * 2);
+					ctx.stroke();
+				}
+			} else {
+				const strokeStyle = isHov
+					? baseStroke
+					: e.flash > 0.1
+						? `rgba(${e.flashRgb || rgb}, ${(0.25 + 0.65 * e.flash).toFixed(3)})`
+						: baseStroke;
+				// Dark slate pad so access links tuck cleanly behind the hand-drawn strokes.
+				ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
 				ctx.beginPath();
-				ctx.arc(e.x, e.y, 3.5, 0, Math.PI * 2);
+				ctx.arc(e.x, e.y, padR, 0, Math.PI * 2);
 				ctx.fill();
+
+				ctx.strokeStyle = strokeStyle;
+				ctx.lineWidth = strokeWidth;
+				ctx.beginPath();
+				ctx.arc(e.x, e.y, padR, 0, Math.PI * 2);
+				ctx.stroke();
+
+				const drawn = drawIcon(ctx, e.icon, e.x, e.y, iconSize, repaint);
+				if (!drawn) {
+					ctx.fillStyle = `rgba(${rgb}, 0.85)`;
+					ctx.beginPath();
+					ctx.arc(e.x, e.y, 3.5, 0, Math.PI * 2);
+					ctx.fill();
+				}
 			}
 
 			if (e.label || isHov) {
@@ -1099,6 +1157,7 @@ export function mount(root: HTMLElement) {
 		}
 
 		// 6. Relay hubs (hand-drawn globes drawn on top so they read as the backbone anchors).
+		ctx.font = '500 11px "DM Mono", ui-monospace, monospace';
 		for (const r of relays) {
 			const isHov = hovered?.type === "relay" && hovered.node.id === r.id;
 			const iconSize = isHov ? 32 : 28;
@@ -1111,27 +1170,54 @@ export function mount(root: HTMLElement) {
 				ctx.fill();
 			}
 
-			ctx.save();
-			ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-			ctx.strokeStyle = !r.online ? "rgba(251, 113, 133, 0.85)" : isHov ? "#4ade80" : "rgba(44, 58, 87, 0.95)";
-			ctx.lineWidth = isHov ? 2 : 1.5;
-			if (!r.online) ctx.setLineDash([3, 3]);
-			ctx.beginPath();
-			ctx.arc(r.x, r.y, padR, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.stroke();
-			ctx.restore();
+			const relayStroke = !r.online ? "rgba(251, 113, 133, 0.85)" : isHov ? "#4ade80" : "rgba(44, 58, 87, 0.95)";
+			const relayLineWidth = isHov ? 2 : 1.5;
+			if (
+				!r.online ||
+				!drawNodeSprite(
+					ctx,
+					RELAY_ICON,
+					r.x,
+					r.y,
+					iconSize,
+					padR,
+					"rgba(15, 23, 42, 0.92)",
+					relayStroke,
+					relayLineWidth,
+					repaint,
+				)
+			) {
+				ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+				ctx.strokeStyle = relayStroke;
+				ctx.lineWidth = relayLineWidth;
+				if (!r.online) {
+					ctx.save();
+					ctx.setLineDash([3, 3]);
+					ctx.beginPath();
+					ctx.arc(r.x, r.y, padR, 0, Math.PI * 2);
+					ctx.fill();
+					ctx.stroke();
+					ctx.restore();
+				} else {
+					ctx.beginPath();
+					ctx.arc(r.x, r.y, padR, 0, Math.PI * 2);
+					ctx.fill();
+					ctx.stroke();
+				}
 
-			ctx.save();
-			if (!r.online) ctx.globalAlpha = 0.28;
-			const drawn = drawIcon(ctx, RELAY_ICON, r.x, r.y, iconSize, repaint);
-			if (!drawn) {
-				ctx.fillStyle = r.online ? "#4ade80" : "rgba(251, 113, 133, 0.8)";
-				ctx.beginPath();
-				ctx.arc(r.x, r.y, 4, 0, Math.PI * 2);
-				ctx.fill();
+				if (!r.online) {
+					ctx.save();
+					ctx.globalAlpha = 0.28;
+				}
+				const drawn = drawIcon(ctx, RELAY_ICON, r.x, r.y, iconSize, repaint);
+				if (!drawn) {
+					ctx.fillStyle = r.online ? "#4ade80" : "rgba(251, 113, 133, 0.8)";
+					ctx.beginPath();
+					ctx.arc(r.x, r.y, 4, 0, Math.PI * 2);
+					ctx.fill();
+				}
+				if (!r.online) ctx.restore();
 			}
-			ctx.restore();
 
 			if (!r.online) {
 				ctx.strokeStyle = "rgba(251, 113, 133, 0.95)";
@@ -1145,7 +1231,6 @@ export function mount(root: HTMLElement) {
 			}
 
 			const lx = r.x + padR + 6;
-			ctx.font = '500 11px "DM Mono", ui-monospace, monospace';
 			ctx.fillStyle = !r.online ? "rgba(251, 113, 133, 0.92)" : isHov ? "#eef2f8" : "rgba(203, 213, 225, 0.88)";
 			ctx.fillText(r.online ? r.label : `${r.label} (offline)`, lx, r.y + 3.5);
 			if (isHov) {
@@ -1153,6 +1238,7 @@ export function mount(root: HTMLElement) {
 				ctx.fillStyle = r.online ? "rgba(251, 113, 133, 0.9)" : "rgba(74, 222, 128, 0.92)";
 				const hint = pointer.touch ? "click to fail over" : "click to fail over · drag";
 				ctx.fillText(r.online ? hint : "click to restore", lx, r.y + 15.5);
+				ctx.font = '500 11px "DM Mono", ui-monospace, monospace';
 			}
 		}
 
@@ -1202,6 +1288,7 @@ export function mount(root: HTMLElement) {
 			}
 			computeTopology();
 		}
+		renderBackdrop();
 	}
 
 	function isSelectableText(target: EventTarget | null) {

@@ -4,6 +4,7 @@ import Toggle from "./toggle.astro";
 ---
 
 <div class="edge-stage" data-edge-bg>
+	<canvas class="edge-canvas" data-edge-backdrop aria-hidden="true"></canvas>
 	<canvas class="edge-canvas" data-edge-canvas aria-hidden="true"></canvas>
 	<div class="edge-scrim" aria-hidden="true"></div>
 	<Toggle aria-label="Simulate failover of an edge">failover</Toggle>

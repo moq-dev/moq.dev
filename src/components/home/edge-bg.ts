@@ -3,11 +3,13 @@
 // shortest-path cluster routing. Click anywhere to fire a global broadcast wave;
 // click any PoP (or the button, from the keyboard) to simulate a region outage and live failover.
 import { createCanvasLoop } from "@/components/home/canvas";
-import { drawIcon, loadIcon } from "@/components/home/icons";
+import { pointAlong } from "@/components/home/curve";
+import { drawIcon, drawNodeSprite, loadIcon } from "@/components/home/icons";
 import { bfsTreeEdges, bridgeRelays, pairKey, pointInPoly } from "@/components/home/relays";
 
 const RELAY_ICON = "/drawn/icon-globe.svg";
 const CLIENT_ICON = "/blog/open-for-business/viewers-1.svg";
+const EMPTY_EDGE_SET = new Set<string>();
 
 interface Pop {
 	code: string;
@@ -138,19 +140,18 @@ function arcControl(a: { x: number; y: number }, b: { x: number; y: number }) {
 	return { x: mx, y: my - Math.min(54, d * 0.16) };
 }
 
-function alongQuad(a: { x: number; y: number }, c: { x: number; y: number }, b: { x: number; y: number }, t: number) {
-	const u = 1 - t;
-	return {
-		x: u * u * a.x + 2 * u * t * c.x + t * t * b.x,
-		y: u * u * a.y + 2 * u * t * c.y + t * t * b.y,
-	};
-}
-
 export function mount(root: HTMLElement) {
-	const canvas = root.querySelector<HTMLCanvasElement>("[data-edge-canvas]");
-	if (!canvas) throw new Error("edge background has no canvas");
+	const foundCanvas = root.querySelector<HTMLCanvasElement>("[data-edge-canvas]");
+	if (!foundCanvas) throw new Error("edge background has no canvas");
+	const canvas: HTMLCanvasElement = foundCanvas;
+	const foundBackdrop = root.querySelector<HTMLCanvasElement>("[data-edge-backdrop]");
+	if (!foundBackdrop) throw new Error("edge background has no backdrop canvas");
+	const backdropCanvas: HTMLCanvasElement = foundBackdrop;
+	const foundBackdropCtx = backdropCanvas.getContext("2d");
+	if (!foundBackdropCtx) throw new Error("Could not acquire 2d edge backdrop context");
+	const backdropCtx: CanvasRenderingContext2D = foundBackdropCtx;
 	const surface = root.closest("section") ?? root;
-	const canvasLoop = createCanvasLoop(surface, canvas, { step, render, resized });
+	const canvasLoop = createCanvasLoop(surface, canvas, { step, render, resized, backdrop: backdropCanvas });
 	const { ctx, toCanvas, isControl, repaint } = canvasLoop;
 	const foundButton = root.querySelector<HTMLButtonElement>("button");
 	if (!foundButton) throw new Error("edge background has no failover button");
@@ -173,6 +174,60 @@ export function mount(root: HTMLElement) {
 	let activeEdges: Array<[number, number]> = [];
 	let pulses: Pulse[] = [];
 	let rings: Ring[] = [];
+	let topologyVersion = 0;
+	let cachedTreeTopo = -1;
+	let cachedTreePop = -1;
+	let cachedTreeEdges: Set<string> = EMPTY_EDGE_SET;
+	let backdropW = 0;
+	let backdropH = 0;
+	let backdropTopo = -1;
+	let backdropHit = -2;
+
+	function getTreeEdges(popIdx: number): Set<string> {
+		if (popIdx < 0) return EMPTY_EDGE_SET;
+		if (cachedTreeTopo === topologyVersion && cachedTreePop === popIdx) return cachedTreeEdges;
+		cachedTreeTopo = topologyVersion;
+		cachedTreePop = popIdx;
+		cachedTreeEdges = bfsTreeEdges(pops, popIdx);
+		return cachedTreeEdges;
+	}
+
+	function syncBackdrop(hitIdx: number) {
+		if (!w || !h) return;
+		if (backdropW === w && backdropH === h && backdropTopo === topologyVersion && backdropHit === hitIdx) return;
+		if (backdropCanvas.width !== canvas.width || backdropCanvas.height !== canvas.height) {
+			backdropCanvas.width = canvas.width;
+			backdropCanvas.height = canvas.height;
+		}
+		backdropCtx.setTransform(ctx.getTransform());
+		backdropCtx.clearRect(0, 0, w, h);
+
+		// 1. Stylized world dot-matrix silhouette.
+		backdropCtx.fillStyle = "rgba(148, 163, 184, 0.22)";
+		for (const d of landDots) {
+			backdropCtx.fillRect(d.x - 1, d.y - 1, 2.2, 2.2);
+		}
+
+		// 2. Global relay backbone arcs (only repainted on resize, failover, or nearest-PoP change).
+		const treeEdges = getTreeEdges(hitIdx);
+		for (const [ai, bi] of activeEdges) {
+			const a = pops[ai];
+			const b = pops[bi];
+			const c = arcControl(a, b);
+			const inTree = treeEdges.has(pairKey(ai, bi));
+			backdropCtx.strokeStyle = inTree ? "rgba(74, 222, 128, 0.48)" : "rgba(100, 116, 139, 0.34)";
+			backdropCtx.lineWidth = inTree ? 2 : 1.25;
+			backdropCtx.beginPath();
+			backdropCtx.moveTo(a.x, a.y);
+			backdropCtx.quadraticCurveTo(c.x, c.y, b.x, b.y);
+			backdropCtx.stroke();
+		}
+
+		backdropW = w;
+		backdropH = h;
+		backdropTopo = topologyVersion;
+		backdropHit = hitIdx;
+	}
 
 	const pointer = { x: 0, y: 0, inside: false };
 	let hoveredPop = -1;
@@ -201,6 +256,7 @@ export function mount(root: HTMLElement) {
 		for (const [a, b] of BACKBONE_INDICES) add(a, b);
 
 		bridgeRelays(pops, add);
+		topologyVersion++;
 		pulses = pulses.filter(isPulseValid);
 	}
 
@@ -326,29 +382,9 @@ export function mount(root: HTMLElement) {
 		if (!w || !h) return;
 		ctx.clearRect(0, 0, w, h);
 
-		// 1. Stylized world dot-matrix silhouette.
-		ctx.fillStyle = "rgba(148, 163, 184, 0.22)";
-		for (const d of landDots) {
-			ctx.fillRect(d.x - 1, d.y - 1, 2.2, 2.2);
-		}
-
-		// Compute pointer's nearest edge & shortest-path tree across the cluster.
+		// Compute pointer's nearest edge & sync static backdrop (landDots + backbone arcs) when changed.
 		const hit = pointer.inside ? nearestPop(pointer.x, pointer.y) : null;
-		const treeEdges = hit ? bfsTreeEdges(pops, hit.index) : new Set<string>();
-
-		// 2. Global relay backbone arcs.
-		for (const [ai, bi] of activeEdges) {
-			const a = pops[ai];
-			const b = pops[bi];
-			const c = arcControl(a, b);
-			const inTree = treeEdges.has(pairKey(ai, bi));
-			ctx.strokeStyle = inTree ? "rgba(74, 222, 128, 0.48)" : "rgba(100, 116, 139, 0.34)";
-			ctx.lineWidth = inTree ? 2 : 1.25;
-			ctx.beginPath();
-			ctx.moveTo(a.x, a.y);
-			ctx.quadraticCurveTo(c.x, c.y, b.x, b.y);
-			ctx.stroke();
-		}
+		syncBackdrop(hit ? hit.index : -1);
 
 		// 3. Live anycast arc from cursor to nearest online edge PoP.
 		if (pointer.inside && hit) {
@@ -384,8 +420,8 @@ export function mount(root: HTMLElement) {
 		// 4. Traveling broadcast pulses.
 		for (const p of pulses) {
 			const c = arcControl(p.from, p.to);
-			const at = alongQuad(p.from, c, p.to, p.t);
-			const tail = alongQuad(p.from, c, p.to, Math.max(0, p.t - 0.16));
+			const at = pointAlong(p.from, p.to, c, p.t);
+			const tail = pointAlong(p.from, p.to, c, Math.max(0, p.t - 0.16));
 			const grad = ctx.createLinearGradient(tail.x, tail.y, at.x, at.y);
 			grad.addColorStop(0, `rgba(${p.rgb}, 0)`);
 			grad.addColorStop(1, `rgba(${p.rgb}, 0.95)`);
@@ -427,30 +463,57 @@ export function mount(root: HTMLElement) {
 				ctx.fill();
 			}
 
-			ctx.save();
-			ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-			ctx.strokeStyle = p.online
+			const popStroke = p.online
 				? isNearest || isHov
 					? "#4ade80"
 					: "rgba(44, 58, 87, 0.95)"
 				: "rgba(251, 113, 133, 0.85)";
-			ctx.lineWidth = isNearest || isHov ? 1.8 : 1.3;
-			if (!p.online) ctx.setLineDash([2.5, 2.5]);
-			ctx.beginPath();
-			ctx.arc(p.x, p.y, padR, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.stroke();
-			ctx.restore();
+			const popLineWidth = isNearest || isHov ? 1.8 : 1.3;
+			if (
+				!p.online ||
+				!drawNodeSprite(
+					ctx,
+					RELAY_ICON,
+					p.x,
+					p.y,
+					iconSize,
+					padR,
+					"rgba(15, 23, 42, 0.9)",
+					popStroke,
+					popLineWidth,
+					repaint,
+				)
+			) {
+				ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+				ctx.strokeStyle = popStroke;
+				ctx.lineWidth = popLineWidth;
+				if (!p.online) {
+					ctx.save();
+					ctx.setLineDash([2.5, 2.5]);
+					ctx.beginPath();
+					ctx.arc(p.x, p.y, padR, 0, Math.PI * 2);
+					ctx.fill();
+					ctx.stroke();
+					ctx.restore();
+				} else {
+					ctx.beginPath();
+					ctx.arc(p.x, p.y, padR, 0, Math.PI * 2);
+					ctx.fill();
+					ctx.stroke();
+				}
 
-			ctx.save();
-			if (!p.online) ctx.globalAlpha = 0.25;
-			if (!drawIcon(ctx, RELAY_ICON, p.x, p.y, iconSize, repaint)) {
-				ctx.fillStyle = "#4ade80";
-				ctx.beginPath();
-				ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-				ctx.fill();
+				if (!p.online) {
+					ctx.save();
+					ctx.globalAlpha = 0.25;
+				}
+				if (!drawIcon(ctx, RELAY_ICON, p.x, p.y, iconSize, repaint)) {
+					ctx.fillStyle = "#4ade80";
+					ctx.beginPath();
+					ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+					ctx.fill();
+				}
+				if (!p.online) ctx.restore();
 			}
-			ctx.restore();
 
 			if (!p.online) {
 				ctx.strokeStyle = "rgba(251, 113, 133, 0.95)";
@@ -479,9 +542,11 @@ export function mount(root: HTMLElement) {
 		const padY = 28;
 		const mapW = w - padX * 2;
 		const mapH = h - padY * 2;
+		// PoPs never move, so center them on device pixels to keep their bitmaps sharp.
+		const dpr = ctx.getTransform().a;
 		for (const p of pops) {
-			p.x = padX + p.nx * mapW;
-			p.y = padY + p.ny * mapH;
+			p.x = Math.round((padX + p.nx * mapW) * dpr) / dpr;
+			p.y = Math.round((padY + p.ny * mapH) * dpr) / dpr;
 		}
 		rebuildLinks();
 
@@ -497,6 +562,7 @@ export function mount(root: HTMLElement) {
 				}
 			}
 		}
+		backdropW = 0;
 	}
 
 	function togglePop(index: number) {

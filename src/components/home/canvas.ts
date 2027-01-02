@@ -4,12 +4,14 @@ interface CanvasCallbacks {
 	step: (dt: number) => void;
 	render: () => void;
 	resized: (width: number, height: number) => void;
+	/** A static layer that `resized` marks for redraw. */
+	backdrop?: HTMLCanvasElement;
 }
 
 export function createCanvasLoop(
 	surface: Element,
 	canvas: HTMLCanvasElement,
-	{ step, render, resized }: CanvasCallbacks,
+	{ step, render, resized, backdrop }: CanvasCallbacks,
 ) {
 	const ctx = canvas.getContext("2d");
 	if (!ctx) throw new Error("Could not acquire 2d canvas context");
@@ -68,6 +70,9 @@ export function createCanvasLoop(
 			});
 			resize();
 			new ResizeObserver(resize).observe(surface);
+			// A GPU reset blanks each canvas and its transform. Nothing else would redraw a static layer.
+			canvas.addEventListener("contextrestored", resize);
+			backdrop?.addEventListener("contextrestored", resize);
 		},
 	};
 }
