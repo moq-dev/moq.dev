@@ -4,7 +4,7 @@
 
 A single `just ci` run builds the site once (`live`) instead of twice (`live` + `staging`), drops peak memory comfortably below `quest gate`'s 4 GiB default, keeps `wrangler deploy --env live --dry-run && node worker/check-dist.mjs` fast with a representative-route Worker check in parallel with `_smoke`, keeps mobile Playwright checks fast without duplicating desktop stateful motion loops, and moves `sitemap.xml` / `llms.txt` / `blog.json` output checks from Vite-booting unit tests into `scripts/check-pages.ts` — cutting full-CI CPU by ~40% (108.5 CPU-s → ~60–65 CPU-s) with zero loss of invariant coverage.
 
-Non-goals: adopting `quest.toml` path-scoped tasks or remote caching ([/quest/m0/quest-toml-task-ci.md](/quest/m0/quest-toml-task-ci.md)), changing `deploy.yml` `paths-ignore` ([/quest/m0/trim-deploy-triggers.md](/quest/m0/trim-deploy-triggers.md)), dropping the `demos` submodule ([/quest/m0/drop-demos-submodule.md](/quest/m0/drop-demos-submodule.md)), or weakening protocol/oracle tests in `src/components/huh/*.test.ts`, `src/components/voice/sim.test.ts`, or `src/components/home/relays.test.ts`.
+Non-goals: adopting `quest.toml` path-scoped tasks or remote caching ([/quest/m0/quest-toml-task-ci.md](/quest/m0/quest-toml-task-ci.md)), changing `deploy.yml` `paths-ignore`, dropping the `demos` submodule ([/quest/m0/drop-demos-submodule.md](/quest/m0/drop-demos-submodule.md)), or weakening protocol/oracle tests in `src/components/huh/*.test.ts`, `src/components/voice/sim.test.ts`, or `src/components/home/relays.test.ts`.
 
 ## Plan
 
@@ -50,5 +50,4 @@ Steps:
 ## Related
 
 - [/quest/m0/quest-toml-task-ci.md](/quest/m0/quest-toml-task-ci.md) - wires the cleaned-up single-build CI graph into `quest.toml` path-scoped cached tasks
-- [/quest/m0/trim-deploy-triggers.md](/quest/m0/trim-deploy-triggers.md) - stops `deploy.yml` from running on Nix/CI/config-only commits
 - [/quest/m0/drop-smoke-workarounds.md](/quest/m0/drop-smoke-workarounds.md) - also edits `scripts/smoke.ts` once `@moq/net >= 0.22.4` publishes

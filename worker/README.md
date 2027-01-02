@@ -42,8 +42,8 @@ is not configured.
 - Pushing to `main` deploys **staging** (`new.moq.dev`, marked `noindex`).
 - Pushing to the protected `release` branch deploys **production** (`moq.dev`).
 - A push to either branch that touches only the workflow's `paths-ignore` list
-  (`quest/`, docs, `tools/`, and agent files) starts no deploy, and never
-  replaces one that is queued or running for an earlier push.
+  starts no deploy, and never replaces one that is queued or running for an
+  earlier push.
 - `moq.pub` and `moq.watch` deploy from
   [moq-dev/demos](https://github.com/moq-dev/demos).
 

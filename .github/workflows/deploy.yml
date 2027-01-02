@@ -8,6 +8,8 @@ on:
     branches: ["main", "release"]
     # Nothing here reaches the site or the Worker. scripts/superseded.ts reads
     # this list, so use only exact paths and `directory/**`.
+    # Keep tsconfig.json (Astro/Vite read jsxImportSource and paths) and
+    # bunfig.toml (bun and bun install read it at startup) deployable.
     paths-ignore:
       - "quest/**"
       - "AGENTS.md"
@@ -17,6 +19,17 @@ on:
       - "tools/**"
       - ".claude/**"
       - ".agents/**"
+      - "flake.nix"
+      - "flake.lock"
+      - "quest.toml"
+      - "biome.json"
+      - "scripts/smoke.ts"
+      - "worker/check-dist.mjs"
+      - "worker/ci.env"
+      - ".github/dependabot.yml"
+      - ".github/workflows/queue.yml"
+      - ".github/workflows/queue-build.yml"
+      - ".github/workflows/alert.yml"
 
 permissions:
   contents: read

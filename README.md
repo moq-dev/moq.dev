@@ -111,9 +111,9 @@ the embeds locally, start `demos/sites` and set `PUBLIC_PUBLISH_URL` to
 ## Worker, `/voice`, and Deploy
 
 Pushing to `main` deploys staging (`new.moq.dev`, `noindex`); pushing to
-`release` deploys production (`moq.dev`). Pushes that touch only `quest/`, docs,
-or `tools/` skip the deploy. `moq.pub` and `moq.watch` deploy from
-[moq-dev/demos](https://github.com/moq-dev/demos).
+`release` deploys production (`moq.dev`). Pushes that touch only `paths-ignore`
+in `.github/workflows/deploy.yml` skip the deploy. `moq.pub` and `moq.watch`
+deploy from [moq-dev/demos](https://github.com/moq-dev/demos).
 
 See [worker/README.md](worker/README.md) for local `/voice` development via
 Wrangler, release verification steps, and manual deploy/rollback recipes.
