@@ -49,8 +49,7 @@ Steps:
 - Remove the `demos` git submodule (`git rm demos`, delete `.gitmodules`), and
   regenerate `bun.lock`.
 - Drop `submodules: true` from `.github/workflows/deploy.yml` and
-  `.github/workflows/queue-build.yml`, and remove `demos` from `justfile`'s
-  Worker diff triggers.
+  `.github/workflows/queue-build.yml`.
 - Update `.github/dependabot.yml`: remove `- dependency-name: "@moq/*"` from
   `ignore` (whose only reason was keeping media packages synced with the `demos`
   submodule) and group `@moq/*` (including `@moq/demo-*` and `@moq/demo-ui`) so

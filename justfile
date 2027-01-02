@@ -39,39 +39,41 @@ _pages:
 	trap 'exit 130' INT
 	trap 'exit 143' TERM
 
+	run_group() {
+		local failed=0 name pid status
+		while (( $# >= 2 )); do
+			name=$1 pid=$2
+			shift 2
+			status=0
+			wait "$pid" || status=$?
+			cat "$log_dir/$name.log"
+			if (( status != 0 )); then
+				echo "Pages stage $name failed (exit $status)" >&2
+				failed=1
+			fi
+		done
+		return "$failed"
+	}
+
 	just build live >"$log_dir/live.log" 2>&1 && \
-		bun scripts/check-pages.ts live dist >>"$log_dir/live.log" 2>&1 && \
-		just _smoke >>"$log_dir/live.log" 2>&1 &
+		bun scripts/check-pages.ts live dist >>"$log_dir/live.log" 2>&1 &
 	live_pid=$!
 	just build staging .tmp/dist-staging >"$log_dir/staging.log" 2>&1 && \
 		bun scripts/check-pages.ts staging .tmp/dist-staging >>"$log_dir/staging.log" 2>&1 &
 	staging_pid=$!
+	just install-worker >"$log_dir/install-worker.log" 2>&1 &
+	install_worker_pid=$!
 
-	failed=0
-	for name in live staging; do
-		pid=${name}_pid
-		status=0
-		wait "${!pid}" || status=$?
-		cat "$log_dir/$name.log"
-		if (( status != 0 )); then
-			echo "Pages stage $name failed (exit $status)" >&2
-			failed=1
-		fi
-	done
-	if (( failed )); then exit "$failed"; fi
-	set +m
+	run_group live "$live_pid" staging "$staging_pid" install-worker "$install_worker_pid" || exit $?
 
-	just install-worker
-
-	# Compare the branch's Worker inputs. The queue may have only the candidate
-	# and its parent, or just the candidate (always validate in that case).
-	if ! base=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse --verify --quiet HEAD~1) || \
-	   ! git diff --quiet "$base" -- worker/ wrangler.jsonc demos src/lib/robots.ts src/lib/site.ts bun.lock; then \
-		worker/node_modules/.bin/wrangler deploy --env live --dry-run --outdir .tmp/wrangler-check; \
-	fi
-
+	just _smoke >"$log_dir/smoke.log" 2>&1 &
+	smoke_pid=$!
 	# Surface bundling errors before Wrangler's dev proxy starts accepting requests.
-	CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_SEND_METRICS=false node worker/check-dist.mjs
+	WRANGLER_SEND_METRICS=false worker/node_modules/.bin/wrangler deploy --env live --dry-run --outdir .tmp/wrangler-check >"$log_dir/worker.log" 2>&1 && \
+		CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_SEND_METRICS=false node worker/check-dist.mjs >>"$log_dir/worker.log" 2>&1 &
+	worker_pid=$!
+
+	run_group smoke "$smoke_pid" worker "$worker_pid" || exit $?
 
 _smoke:
 	#!/usr/bin/env bash
@@ -87,9 +89,9 @@ smoke: install (build "live") _smoke
 _bun-pin:
 	#!/usr/bin/env bash
 	set -euo pipefail
+	pin=$(jq -er '.packageManager | sub("[+]sha.*$"; "")' package.json)
 	# queue-build.yml enters the candidate's exact dev shell.
 	if [[ ${GITHUB_ACTIONS:-} == true ]]; then
-		pin=$(jq -er '.packageManager | sub("[+]sha.*$"; "")' package.json)
 		actual="bun@$(bun --version)"
 		if [[ "$pin" != "$actual" ]]; then
 			echo "package.json pins $pin but the dev shell provides $actual" >&2
@@ -98,17 +100,16 @@ _bun-pin:
 		exit 0
 	fi
 
-	# Local shells may predate this revision. Cache only successful flake checks.
-	stamp=.tmp/bun-version.stamp
-	key=$(jq -er '.packageManager' package.json | sha256sum flake.nix flake.lock - | sha256sum | cut -d' ' -f1)
-	if [[ -f $stamp && $(<"$stamp") == "$key" ]]; then
-		echo "Bun pin unchanged"
-		exit 0
-	fi
+	# Local shells may predate this revision. Evaluate the flake's pinned Bun directly
+	# without copying the working tree into the Nix store.
 	system=$(nix eval --raw --impure --expr builtins.currentSystem)
-	nix build --no-link ".#checks.$system.bun-version"
-	mkdir -p .tmp
-	printf '%s\n' "$key" > "$stamp"
+	flake_bun=$(nix eval --no-warn-dirty --raw ".#devShells.$system.browser.nativeBuildInputs" \
+		--apply 'xs: (builtins.head (builtins.filter (x: (x.pname or "") == "bun") xs)).version')
+	actual="bun@$flake_bun"
+	if [[ "$pin" != "$actual" ]]; then
+		echo "package.json pins $pin but the flake provides $actual" >&2
+		exit 1
+	fi
 
 # Run before pushing (Kixel Queue also runs this before landing to main): no CI runs on pull requests.
 ci: install

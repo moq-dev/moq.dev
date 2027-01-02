@@ -18,8 +18,8 @@ Steps:
 
 - Update the `quest` flake input (`flake.lock`) once `kixel-ai/quest` ships
   Bun 1.5+, and bump `packageManager` in `package.json` in the same commit to
-  match `pkgs.bun.version` (`just ci` builds the flake's `bun-version` check,
-  which fails if the Nix Bun version and `packageManager` disagree, and
+  match `pkgs.bun.version` (`just ci`'s `_bun-pin` checks `packageManager`
+  against the flake's pinned `pkgs.bun.version`, failing if they disagree, and
   `.github/workflows/deploy.yml` reads `package.json` via `bun-version-file`).
   Update `@types/bun` in `package.json` to match Bun 1.5+.
 - Replace `bunx tsc --noEmit --runExternalCode` in `justfile`'s `check` recipe
@@ -34,10 +34,9 @@ Steps:
   `@astrojs/ts-content-mapper`, Astro, or other dev tools before removing it;
   leave it installed if anything still resolves it.
 - Run `just ci` (`bun check`, `biome check`, `quest check`, `bun test`,
-  `just build live`, `check-pages.ts`, and the
-  flake's `bun-version` check) and fix any Bun 1.5 behavior changes surfaced
-  in tests or scripts (such as `bun test` async assertion `await`s or
-  `Bun.spawnSync().exitCode`).
+  `just build live`, `check-pages.ts`, and `_bun-pin`) and fix any Bun 1.5
+  behavior changes surfaced in tests or scripts (such as `bun test` async
+  assertion `await`s or `Bun.spawnSync().exitCode`).
 
 ## Waiting
 

@@ -51,7 +51,3 @@ Steps:
    - Capture deterministic seeded before/after screenshots of `/` (hero + edge section) in Chromium at `1280×800@2x` and `390×844@2x` and confirm visual parity.
    - Record median and p95 Skia rasterization flush and inter-frame delta A/B results in the PR description.
    - Run `just ci` cleanly (confirming `src/components/home/relays.test.ts`, `src/lib/invariants.test.ts`, and `scripts/smoke.ts` motion-toggle / rAF pause invariants all pass).
-
-## Related
-
-- [/quest/m0/parallel-smoke-and-worker-ci.md](/quest/m0/parallel-smoke-and-worker-ci.md) - enforces browser smoke and motion-pause invariants on `/`
