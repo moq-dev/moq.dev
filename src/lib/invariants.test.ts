@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import * as nodePath from "node:path";
+import { relative, resolve, win32 } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -59,35 +60,44 @@ export function isRasterAsset(path: string): boolean {
 
 // Why a source file's animation would ignore the site's motion toggle, if it would.
 export function findMotionBypass(path: string, source: string): string | undefined {
-	if (path === "src/lib/motion.ts" || path.endsWith(".test.ts")) return;
+	const normalized = path.replaceAll("\\", "/");
+	if (normalized === "src/lib/motion.ts" || normalized.endsWith(".test.ts")) return;
 	// An .astro file's styles pass by using the `still` variant, which also follows the toggle.
-	if (source.includes("prefers-reduced-motion")) return `${path}: reads prefers-reduced-motion`;
-	if (/\baddEventListener\(\s*["']motion["']/.test(source)) return `${path}: listens for "motion" without onMotion()`;
+	if (source.includes("prefers-reduced-motion")) return `${normalized}: reads prefers-reduced-motion`;
+	if (/\baddEventListener\(\s*["']motion["']/.test(source))
+		return `${normalized}: listens for "motion" without onMotion()`;
 	if (
-		path.startsWith("src/components/") &&
+		normalized.startsWith("src/components/") &&
 		/\brequestAnimationFrame\b/.test(source) &&
 		!/from\s+["']@\/lib\/motion["']/.test(source)
 	)
-		return `${path}: calls requestAnimationFrame without @/lib/motion`;
+		return `${normalized}: calls requestAnimationFrame without @/lib/motion`;
 }
 
 // Ways a stylesheet would make Tailwind scan files outside src/, which can change the CSS without a deploy.
-export function findUnscopedTailwind(path: string, source: string): string[] {
+export function findUnscopedTailwind(
+	path: string,
+	source: string,
+	pathApi: Pick<typeof nodePath, "dirname" | "isAbsolute" | "relative" | "resolve" | "sep"> = nodePath,
+	root = ROOT,
+): string[] {
+	const normalized = path.replaceAll("\\", "/");
 	const css = source.replace(/\/\*[\s\S]*?\*\//g, "");
-	const src = resolve(ROOT, "src");
+	const src = pathApi.resolve(root, "src");
 	const outside = (spec: string) => {
-		const target = resolve(ROOT, dirname(path), spec);
-		return target !== src && !target.startsWith(`${src}/`);
+		const target = pathApi.resolve(root, pathApi.dirname(normalized), spec);
+		const rel = pathApi.relative(src, target);
+		return rel === ".." || rel.startsWith(`..${pathApi.sep}`) || pathApi.isAbsolute(rel);
 	};
 
 	const offenders: string[] = [];
 	for (const [rule, options] of css.matchAll(/@import\s+(?:url\(\s*)?["']?tailwindcss\b([^;]*)(?:;|$)/g)) {
 		const base = options.match(/\bsource\(\s*(["'])(.*?)\1\s*\)/)?.[2];
-		if (base === undefined || outside(base)) offenders.push(`${path}: ${rule}`);
+		if (base === undefined || outside(base)) offenders.push(`${normalized}: ${rule}`);
 	}
 	// `@source not` and `@source inline()` scan no files.
 	for (const [rule, , spec] of css.matchAll(/@source\s+(["'])(.*?)\1/g)) {
-		if (outside(spec)) offenders.push(`${path}: ${rule}`);
+		if (outside(spec)) offenders.push(`${normalized}: ${rule}`);
 	}
 	return offenders;
 }
@@ -117,7 +127,7 @@ test("plain DOM mounts: no SolidJS (.tsx) file imports @moq/*", async () => {
 	const glob = new Bun.Glob("src/**/*.tsx");
 	for await (const file of glob.scan({ cwd: ROOT })) {
 		const text = await Bun.file(resolve(ROOT, file)).text();
-		if (hasMoqImport(text)) offenders.push(file);
+		if (hasMoqImport(text)) offenders.push(file.replaceAll("\\", "/"));
 	}
 	expect(
 		offenders,
@@ -130,7 +140,7 @@ test("hand-drawn art: public/drawn and public/icons contain only traced SVGs", a
 	for (const dir of ["public/drawn", "public/icons"]) {
 		const glob = new Bun.Glob(`${dir}/**/*`);
 		for await (const file of glob.scan({ cwd: ROOT })) {
-			if (isRasterAsset(file)) offenders.push(relative(ROOT, resolve(ROOT, file)));
+			if (isRasterAsset(file)) offenders.push(relative(ROOT, resolve(ROOT, file)).replaceAll("\\", "/"));
 		}
 	}
 	expect(
@@ -143,7 +153,8 @@ test("motion toggle: every animation goes through src/lib/motion.ts", async () =
 	const offenders: string[] = [];
 	const glob = new Bun.Glob("src/**/*.{ts,tsx,astro}");
 	for await (const file of glob.scan({ cwd: ROOT })) {
-		const offender = findMotionBypass(file, await Bun.file(resolve(ROOT, file)).text());
+		const normalized = file.replaceAll("\\", "/");
+		const offender = findMotionBypass(normalized, await Bun.file(resolve(ROOT, file)).text());
 		if (offender) offenders.push(offender);
 	}
 	expect(
@@ -159,7 +170,8 @@ test("Tailwind scans only src/", async () => {
 	const offenders: string[] = [];
 	const glob = new Bun.Glob("src/**/*.{css,astro}");
 	for await (const file of glob.scan({ cwd: ROOT })) {
-		offenders.push(...findUnscopedTailwind(file, await Bun.file(resolve(ROOT, file)).text()));
+		const normalized = file.replaceAll("\\", "/");
+		offenders.push(...findUnscopedTailwind(normalized, await Bun.file(resolve(ROOT, file)).text()));
 	}
 	expect(
 		offenders,
@@ -210,6 +222,9 @@ test("invariant detectors reject injected violations", () => {
 	expect(findMotionBypass("src/components/a.tsx", loops)).toContain("requestAnimationFrame");
 	expect(findMotionBypass("src/components/a.astro", loops)).toContain("requestAnimationFrame");
 	expect(findMotionBypass("src/components/a.tsx", imports + loops)).toBeUndefined();
+	expect(findMotionBypass("src\\lib\\motion.ts", reads)).toBeUndefined();
+	expect(findMotionBypass("src\\components\\a.tsx", loops)).toContain("requestAnimationFrame");
+	expect(findMotionBypass("src\\components\\a.tsx", imports + loops)).toBeUndefined();
 
 	const tailwind = (css: string) => findUnscopedTailwind("src/layouts/a.css", css);
 	expect(tailwind('@import "tailwindcss" source("../");')).toEqual([]);
@@ -227,4 +242,12 @@ test("invariant detectors reject injected violations", () => {
 	]) {
 		expect(tailwind(css), css).toHaveLength(1);
 	}
+	expect(findUnscopedTailwind("src\\layouts\\a.css", '@import "tailwindcss" source("../");')).toEqual([]);
+	expect(findUnscopedTailwind("src\\layouts\\a.css", '@import "tailwindcss" source("../../");')).toHaveLength(1);
+	const winTailwind = (css: string) => findUnscopedTailwind("src\\layouts\\a.css", css, win32, "C:\\repo");
+	expect(winTailwind('@import "tailwindcss" source("../");')).toEqual([]);
+	expect(winTailwind('@import "tailwindcss" source("../pages");')).toEqual([]);
+	expect(winTailwind('@import "tailwindcss" source("../../");')).toHaveLength(1);
+	expect(winTailwind('@import "tailwindcss" source("../../src-old");')).toHaveLength(1);
+	expect(winTailwind('@import "tailwindcss" source("D:\\\\other");')).toHaveLength(1);
 });

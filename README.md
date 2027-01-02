@@ -57,6 +57,9 @@ nix develop -c just dev
 With [direnv](https://direnv.net/), `direnv allow` loads the shell
 automatically on `cd`. Running `just check` or `just ci` also requires the host
 [`quest`](https://github.com/kixel-ai/quest/blob/main/SETUP.md) CLI on `PATH`.
+Full `just ci` (`_bun-pin` and `_smoke`, matching the merge queue) requires Nix
+on Linux (x86-64/ARM64) or Apple Silicon macOS; Windows hosts are not supported
+for full `just ci`.
 
 Without Nix (or on Intel macOS), install `bun` (matching `packageManager` in
 `package.json`), Node.js 24, and `just`, then run:
@@ -65,6 +68,10 @@ Without Nix (or on Intel macOS), install `bun` (matching `packageManager` in
 git submodule update --init
 bun i
 ```
+
+Portable checks (`just test`, `just build`, `bun scripts/check-pages.ts`, and
+`just check` with `quest` on `PATH`) run natively without Nix; `just ci` and
+`just smoke` require Nix.
 
 The published `@moq/watch` and `@moq/publish` packages include their audio
 worklets and the `@moq/libav` fallback. Update the `@moq/*` ranges together
@@ -79,7 +86,8 @@ commands:
   the browser and pick a free port).
 - `just ci` — full local verification gate (lint, types, quest check, tests,
   live + staging builds and page checks, Worker runtime/dry-run, Chromium smoke,
-  and Bun-pin check). Run before pushing; no CI runs on PRs.
+  and Bun-pin check). Requires Nix on Linux (x86-64/ARM64) or Apple Silicon
+  macOS. Run before pushing; no CI runs on PRs.
 - `just smoke` — live build + deterministic headless Chromium browser smoke
   gate (enters Nix `.#browser` automatically; never dials production relays).
 - `just fix` — `bun i` and `biome check --fix`.

@@ -29,10 +29,15 @@ test("the link probe artifact finds the same links without a checkout", async ()
 		expect(just.exitCode, just.stderr.toString()).toBe(0);
 		expect(await readFile(join(out, "package.json"), "utf8")).toContain('"packageManager": "bun@');
 
-		// Records each probe instead of sending it.
+		// Records each probe instead of sending it. Place it in a directory with a space
+		// and `$` so unquoted or double-quoted shell interpolation fails on Linux/macOS too
+		// (Bun's --preload resolver rewrites literal `\` to `/` even on POSIX).
 		const log = join(root, "probed");
+		const preloadDir = join(root, "preload $dir");
+		await mkdir(preloadDir, { recursive: true });
+		const preload = join(preloadDir, "fetch.js");
 		await writeFile(
-			join(root, "fetch.js"),
+			preload,
 			`import { appendFileSync } from "node:fs";
 			globalThis.fetch = async (url) => {
 				appendFileSync(${JSON.stringify(log)}, url + "\\n");
@@ -47,9 +52,10 @@ test("the link probe artifact finds the same links without a checkout", async ()
 		};
 		const command = workflow.jobs["external-links"].steps.at(-1)?.run;
 		expect(command).toStartWith("bun --no-install ");
+		if (!command) throw new Error("missing external-links workflow command");
 		const fleet = { title: "Fleet", url: "https://demo.moq.dev/fleet" };
 		const probe = ({ broken = "", demos = [fleet], mode = "live" } = {}) =>
-			Bun.spawnSync(["sh", "-c", command?.replace("bun ", `bun --preload ${join(root, "fetch.js")} `) ?? ""], {
+			Bun.spawnSync(["sh", "-c", command.replace(/^bun\b/, 'bun --preload "$1"'), "_", preload], {
 				cwd: out,
 				env: { ...process.env, MODE: mode, BROKEN: broken, DEMOS: JSON.stringify(demos) },
 			});

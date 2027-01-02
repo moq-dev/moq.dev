@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { checkLinks, type Reference } from "./check-links";
-import { checkMarkdown } from "./check-pages";
+import { checkLinks, type Reference, route } from "./check-links";
+import { checkMarkdown, siteFiles } from "./check-pages";
 
 const files = new Set(["/index.html", "/blog/post/index.html", "/blog/post.md", "/photo one.png", "/_headers"]);
 const ids = new Map([["/blog/post/index.html", new Set(["a&b"])]]);
@@ -101,4 +101,28 @@ test("parse the document as GFM, ignoring apparent controls, headings and links 
 		checkMarkdown("/llms-full.txt", `# Title\n\n${link}`, links);
 		expect(checkLinks(files, ids, links, "")).toHaveLength(1);
 	}
+});
+
+test("normalize Windows backslash glob paths into POSIX site inventory", () => {
+	const winFiles = siteFiles(["index.html", "blog\\post\\index.html", "blog\\post.md", "assets\\worklet.js"]);
+	expect(winFiles).toEqual(new Set(["/index.html", "/blog/post/index.html", "/blog/post.md", "/assets/worklet.js"]));
+	expect(
+		Array.from(winFiles)
+			.filter((file) => file.endsWith(".html"))
+			.map(route)
+			.sort(),
+	).toEqual(["/", "/blog/post/"]);
+	expect(winFiles.has("/assets/worklet.js")).toBe(true);
+	expect(
+		checkLinks(
+			winFiles,
+			new Map([["/blog/post/index.html", new Set(["sec"])]]),
+			[
+				{ from: "/", value: "/blog/post#sec" },
+				{ from: "/blog/post/", value: "/blog/post.md" },
+				{ from: "/", value: "/assets/worklet.js", asset: true },
+			],
+			"",
+		),
+	).toEqual([]);
 });

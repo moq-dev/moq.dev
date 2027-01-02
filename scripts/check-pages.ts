@@ -162,10 +162,14 @@ function checkMedia(files: Set<string>, errors: string[]) {
 	}
 }
 
+export function siteFiles(entries: Iterable<string>): Set<string> {
+	return new Set(Array.from(entries, (p) => `/${p.replaceAll("\\", "/")}`));
+}
+
 function verify(mode: Mode, dir: string) {
 	const errors: string[] = [];
 	const read = (file: string) => readFileSync(join(dir, file), "utf8");
-	const files = new Set(Array.from(new Bun.Glob("**/*").scanSync({ cwd: dir, dot: true }), (p) => `/${p}`));
+	const files = siteFiles(new Bun.Glob("**/*").scanSync({ cwd: dir, dot: true }));
 	const ids = new Map<string, Set<string>>();
 	const refs: Reference[] = [];
 	const pages = new Map<string, ReturnType<typeof inspect>>();

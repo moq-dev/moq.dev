@@ -287,8 +287,17 @@ link-probe out dist="dist":
 	cp package.json "$out/"
 	cp public/_redirects "$out/public/"
 	# The probe itself skips the frozen posts, so copy them rather than repeat its filter.
-	tar -C "$dist" -cf - --null -T <(cd "$dist" && find . \( -name '*.html' -o -name '*.md' -o -path ./llms.txt \) -print0) |
-		tar -C "$out/dist" -xf -
+	bun -e '
+		import { cpSync, existsSync, mkdirSync } from "node:fs";
+		import { dirname, join } from "node:path";
+		const [dist, out] = process.argv.slice(1);
+		const files = [...new Bun.Glob("**/*.{html,md}").scanSync({ cwd: dist, dot: true })];
+		if (existsSync(join(dist, "llms.txt"))) files.push("llms.txt");
+		for (const file of files) {
+			mkdirSync(dirname(join(out, file)), { recursive: true });
+			cpSync(join(dist, file), join(out, file));
+		}
+	' "$dist" "$out/dist"
 
 # Restore the prior stable version without rebuilding or uploading anything.
 rollback env="staging" version="": install-worker
