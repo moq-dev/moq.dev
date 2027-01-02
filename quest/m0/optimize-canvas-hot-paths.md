@@ -19,10 +19,17 @@ Decided 2027-01-02 (orchestrator, `/quest-run`): ✅ land the measured gains in 
 | Hero 390×844 | 14.5 → 1.9ms | 8 → 6 |
 | Edge 390×844 | 1.3 → 0.5ms | 10 → 3 |
 
-The host was too noisy to say whether the remaining long intervals come from the page. An earlier session measured the old desktop hero at 24.2ms, so compare builds only within one run.
+[#530](https://github.com/moq-dev/moq.dev/pull/530) tested that plan on 9e2de1a. Five alternating pairs of live builds in headless Chromium 159 at 1280×800@2x gave these medians and ranges of trial flush p95s. Both browsers reported software rendering.
 
-1. Build a seeded harness as that PR describes, and run it on a quiet host. Also trace raster, GPU, and presentation time without `getImageData`: repeated readback can move a canvas to software rendering, so the flush time alone may not represent visitors.
-2. Measure the cost of each layer by leaving it out: link halos, links, node sprites, and labels.
-3. Test pre-rendered subpixel variants of each node sprite. Whole-pixel snapping saved about 1.2ms but made drifting nodes jump.
-4. Keep only gains beyond the spread between trials. Compare the link glow at 4x zoom at several heat levels and node motion frame by frame, because page-wide pixel averages hid a hard-edged glow.
-5. If a measured floor stays above 3ms, bring the numbers to the maintainer instead of lowering the target.
+| Host | Current hero | Four sprite positions per axis | Intervals over 25ms per 895, current → experiment |
+|---|---|---|---|
+| Ryzen 9 5900XT, Linux | 6.5ms (5.7–6.9) | 6.1ms (5.6–6.3) | 6 → 19 |
+| M5 Pro, macOS | 2.0ms (1.9–2.3) | 1.7ms (1.7–1.9) | 0 → 1 |
+
+Keep fractional sprite placement. The gain was smaller than the trial spread, drift stepped visibly, and the extra bitmaps cost 10.6 MB at four positions per axis or 42.2 MB at eight. Omitting halos, link strokes, sprites or labels individually still left Linux above 5ms p95.
+
+Even an empty foreground took 2.5ms p95 to clear and read back on Linux. Drawing just the nodes took 3.7ms p95 (3.5–3.8). The browser also spent 18.6ms p95 in software draw and swap without readback. On the Mac, both canvases had zero intervals over 25ms in 895 each. A quieter Linux edge run also had zero, after 23 during a run with I/O contention. A separate 60Hz Metal trace measured 0.51ms p95 for raster decoding and 1.42ms for GPU swaps. Sustained 120Hz remains unverified.
+
+1. Measure the full 2688×1367 foreground's memory traffic and the page's overlapping layers separately. Use the controls in #530 to check whether reducing full-surface copies or blends helps. Keep the dots, glow, blur, parallax and fractional motion intact.
+2. Repeat the seeded alternating trials and the no-readback trace. Record host pressure and actual presentation intervals, since a steady 20ms cadence misses 60Hz without crossing 25ms. Verify 120Hz on a GPU with a 120Hz presentation source.
+3. Keep only gains larger than trial spread. Check glow at 4x at several heat levels and node motion frame by frame.
