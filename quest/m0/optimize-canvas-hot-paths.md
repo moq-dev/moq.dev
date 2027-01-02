@@ -32,8 +32,8 @@ Even an empty foreground took 2.5ms p95 to clear and read back on Linux. Drawing
 
 The Linux nodes-only measurement exceeds 3ms, triggering the original escalation. Bring the numbers to the maintainer through the coordinator before continuing. Keep the target unchanged. The open question is which headless host should define acceptance. I recommend retaining the Linux software renderer as the reference and investigating compositing next.
 
-If Linux remains the reference, continue with these checks.
+Whichever host defines the headless target, the GPU still needs a 120Hz presentation test.
 
-1. Measure the full 2688×1367 foreground's memory traffic and the page's overlapping layers separately. Use the controls in #530 to check whether reducing full-surface copies or blends helps. Keep the dots, glow, blur, parallax and fractional motion intact.
+1. If Linux remains the reference, measure the full 2688×1367 foreground's memory traffic and the page's overlapping layers separately. Use the controls in #530 to check whether reducing full-surface copies or blends helps. Keep the dots, glow, blur, parallax and fractional motion intact.
 2. Repeat the seeded alternating trials and trace presentation without readback. Repeated `getImageData` calls can move the canvas to software rendering, so flush timing alone may misrepresent what visitors see. Record host pressure and actual presentation intervals, since a steady 20ms cadence misses 60Hz without crossing 25ms. Verify 120Hz on a GPU with a 120Hz presentation source.
 3. Keep only gains larger than trial spread. Check glow at 4x at several heat levels and node motion frame by frame.
