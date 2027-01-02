@@ -1,2 +1,2 @@
 [test]
-pathIgnorePatterns = ["demos/**", "worker/node_modules/**"]
+pathIgnorePatterns = ["worker/node_modules/**"]
