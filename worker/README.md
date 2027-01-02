@@ -41,14 +41,18 @@ is not configured.
 
 - Pushing to `main` deploys **staging** (`new.moq.dev`, marked `noindex`).
 - Pushing to the protected `release` branch deploys **production** (`moq.dev`).
+- A push to either branch that touches only the workflow's `paths-ignore` list
+  (`quest/`, docs, `tools/`, and agent files) starts no deploy, and never
+  replaces one that is queued or running for an earlier push.
 - `moq.pub` and `moq.watch` deploy from
   [moq-dev/demos](https://github.com/moq-dev/demos).
 
 Every deploy uploads a Cloudflare Worker version, smoke-checks its isolated
 preview URL, promotes it to 100% traffic, and smoke-checks the public hostname.
-If the public smoke fails, the recipe immediately restores the version that was
-active before the upload. A separate post-deploy job probes `doc.moq.dev` and
-the configured `moq.pub`/`moq.watch` origins without rolling back a healthy
+The public smoke retries for up to two minutes while old isolates drain. If it
+still fails, the recipe restores the version that was active before the upload. A separate post-deploy job probes the links to
+`doc.moq.dev`, `demo.moq.dev`, and `bench.moq.dev` in the built pages, plus the
+configured `moq.pub`/`moq.watch` origins, without rolling back a healthy
 `moq.dev` Worker.
 
 To release, open a PR from `main` into `release` and land it as a merge commit;

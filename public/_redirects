@@ -34,3 +34,9 @@
 /issues https://github.com/moq-dev/moq/issues 301
 /issues/ https://github.com/moq-dev/moq/issues 301
 /issues.md https://github.com/moq-dev/moq/issues 301
+
+# Fleet replaced the CARLA demo.
+/carla /fleet 301
+/carla/ /fleet 301
+/carla.md /fleet.md 301
+/og/page/carla.png /og/page/fleet.png 301

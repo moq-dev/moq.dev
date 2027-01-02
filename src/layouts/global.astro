@@ -304,7 +304,7 @@ const schema = jsonLd(
 </html>
 
 <script>
-	import { isStill, setStill, whileLive } from "@/lib/motion";
+	import { isStill, onMotion, setStill, whileLive } from "@/lib/motion";
 	import { renderStats } from "@/stats";
 
 	renderStats();
@@ -319,8 +319,7 @@ const schema = jsonLd(
 		}
 	};
 	for (const toggle of toggles) toggle.addEventListener("click", () => setStill(!isStill()));
-	document.addEventListener("motion", showMotion);
-	matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", showMotion);
+	onMotion(showMotion);
 	showMotion();
 
 	// The phone menu closes on Escape or a tap anywhere else, like any other drop-down.

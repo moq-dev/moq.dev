@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source("../");
 @plugin "@tailwindcss/typography";
 @plugin "@tailwindcss/forms";
 
@@ -336,12 +336,6 @@ table td:first-child {
 	@variant still {
 		animation: none;
 	}
-}
-
-/* The CARLA player reads these through its shadow DOM. */
-moq-carla {
-	--map-bg: #020617;
-	--accent-hover: var(--color-green-400);
 }
 
 /* The typography plugin's colors for a dark page. */

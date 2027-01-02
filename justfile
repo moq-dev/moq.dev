@@ -267,12 +267,27 @@ deploy-version env="staging": install-worker
 		rollback_previous
 		exit 1
 	fi
-	# Cloudflare Workers propagate versions asynchronously across the global edge. Preview smoke already validated this exact version before traffic shifts, so allow 30s for public convergence before rollback.
-	if ! bun scripts/deploy-smoke.ts --base "$public_url" --mode "$env_name" --dist dist --version "$version_id" --wait-ms 30000; then
+	# Cloudflare propagates versions across its edge asynchronously. The preview smoke already validated this exact
+	# version, so keep retrying while old isolates drain: they have taken over 34s (#507).
+	if ! bun scripts/deploy-smoke.ts --base "$public_url" --mode "$env_name" --dist dist --version "$version_id" --wait-ms 120000; then
 		echo "public smoke failed, restoring Worker version $previous" >&2
 		rollback_previous
 		exit 1
 	fi
+
+# Gather the external link probe and every built file it can read in a new
+# directory that needs no checkout or node_modules to run.
+link-probe out dist="dist":
+	#!/usr/bin/env bash
+	set -euo pipefail
+	out={{quote(out)}} dist={{quote(dist)}}
+	mkdir "$out" "$out/public" "$out/dist"
+	bun build scripts/check-external-links.ts --target=bun --outfile "$out/check-external-links.js"
+	cp package.json "$out/"
+	cp public/_redirects "$out/public/"
+	# The probe itself skips the frozen posts, so copy them rather than repeat its filter.
+	tar -C "$dist" -cf - --null -T <(cd "$dist" && find . \( -name '*.html' -o -name '*.md' -o -path ./llms.txt \) -print0) |
+		tar -C "$out/dist" -xf -
 
 # Restore the prior stable version without rebuilding or uploading anything.
 rollback env="staging" version="": install-worker

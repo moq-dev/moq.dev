@@ -6,6 +6,7 @@ import { decodeHTML, decodeHTMLAttribute } from "entities";
 import { markdown } from "../src/lib/markdown";
 import type { Mode } from "../src/lib/robots";
 import { markdownPath, SITE } from "../src/lib/site";
+import { demoCards } from "./check-external-links";
 import { checkLinks, type Reference, route } from "./check-links";
 
 function inspect(html: string, from: string, refs: Reference[]) {
@@ -203,6 +204,9 @@ function verify(mode: Mode, dir: string) {
 		"Build first, argue later. MoQ is being standardized by the IETF as a new RFC. We ship moq-lite today: a forwards-compatible subset of moq-transport that works with any MoQ CDN.";
 	if (!pages.get("/index.md")?.paragraphs.some((p) => p.replace(/\s+/g, " ").trim() === standards))
 		errors.push(`/: no paragraph reads "${standards}"`);
+
+	// The post-deploy probe compares these with demo.moq.dev.
+	if (!demoCards(read("/demo/index.html")).length) errors.push("/demo: no links in a data-demo-list");
 
 	// Each diagram renders on the server, pre-seeded, so a crash in one shows up here rather than as a blank card.
 	const huh = read("/huh/index.html");

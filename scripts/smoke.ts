@@ -18,7 +18,7 @@ const PAGES = [
 	"/demo",
 	"/huh",
 	"/boy",
-	"/carla",
+	"/fleet",
 	"/voice",
 	"/watch?project=demo&name=bbb.hang",
 	"/publish",
@@ -30,13 +30,14 @@ const PAGES = [
 	"/conferencing",
 	"/blog",
 	"/blog/rind",
+	"/blog/2027",
 	"/blog/webrtc-is-still-the-problem",
 ] as const;
 const DEMOS: Partial<Record<(typeof PAGES)[number], string>> = {
 	"/": "moq-cat",
 	"/demo": "moq-cat",
 	"/boy": "moq-boy",
-	"/carla": "moq-carla",
+	"/fleet": "moq-fleet",
 	"/voice": "moq-voice",
 	"/blog/webrtc-is-still-the-problem": "moq-voice",
 };
@@ -52,6 +53,7 @@ const NO_TRANSPORT_PAGES = new Set([
 	"/conferencing",
 	"/blog",
 	"/blog/rind",
+	"/blog/2027",
 ]);
 const VIEWPORTS = [
 	{ name: "desktop", width: 1280, height: 800 },

@@ -4,7 +4,7 @@
 
 Code for [moq.dev](https://moq.dev) — the Media over QUIC blog, use-case pages,
 `/huh` explainer, and thin demo mounts. Interactive demos (`@moq/demo-boy`,
-`@moq/demo-carla`, `@moq/demo-voice`) and the standalone
+`@moq/demo-fleet`, `@moq/demo-voice`) and the standalone
 [moq.pub](https://moq.pub) and [moq.watch](https://moq.watch) sites live in
 [moq-dev/demos](https://github.com/moq-dev/demos) (`demos` submodule).
 [moq-dev/moq](https://github.com/moq-dev/moq) hosts the protocol, libraries,
@@ -93,17 +93,18 @@ beside the title. The build shrinks long titles and fails if they still
 overflow.
 
 The repo-root `.env.<mode>` files (`development`, `staging`, `live`) configure
-the API, relay, publisher, player, and kixel.ai embed URLs (`development` and `live` also
+the API, relay, publisher, player, and kixel.ai URLs (`development` and `live` also
 configure `/voice`). Development embeds the staging sites by default. To run
 the embeds locally, start `demos/sites` and set `PUBLIC_PUBLISH_URL` to
 `http://localhost:5174` and `PUBLIC_WATCH_URL` to `http://localhost:5173`.
-`PUBLIC_KIXEL_URL` hosts the demos in the 2027 post. For
-`/boy` and `/carla`, set `PUBLIC_RELAY_URL` to your local relay's URL.
+`PUBLIC_KIXEL_URL` is where the Kixel logo in the 2027 post links. For `/boy` and
+`/fleet`, set `PUBLIC_RELAY_URL` to your local relay's URL.
 
 ## Worker, `/voice`, and Deploy
 
 Pushing to `main` deploys staging (`new.moq.dev`, `noindex`); pushing to
-`release` deploys production (`moq.dev`). `moq.pub` and `moq.watch` deploy from
+`release` deploys production (`moq.dev`). Pushes that touch only `quest/`, docs,
+or `tools/` skip the deploy. `moq.pub` and `moq.watch` deploy from
 [moq-dev/demos](https://github.com/moq-dev/demos).
 
 See [worker/README.md](worker/README.md) for local `/voice` development via
