@@ -19,7 +19,7 @@ Decided 2027-01-02 (orchestrator, `/quest-run`): ✅ land the measured gains in 
 | Hero 390×844 | 14.5 → 1.9ms | 8 → 6 |
 | Edge 390×844 | 1.3 → 0.5ms | 10 → 3 |
 
-[#530](https://github.com/moq-dev/moq.dev/pull/530) tested that plan on 9e2de1a. Five alternating pairs of live builds in headless Chromium 159 at 1280×800@2x gave these medians and ranges of trial flush p95s. Both browsers reported software rendering.
+[#530](https://github.com/moq-dev/moq.dev/pull/530) measured the layers separately and tested pre-rendered subpixel sprites on 9e2de1a. Compare builds only within the same run. The earlier 3.9ms and the Linux 6.5ms below measure the same renderer on different hosts. Five alternating pairs of live builds in headless Chromium 159 at 1280×800@2x gave these medians and ranges of trial flush p95s. Both browsers reported software rendering.
 
 | Host | Current hero | Four sprite positions per axis | Intervals over 25ms per 895, current → experiment |
 |---|---|---|---|
@@ -30,6 +30,10 @@ Keep fractional sprite placement. The gain was smaller than the trial spread, dr
 
 Even an empty foreground took 2.5ms p95 to clear and read back on Linux. Drawing just the nodes took 3.7ms p95 (3.5–3.8). The browser also spent 18.6ms p95 in software draw and swap without readback. On the Mac, both canvases had zero intervals over 25ms in 895 each. A quieter Linux edge run also had zero, after 23 during a run with I/O contention. A separate 60Hz Metal trace measured 0.51ms p95 for raster decoding and 1.42ms for GPU swaps. Sustained 120Hz remains unverified.
 
+The Linux nodes-only measurement exceeds 3ms, triggering the original escalation. Bring the numbers to the maintainer through the coordinator before continuing. Keep the target unchanged. The open question is which headless host should define acceptance. I recommend retaining the Linux software renderer as the reference and investigating compositing next.
+
+If Linux remains the reference, continue with these checks.
+
 1. Measure the full 2688×1367 foreground's memory traffic and the page's overlapping layers separately. Use the controls in #530 to check whether reducing full-surface copies or blends helps. Keep the dots, glow, blur, parallax and fractional motion intact.
-2. Repeat the seeded alternating trials and the no-readback trace. Record host pressure and actual presentation intervals, since a steady 20ms cadence misses 60Hz without crossing 25ms. Verify 120Hz on a GPU with a 120Hz presentation source.
+2. Repeat the seeded alternating trials and trace presentation without readback. Repeated `getImageData` calls can move the canvas to software rendering, so flush timing alone may misrepresent what visitors see. Record host pressure and actual presentation intervals, since a steady 20ms cadence misses 60Hz without crossing 25ms. Verify 120Hz on a GPU with a 120Hz presentation source.
 3. Keep only gains larger than trial spread. Check glow at 4x at several heat levels and node motion frame by frame.
