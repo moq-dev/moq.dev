@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -7,11 +7,6 @@ import { check, deployable, ignoredPaths, isSuperseded, type Stage } from "./sup
 const ROOT = join(import.meta.dir, "..");
 const WORKFLOW = await readFile(join(ROOT, ".github/workflows/deploy.yml"), "utf8");
 const IGNORED = ignoredPaths(WORKFLOW);
-
-const directories: string[] = [];
-afterEach(async () => {
-	for (const directory of directories.splice(0)) await rm(directory, { recursive: true, force: true });
-});
 
 describe("ignored paths", () => {
 	test("skip notes and maintainer tools, and nothing that reaches the site or Worker", () => {
@@ -68,139 +63,173 @@ describe("ignored paths", () => {
 	});
 });
 
-/** An origin, and a clone to push from. */
-async function repository(branch = "main") {
+/** An origin, and a clone to push from, cleaned up when `run` finishes. */
+async function withRepository<T>(
+	run: (repo: {
+		author: string;
+		git: (cwd: string, ...args: string[]) => Promise<string>;
+		commit: (...paths: string[]) => Promise<string>;
+		push: (...paths: string[]) => Promise<string>;
+		checkout: (sha: string) => Promise<string>;
+		superseded: (sha: string) => Promise<{ early: boolean; final: boolean }>;
+		branch: string;
+	}) => Promise<T>,
+	branch = "main",
+): Promise<T> {
 	const root = await mkdtemp(join(tmpdir(), "superseded-"));
-	directories.push(root);
-	const origin = join(root, "origin.git");
-	const author = join(root, "author");
-	const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
-	const git = (cwd: string, ...args: string[]) => {
-		const identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"];
-		const result = Bun.spawnSync(["git", ...identity, ...args], { cwd, env });
-		if (result.exitCode) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
-		return result.stdout.toString().trim();
-	};
-	git(root, "init", "-q", "--bare", "-b", branch, origin);
-	// What GitHub allows, so the checkout can skip file contents.
-	git(origin, "config", "uploadpack.allowFilter", "true");
-	git(root, "clone", "-q", origin, author);
-	git(author, "checkout", "-q", "-B", branch);
-	const write = async (path: string, text: string) => {
-		await mkdir(dirname(join(author, path)), { recursive: true });
-		await writeFile(join(author, path), text);
-	};
-	let serial = 0;
-	const commit = async (...paths: string[]) => {
-		for (const path of paths) await write(path, `${++serial}`);
-		git(author, "add", "-A");
-		git(author, "commit", "-q", "--allow-empty", "-m", `push ${paths.join(" ")}`);
-		return git(author, "rev-parse", "HEAD");
-	};
-	const push = async (...paths: string[]) => {
-		const sha = await commit(...paths);
-		git(author, "push", "-q", "--force", "origin", branch);
-		return sha;
-	};
-	await write(".github/workflows/deploy.yml", WORKFLOW);
-	await push("src/index.ts", "quest/a.md");
-	/** Checks a push out as actions/checkout does: one commit, detached. */
-	const checkout = async (sha: string) => {
-		const cwd = await mkdtemp(join(root, "run-"));
-		git(cwd, "init", "-q");
-		git(cwd, "remote", "add", "origin", `file://${origin}`);
-		git(cwd, "fetch", "-q", "--depth=1", "origin", sha);
-		git(cwd, "checkout", "-q", "FETCH_HEAD");
-		return cwd;
-	};
-	const superseded = async (sha: string) => {
-		const cwd = await checkout(sha);
-		// Both stages run in one checkout.
-		const early = await check("early", branch, cwd);
-		const final = await check("final", branch, cwd);
-		return { early: early.superseded, final: final.superseded };
-	};
-	return { author, git, commit, push, checkout, superseded, branch };
+	try {
+		const origin = join(root, "origin.git");
+		const author = join(root, "author");
+		const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
+		const git = async (cwd: string, ...args: string[]) => {
+			const identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"];
+			const proc = Bun.spawn(["git", ...identity, ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
+			const [stdout, stderr, exitCode] = await Promise.all([
+				new Response(proc.stdout).text(),
+				new Response(proc.stderr).text(),
+				proc.exited,
+			]);
+			if (exitCode) throw new Error(`git ${args.join(" ")}: ${stderr}`);
+			return stdout.trim();
+		};
+		await git(root, "init", "-q", "--bare", "-b", branch, origin);
+		// What GitHub allows, so the checkout can skip file contents.
+		await git(origin, "config", "uploadpack.allowFilter", "true");
+		await git(root, "clone", "-q", origin, author);
+		await git(author, "checkout", "-q", "-B", branch);
+		const write = async (path: string, text: string) => {
+			await mkdir(dirname(join(author, path)), { recursive: true });
+			await writeFile(join(author, path), text);
+		};
+		let serial = 0;
+		const commit = async (...paths: string[]) => {
+			await Promise.all(paths.map((path) => write(path, `${++serial}`)));
+			await git(author, "add", "-A");
+			await git(author, "commit", "-q", "--allow-empty", "-m", `push ${paths.join(" ")}`);
+			return git(author, "rev-parse", "HEAD");
+		};
+		const push = async (...paths: string[]) => {
+			const sha = await commit(...paths);
+			await git(author, "push", "-q", "--force", "origin", branch);
+			return sha;
+		};
+		await write(".github/workflows/deploy.yml", WORKFLOW);
+		await push("src/index.ts", "quest/a.md");
+		/** Checks a push out as actions/checkout does: one commit, detached. */
+		const checkout = async (sha: string) => {
+			const cwd = await mkdtemp(join(root, "run-"));
+			await git(cwd, "init", "-q");
+			await git(cwd, "remote", "add", "origin", `file://${origin}`);
+			await git(cwd, "fetch", "-q", "--depth=1", "origin", sha);
+			await git(cwd, "checkout", "-q", "FETCH_HEAD");
+			return cwd;
+		};
+		const superseded = async (sha: string) => {
+			const cwd = await checkout(sha);
+			// Both stages run in one checkout.
+			const early = await check("early", branch, cwd);
+			const final = await check("final", branch, cwd);
+			return { early: early.superseded, final: final.superseded };
+		};
+		return await run({ author, git, commit, push, checkout, superseded, branch });
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
 }
 
 describe("supersede check against a Git origin", () => {
 	const deploys = { early: false, final: false };
 	const yields = { early: true, final: true };
 
-	test("yields only to pushes that start a run", async () => {
-		const { push, superseded } = await repository();
-		const first = await push("src/index.ts");
-		expect(await superseded(first), "site-only").toEqual(deploys);
-		const quest = await push("quest/a.md", "worker/README.md", ".claude/b.md");
-		expect(await superseded(first), "site -> quest").toEqual(deploys);
-		expect(await superseded(quest), "quest-only").toEqual(deploys);
-		const second = await push("worker/index.ts", "quest/a.md");
-		expect(await superseded(first), "site -> quest -> site").toEqual(yields);
-		await push("tools/c.ts");
-		expect(await superseded(first), "site -> quest -> site -> quest").toEqual(yields);
-		expect(await superseded(second), "the last site push").toEqual(deploys);
+	test.concurrent("yields only to pushes that start a run", async () => {
+		await withRepository(async ({ push, superseded }) => {
+			const first = await push("src/index.ts");
+			expect(await superseded(first), "site-only").toEqual(deploys);
+			const quest = await push("quest/a.md", "worker/README.md", ".claude/b.md");
+			const [siteToQuest, questOnly] = await Promise.all([superseded(first), superseded(quest)]);
+			expect(siteToQuest, "site -> quest").toEqual(deploys);
+			expect(questOnly, "quest-only").toEqual(deploys);
+			const second = await push("worker/index.ts", "quest/a.md");
+			expect(await superseded(first), "site -> quest -> site").toEqual(yields);
+			await push("tools/c.ts");
+			const [siteQuestSiteQuest, lastSite] = await Promise.all([superseded(first), superseded(second)]);
+			expect(siteQuestSiteQuest, "site -> quest -> site -> quest").toEqual(yields);
+			expect(lastSite, "the last site push").toEqual(deploys);
+		});
 	}, 30_000);
 
-	test("compares a release merge by what it changes", async () => {
-		const { author, git, commit, push, superseded, branch } = await repository("release");
-		const merge = async (...paths: string[]) => {
-			git(author, "checkout", "-q", "-B", "main");
-			for (const path of paths) await commit(path);
-			git(author, "checkout", "-q", branch);
-			git(author, "merge", "-q", "--no-ff", "-m", "release", "main");
-			return push();
-		};
-		const first = await merge("src/a.ts", "quest/b.md");
-		expect(await superseded(first)).toEqual(deploys);
-		await merge("quest/c.md");
-		expect(await superseded(first)).toEqual(deploys);
-		await merge("quest/d.md", "src/e.ts");
-		expect(await superseded(first)).toEqual(yields);
+	test.concurrent("compares a release merge by what it changes", async () => {
+		await withRepository(async ({ author, git, commit, push, superseded, branch }) => {
+			const merge = async (...paths: string[]) => {
+				await git(author, "checkout", "-q", "-B", "main");
+				for (const path of paths) await commit(path);
+				await git(author, "checkout", "-q", branch);
+				await git(author, "merge", "-q", "--no-ff", "-m", "release", "main");
+				return push();
+			};
+			const first = await merge("src/a.ts", "quest/b.md");
+			expect(await superseded(first)).toEqual(deploys);
+			await merge("quest/c.md");
+			expect(await superseded(first)).toEqual(deploys);
+			await merge("quest/d.md", "src/e.ts");
+			expect(await superseded(first)).toEqual(yields);
+		}, "release");
 	}, 30_000);
 
-	test("counts a site file that moved into an ignored directory", async () => {
-		const { author, push, superseded } = await repository();
-		const first = await push("src/draft.md");
-		await rename(join(author, "src/draft.md"), join(author, "quest/draft.md"));
-		await push();
-		expect(await superseded(first)).toEqual(yields);
+	test.concurrent("counts a site file that moved into an ignored directory", async () => {
+		await withRepository(async ({ author, push, superseded }) => {
+			const first = await push("src/draft.md");
+			await rename(join(author, "src/draft.md"), join(author, "quest/draft.md"));
+			await push();
+			expect(await superseded(first)).toEqual(yields);
+		});
 	}, 30_000);
 
-	test("counts more files than GitHub's compare API lists", async () => {
-		const { push, superseded } = await repository();
-		const first = await push("src/index.ts");
-		const quests = Array.from({ length: 400 }, (_, index) => `quest/${index}.md`);
-		await push(...quests);
-		expect(await superseded(first)).toEqual(deploys);
-		await push("worker/index.ts");
-		expect(await superseded(first)).toEqual(yields);
+	test.concurrent("counts more files than GitHub's compare API lists", async () => {
+		await withRepository(async ({ push, superseded }) => {
+			const first = await push("src/index.ts");
+			const quests = Array.from({ length: 400 }, (_, index) => `quest/${index}.md`);
+			await push(...quests);
+			expect(await superseded(first)).toEqual(deploys);
+			await push("worker/index.ts");
+			expect(await superseded(first)).toEqual(yields);
+		});
 	}, 30_000);
 
-	test("doesn't yield early to an older tip, which a fresh push can still show", async () => {
-		const { author, git, push, superseded, branch } = await repository();
-		const first = await push("src/index.ts");
-		const second = await push("src/index.ts");
-		git(author, "push", "-q", "--force", "origin", `${first}:${branch}`);
-		expect(await superseded(second)).toEqual({ early: false, final: true });
+	test.concurrent("doesn't yield early to an older tip, which a fresh push can still show", async () => {
+		await withRepository(async ({ author, git, push, superseded, branch }) => {
+			const first = await push("src/index.ts");
+			const second = await push("src/index.ts");
+			await git(author, "push", "-q", "--force", "origin", `${first}:${branch}`);
+			expect(await superseded(second)).toEqual({ early: false, final: true });
+		});
 	}, 30_000);
 
-	test("writes the step output, and fails when it can't compare", async () => {
-		const { push, checkout } = await repository();
-		const first = await push("src/index.ts");
-		const cwd = await checkout(first);
-		const output = join(cwd, "output");
-		const run = (...args: string[]) => {
-			const script = join(import.meta.dir, "superseded.ts");
-			const env = { ...process.env, GITHUB_OUTPUT: output };
-			return Bun.spawnSync([process.execPath, script, ...args], { cwd, env }).exitCode;
-		};
-		expect(run("early", "main")).toBe(0);
-		expect(await readFile(output, "utf8")).toBe("current=true\n");
-		await push("src/index.ts");
-		expect(run("final", "main")).toBe(0);
-		expect(await readFile(output, "utf8")).toBe("current=true\ncurrent=false\n");
-		for (const args of [["final", "gone"], ["late", "main"], ["final"]]) expect(run(...args), args.join(" ")).toBe(1);
-		expect(await readFile(output, "utf8")).toBe("current=true\ncurrent=false\n");
+	test.concurrent("writes the step output, and fails when it can't compare", async () => {
+		await withRepository(async ({ push, checkout }) => {
+			const first = await push("src/index.ts");
+			const cwd = await checkout(first);
+			const output = join(cwd, "output");
+			const run = async (...args: string[]) => {
+				const script = join(import.meta.dir, "superseded.ts");
+				const env = { ...process.env, GITHUB_OUTPUT: output };
+				const proc = Bun.spawn([process.execPath, script, ...args], {
+					cwd,
+					env,
+					stdout: "ignore",
+					stderr: "ignore",
+				});
+				return proc.exited;
+			};
+			expect(await run("early", "main")).toBe(0);
+			expect(await readFile(output, "utf8")).toBe("current=true\n");
+			await push("src/index.ts");
+			expect(await run("final", "main")).toBe(0);
+			expect(await readFile(output, "utf8")).toBe("current=true\ncurrent=false\n");
+			for (const args of [["final", "gone"], ["late", "main"], ["final"]])
+				expect(await run(...args), args.join(" ")).toBe(1);
+			expect(await readFile(output, "utf8")).toBe("current=true\ncurrent=false\n");
+		});
 	}, 30_000);
 });
 

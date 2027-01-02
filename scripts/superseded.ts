@@ -52,11 +52,15 @@ export function isSuperseded(
 	return tip.changed.some((path) => deployable(path, ignored));
 }
 
-function git(cwd: string, args: string[], allowed = [0]): { code: number; stdout: string } {
-	const { exitCode, stdout, stderr } = Bun.spawnSync(["git", ...args], { cwd });
-	if (exitCode === null || !allowed.includes(exitCode))
-		throw new Error(`git ${args[0]} exited ${exitCode}: ${stderr.toString().trim()}`);
-	return { code: exitCode, stdout: stdout.toString() };
+async function git(cwd: string, args: string[], allowed = [0]): Promise<{ code: number; stdout: string }> {
+	const proc = Bun.spawn(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
+	const [stdout, stderr, code] = await Promise.all([
+		new Response(proc.stdout).text(),
+		new Response(proc.stderr).text(),
+		proc.exited,
+	]);
+	if (!allowed.includes(code)) throw new Error(`git ${args[0]} exited ${code}: ${stderr.trim()}`);
+	return { code, stdout };
 }
 
 /** Compares the checked out push with its branch's tip on origin. */
@@ -64,7 +68,7 @@ export async function check(stage: Stage, branch: string, cwd: string): Promise<
 	const ignored = ignoredPaths(await Bun.file(join(cwd, ".github/workflows/deploy.yml")).text());
 	// Actions checks out a single commit. Ancestry needs the history and the comparison needs the trees, but not the files.
 	const depth = "--depth=2147483647";
-	git(cwd, [
+	await git(cwd, [
 		"fetch",
 		"--no-tags",
 		"--no-recurse-submodules",
@@ -73,12 +77,14 @@ export async function check(stage: Stage, branch: string, cwd: string): Promise<
 		"origin",
 		`refs/heads/${branch}`,
 	]);
-	const tip = git(cwd, ["rev-parse", "FETCH_HEAD"]).stdout.trim();
-	const descends = git(cwd, ["merge-base", "--is-ancestor", "HEAD", tip], [0, 1]).code === 0;
+	const tip = (await git(cwd, ["rev-parse", "FETCH_HEAD"])).stdout.trim();
 	// Listing a rename as both of its paths catches a site file that moved into an ignored directory.
-	const changed = git(cwd, ["diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", "HEAD", tip])
-		.stdout.split("\0")
-		.filter(Boolean);
+	const [ancestry, diff] = await Promise.all([
+		git(cwd, ["merge-base", "--is-ancestor", "HEAD", tip], [0, 1]),
+		git(cwd, ["diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", "HEAD", tip]),
+	]);
+	const descends = ancestry.code === 0;
+	const changed = diff.stdout.split("\0").filter(Boolean);
 	return { superseded: isSuperseded(stage, { descends, changed }, ignored), tip };
 }
 

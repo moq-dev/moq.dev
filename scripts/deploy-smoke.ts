@@ -42,6 +42,8 @@ export type SmokeOptions = {
 	waitMs?: number;
 	pollMs?: number;
 	preview?: boolean;
+	now?: () => number;
+	sleep?: (ms: number) => Promise<void>;
 };
 
 export function parseArgs(argv: string[]): SmokeOptions {
@@ -476,18 +478,20 @@ async function runPass(options: SmokeOptions, routes: Routes): Promise<void> {
  * and assets the new version added. No failure is therefore final before the deadline, and every failure is after it.
  */
 export async function runSmoke(options: SmokeOptions): Promise<void> {
-	const deadline = Date.now() + (options.waitMs ?? 0);
+	const now = options.now ?? Date.now;
+	const sleep = options.sleep ?? Bun.sleep;
+	const deadline = now() + (options.waitMs ?? 0);
 	// A broken build can't converge, so read it once, before any request.
 	const routes = discoverRoutes(options.dist);
 	while (true) {
 		try {
 			return await runPass(options, routes);
 		} catch (error) {
-			const remaining = deadline - Date.now();
+			const remaining = deadline - now();
 			if (remaining <= 0) throw error;
 			console.error(error instanceof Error ? error.message : error);
 			console.error(`Retrying for another ${Math.ceil(remaining / 1000)}s.`);
-			await Bun.sleep(Math.min(options.pollMs ?? 2000, remaining));
+			await sleep(Math.min(options.pollMs ?? 2000, remaining));
 		}
 	}
 }

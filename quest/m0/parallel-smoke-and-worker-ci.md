@@ -50,4 +50,3 @@ Steps:
 ## Related
 
 - [/quest/m0/drop-smoke-workarounds.md](/quest/m0/drop-smoke-workarounds.md) - removes the remaining `"unload"` filter in `scripts/smoke.ts` once `@moq/net >= 0.22.4` publishes
-- [/quest/m0/fast-build-and-unit-tests.md](/quest/m0/fast-build-and-unit-tests.md) - speeds up `astro build` and `bun test` so the entire `just ci` pipeline converges toward ~5–6s
