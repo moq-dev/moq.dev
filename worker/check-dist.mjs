@@ -20,6 +20,10 @@ async function check(env, dir) {
 		experimental: { disableDevRegistry: true, watch: false, disableExperimentalWarning: true },
 	});
 	const read = (path) => readFileSync(join(dir, path), "utf8");
+	const glob = (pattern) =>
+		globSync(pattern, { cwd: dir })
+			.map((file) => file.replaceAll("\\", "/"))
+			.sort();
 	async function request(path, status, init) {
 		const res = await server.fetch(path, { redirect: "manual", ...init });
 		const label = `${env} ${init?.method ?? "GET"} ${path} ${init?.headers?.Accept ?? ""}`;
@@ -28,9 +32,7 @@ async function check(env, dir) {
 		return res;
 	}
 	try {
-		const pages = globSync("**/*.html", { cwd: dir })
-			.filter((file) => file !== "404.html")
-			.sort();
+		const pages = glob("**/*.html").filter((file) => file !== "404.html");
 		assert(pages.includes("index.html"), `${dir} has no landing page`);
 		for (const file of pages) {
 			const path = `/${file}`.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
@@ -56,12 +58,12 @@ async function check(env, dir) {
 		}
 
 		// Exercise a direct asset too. Its headers come only from the built _headers.
-		const asset = await request(`/${globSync("_astro/*.js", { cwd: dir })[0]}`, 200);
+		const asset = await request(`/${glob("_astro/*.js")[0]}`, 200);
 		assert.match(asset.headers.get("Cache-Control") ?? "", /\bimmutable\b/);
 		assert.equal(asset.headers.get("Vary"), null);
 		await asset.body.cancel();
 
-		const assets = globSync("assets/*.{js,mjs,wasm}", { cwd: dir }).sort();
+		const assets = glob("assets/*.{js,mjs,wasm}");
 		assert(
 			assets.some((file) => file.endsWith(".js")),
 			`${dir} has no JavaScript asset`,
@@ -85,6 +87,31 @@ async function check(env, dir) {
 		const head = await request("/missing", 404, { method: "HEAD" });
 		assert.match(head.headers.get("Content-Type") ?? "", /^text\/html\b/);
 		assert.equal(await head.text(), "");
+
+		// Exercise every redirect rule through Wrangler's asset router and Worker,
+		// reading expectations from public/_redirects as an independent source of truth.
+		const redirects = readFileSync("public/_redirects", "utf8")
+			.split(/\r?\n/)
+			.map((line) => line.trim())
+			.filter((line) => line && !line.startsWith("#"));
+		assert(redirects.length > 0, "public/_redirects has no redirect rules");
+		for (const rule of redirects) {
+			const [rawSource, rawTarget, rawStatus, ...extra] = rule.split(/\s+/);
+			assert(rawSource && rawTarget && rawStatus && extra.length === 0, `invalid redirect rule: ${rule}`);
+			const status = Number(rawStatus);
+			assert(Number.isInteger(status), `invalid redirect status: ${rule}`);
+			const wildcard = rawSource.endsWith("/*");
+			const source = wildcard ? `${rawSource.slice(0, -1)}index.json` : rawSource;
+			const target = wildcard ? rawTarget.replaceAll(":splat", "index.json") : rawTarget;
+			const res = await request(source, status);
+			assert.equal(res.headers.get("Location"), target, `${env} redirect ${source}`);
+			await res.body?.cancel();
+		}
+
+		// Prove Worker Markdown negotiation cooperates with _redirects.
+		const markdownRedirect = await request("/carla", 301, { headers: { Accept: "text/markdown" } });
+		assert.equal(markdownRedirect.headers.get("Location"), "/fleet.md", `${env} redirect /carla text/markdown`);
+		await markdownRedirect.body?.cancel();
 
 		for (const [path, repo] of [
 			["moq", "git https://github.com/moq-dev/moq-go"],
