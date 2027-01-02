@@ -2,5 +2,5 @@
 
 ## Goal
 
-Demo swaps, zero-submodule npm cutovers, new upstream demo/lab mounts, and
-toolchain upgrades gated on upstream repositories or services.
+New upstream demo/lab mounts, stream cutovers, and toolchain upgrades gated on
+upstream repositories or services.

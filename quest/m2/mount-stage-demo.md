@@ -49,11 +49,11 @@ Settled decisions:
 Steps:
 
 1. **Install `@moq/demo-stage` from npm**:
-   - Add `"@moq/demo-stage"` (matching `package.json`'s `@moq/*` release line)
-     and regenerate `bun.lock`. Confirm `src/lib/package-versions.test.ts`
-     passes with single-version resolution across all `@moq/*` packages and
-     `zod`, and that `three`, `@sparkjsdev/spark`, and `@noble/hashes` stay
-     code-split to `/stage`.
+   - Add `"@moq/demo-stage"` (on its own `0.3.x`+ release line, compatible
+     with `package.json`'s `@moq/*` range) and regenerate `bun.lock`. Confirm
+     `src/lib/package-versions.test.ts` passes with single-version resolution
+     across all `@moq/*` packages and `zod`, and that `three`,
+     `@sparkjsdev/spark`, and `@noble/hashes` stay code-split to `/stage`.
    - Check whether `astro.config.ts` needs
      `vite.optimizeDeps.exclude: ["@moq/libav"]`.
 2. **Mount plain-DOM `src/components/stage.astro` + `src/pages/stage.mdx`**:
@@ -96,7 +96,7 @@ Steps:
 
 ## Required
 
-- [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) - consumes `@moq/demo-*` and `@moq/demo-ui` from npm so installing `@moq/demo-stage` from npm cannot split `@moq/demo-ui` across `workspace:*` and npm
+- [/quest/m0/drop-demos-submodule.md](/quest/m0/drop-demos-submodule.md) - consumes `@moq/demo-*` and `@moq/demo-ui` from npm so installing `@moq/demo-stage` from npm cannot split `@moq/demo-ui` across `workspace:*` and npm
 
 ## Waiting
 

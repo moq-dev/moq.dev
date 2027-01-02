@@ -26,4 +26,4 @@ Steps:
 
 ## Related
 
-- [/quest/m2/drop-demos-submodule.md](/quest/m2/drop-demos-submodule.md) - consumes `@moq/demo-voice` from npm instead of the `demos` submodule
+- [/quest/m0/drop-demos-submodule.md](/quest/m0/drop-demos-submodule.md) - consumes `@moq/demo-voice` from npm instead of the `demos` submodule

@@ -33,15 +33,19 @@ Decided 2027-01-01 (maintainer, backlog audit `/quest-plan`): ✅ pin
 `.github/dependabot.yml` once the submodule is gone (rejected: keeping
 `@moq/*` ignored in Dependabot).
 
+Decided 2027-01-01 (orchestrator, audit `/quest-plan`): ✅ promote to `m0`
+after `#497` unblocked it, and land after `#505` releases so the 2027/Fleet
+release does not mix in a package-resolution cutover (rejected: leaving
+unblocked submodule removal parked in `m2`).
+
 Steps:
 
 - Remove `workspaces` from root `package.json` and replace `"workspace:*"`
-  entries for `@moq/demo-boy`, `@moq/demo-fleet`, `@moq/demo-voice`, and
-  `@moq/demo-ui` with published npm semver ranges matching the current `@moq/*`
-  release line.
-- Update any imports (`astro.config.ts`, `src/layouts/global.css`,
-  `src/components/*`, `worker/index.ts`) if the published package export paths
-  differ from the workspace layout.
+  entries for `@moq/demo-boy` (`^0.2.2`), `@moq/demo-fleet` (`^0.3.0`),
+  `@moq/demo-voice` (`^0.1.2`), and `@moq/demo-ui` (`^0.2.0`) with their
+  published `0.x` npm semver ranges (each demo package versions independently
+  of the `0.22.x` `@moq/*` media packages; the published exports already cover
+  every import used here).
 - Remove the `demos` git submodule (`git rm demos`, delete `.gitmodules`), and
   regenerate `bun.lock`.
 - Drop `submodules: true` from `.github/workflows/deploy.yml` and
@@ -69,3 +73,7 @@ Steps:
   - Verify `/`, `/demo`, `/boy`, `/fleet`, `/voice`, and
     `/blog/webrtc-is-still-the-problem` in `just dev` / `just smoke` and
     `wrangler dev` for `/voice/token`.
+
+## Required
+
+- [/quest/m0/release-2027-post.md](/quest/m0/release-2027-post.md) - ships `#505` before the package-resolution cutover so the 2027/Fleet release does not mix in the submodule removal
